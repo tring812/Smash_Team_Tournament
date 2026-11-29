@@ -13,10 +13,15 @@ import { CorrectResultModal } from "../CorrectResultModal";
 import { MoveMatchModal } from "../MoveMatchModal";
 import { NoRefereeHint, RefereeOptions } from "../RefereeOptions";
 
-const FILTERS: { id: "all" | "called" | MatchStatus; label: string }[] = [
-  { id: "all", label: "Tất cả" }, { id: "called", label: "Mời ra sân" }, { id: "live", label: "Đang đánh" }, { id: "scheduled", label: "Sắp đánh" },
+const FILTERS: { id: "all" | "unassigned" | "called" | MatchStatus; label: string }[] = [
+  { id: "all", label: "Tất cả" }, { id: "unassigned", label: "Chưa chọn TT" }, { id: "called", label: "Mời ra sân" }, { id: "live", label: "Đang đánh" }, { id: "scheduled", label: "Sắp đánh" },
   { id: "finished", label: "Kết thúc" }, { id: "cancelled", label: "Đã huỷ" },
 ];
+
+const unassignedLabel = (m: Match, compact = false) =>
+  m.court && m.courtReferee
+    ? `— Theo TT sân ${m.court} (${m.courtReferee.name}) —`
+    : compact ? "— Chưa chọn TT —" : "— Chưa chọn TT (chỉ BTC) —";
 
 export default function MatchesPage() {
   const { t, version, busy, setError } = useAdmin();
@@ -50,14 +55,17 @@ export default function MatchesPage() {
   }
 
   // "Mời ra sân" = đã gọi vào sân, chưa có điểm. "Sắp đánh" không gồm các trận đó (đã ở bộ lọc riêng).
+  // "Chưa chọn TT" = trận mở chưa có trọng tài trận lẫn trọng tài sân.
   const rows = useMemo(() => (matches.data ?? []).filter((m) => m.status !== "bye" && (
-    status === "all" || (status === "called" ? Boolean(m.calledAt) : m.status === status && !(status === "scheduled" && m.calledAt)))), [matches.data, status]);
+    status === "all"
+    || (status === "unassigned" ? ["pending", "scheduled", "live"].includes(m.status) && !m.referee && !(m.court && m.courtReferee)
+      : status === "called" ? Boolean(m.calledAt) : m.status === status && !(status === "scheduled" && m.calledAt)))), [matches.data, status]);
   /** Sân đang có trận (đang đánh / đã gọi) — làm mờ khi chuyển sân. */
   const busyCourts = useMemo(() => (matches.data ?? []).filter((m) => m.court && (m.status === "live" || m.calledAt)).map((m) => m.court!), [matches.data]);
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Quản lý giải" title="Trận đấu & trọng tài" desc="Phân công trọng tài, dời trận, nhập điểm hoặc sửa kết quả đã chốt kèm lý do. Gọi trận theo sân trống ở Điều phối sân." />
+      <PageHeader eyebrow="Quản lý giải" title="Trận đấu & trọng tài" desc="BTC chọn trọng tài cho từng trận (chỉ trọng tài được chọn hoặc phụ trách sân mới vào chấm điểm được). Trận chưa chọn trọng tài chỉ BTC chấm được." />
 
       <NoRefereeHint staff={staff.data} slug={t.slug} />
 
@@ -80,10 +88,62 @@ export default function MatchesPage() {
       </div>
 
       <Card>
-        {!matches.data ? <div className="p-5"><CardSkeleton /></div> : rows.length === 0 ? (
+        {!matches.data ? <div className="p-4 sm:p-5"><CardSkeleton /></div> : rows.length === 0 ? (
           <EmptyState icon={<Swords className="w-10 h-10" />} title="Không có trận nào" desc="Thử bộ lọc khác, hoặc bốc thăm để tạo trận." />
         ) : (
-            <div className="overflow-x-auto rounded-xl">
+          <>
+            <ul className="divide-y divide-slate-100 md:hidden">
+              {rows.map((m) => (
+                <li key={m.id} className={`space-y-2.5 p-4 text-sm ${m.status === "cancelled" ? "opacity-60" : ""}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-slate-500">{matchTitle(m)}</span>
+                    <div className="flex items-center gap-1.5 text-xs">
+                      <span className="tabular font-semibold text-slate-700">{fmtTime(m.scheduledAt)}</span>
+                      {m.court && <span className="rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-700">Sân {m.court}</span>}
+                      <StatusBadge status={m.status} called={Boolean(m.calledAt)} />
+                    </div>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <p className="min-w-0 font-semibold text-slate-900">
+                      {m.a?.name ?? "?"}{m.a?.disqualified && <DqBadge />} <span className="font-normal text-slate-400">vs</span> {m.b?.name ?? "?"}{m.b?.disqualified && <DqBadge />}
+                    </p>
+                    {m.games.length > 0 && <span className="tabular shrink-0 font-bold text-primary">{m.games.map((g) => g.join("-")).join(", ")}</span>}
+                  </div>
+                  <label className="block">
+                    <span className="sr-only">Trọng tài trận {m.a?.name} gặp {m.b?.name}</span>
+                    <select value={m.referee?.id ?? ""} disabled={saving.has(m.id) || ["finished", "walkover", "cancelled"].includes(m.status)}
+                      aria-busy={saving.has(m.id)} onChange={(e) => void assignReferee(m, e.target.value)}
+                      className={`${textInputClass} cursor-pointer`}>
+                      <option value="">{unassignedLabel(m)}</option>
+                      <RefereeOptions staff={staff.data ?? []} />
+                    </select>
+                  </label>
+                  <div className="flex flex-wrap gap-2 pt-0.5">
+                    {["live", "finished", "walkover"].includes(m.status) && (
+                      <Link href={`/bien-ban/${m.id}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-200 px-3.5 text-sm font-semibold text-slate-700 hover:border-slate-400"
+                        aria-label={`Biên bản trận ${m.a?.name} gặp ${m.b?.name}`}>
+                        <FileText className="w-4 h-4" aria-hidden />Biên bản
+                      </Link>
+                    )}
+                    {["finished", "walkover"].includes(m.status) ? (
+                      <Button variant="outline" className="flex-1 px-3" disabled={busy || !m.a || !m.b} onClick={() => setCorrecting(m)}>
+                        <Pencil className="w-4 h-4" aria-hidden />Sửa kết quả
+                      </Button>
+                    ) : m.a && m.b && m.status !== "cancelled" ? (
+                      <>
+                        <Button variant="ghost" className="px-3.5" disabled={busy} onClick={() => setMoving(m)} aria-label={`Dời trận ${m.a?.name} gặp ${m.b?.name}`}>
+                          <Clock className="w-4 h-4" aria-hidden />Dời
+                        </Button>
+                        <Link href={`/ref/${m.id}`} className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-bold text-on-primary hover:bg-primary-hover">
+                          <PenLine className="w-4 h-4" aria-hidden />Nhập điểm
+                        </Link>
+                      </>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto rounded-xl md:block">
             <table className="w-full text-sm">
               <caption className="sr-only">Danh sách trận</caption>
               <thead className="bg-slate-50 text-left text-xs font-bold uppercase tracking-wide text-slate-500">
@@ -115,7 +175,7 @@ export default function MatchesPage() {
                       <select id={`ref-${m.id}`} value={m.referee?.id ?? ""} disabled={saving.has(m.id) || ["finished", "walkover", "cancelled"].includes(m.status)}
                         aria-busy={saving.has(m.id)} onChange={(e) => void assignReferee(m, e.target.value)}
                         className={`${textInputClass} min-w-40 cursor-pointer`}>
-                        <option value="">— Ai cũng được —</option>
+                        <option value="">{unassignedLabel(m, true)}</option>
                         <RefereeOptions staff={staff.data ?? []} />
                       </select>
                     </td>
@@ -146,7 +206,8 @@ export default function MatchesPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         )}
       </Card>
       <MoveMatchModal key={moving?.id ?? "none"} match={moving} courts={t.courts} busyCourts={busyCourts} onClose={() => setMoving(null)} onDone={replace} />

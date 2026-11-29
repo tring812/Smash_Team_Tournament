@@ -31,7 +31,7 @@ describe('Bắt đầu và hoàn thành trận (PGlite)', { skip: hasPglite ? fa
   });
   after(async () => { await pool?.end(); });
 
-  async function fixture() {
+  async function fixture(assignToRef = true) {
     const t = await svc.createTournament(pool, ADMIN, { slug: `start-${++sequence}`, name: 'Giải thử bắt đầu trận', startsAt: new Date(Date.now() + 7 * 86_400_000).toISOString(), courts: 2 });
     await svc.upsertStaff(pool, ADMIN, t.id, { userId: REF.id, role: 'referee' });
     const cat = await categorySvc.createCategory(pool, ADMIN, t.id, { code: 'MS', name: 'Đơn nam', isDoubles: false, groupCount: 1 });
@@ -41,6 +41,11 @@ describe('Bắt đầu và hoàn thành trận (PGlite)', { skip: hasPglite ? fa
     const matches = await matchSvc.listMatches(pool, t.id);
     const a = matches[0];
     const b = matches.find((m) => ![a.a.id, a.b.id].includes(m.a.id) && ![a.a.id, a.b.id].includes(m.b.id));
+    if (assignToRef) {
+      await matchSvc.assignReferee(pool, ADMIN, a.id, REF.id);
+      if (b) await matchSvc.assignReferee(pool, ADMIN, b.id, REF.id);
+      return { t, cat, a: await matchSvc.getMatch(pool, a.id), b: b ? await matchSvc.getMatch(pool, b.id) : b };
+    }
     return { t, cat, a, b };
   }
   async function assign(mid, court) {
@@ -96,7 +101,9 @@ describe('Bắt đầu và hoàn thành trận (PGlite)', { skip: hasPglite ? fa
     const cat = await categorySvc.createCategory(pool, ADMIN, t.id, { code: 'XD', name: 'Đôi nam nữ', isDoubles: true, groupCount: 1 });
     await entrySvc.addEntries(pool, ADMIN, cat.id, [{ player1Name: 'Hoa', player2Name: a.a.name }, { player1Name: 'Lan', player2Name: 'Mai' }]);
     await svc.drawGroups(pool, ADMIN, cat.id);
-    const b = (await matchSvc.listMatches(pool, t.id)).find((m) => m.category.id === cat.id);
+    let b = (await matchSvc.listMatches(pool, t.id)).find((m) => m.category.id === cat.id);
+    await matchSvc.assignReferee(pool, ADMIN, b.id, REF.id);
+    b = await matchSvc.getMatch(pool, b.id);
     await courts.callMatch(pool, ADMIN, a.id, { court: 1 });
     await rejectsWith(matchSvc.recordScore(pool, REF, b.id, { action: 'save', version: b.version, games: [[1, 0]] }), 'PLAYER_BUSY');
     await rejectsWith(rallies.addRally(pool, REF, b.id, { type: 'start', server: 'a1', receiver: 'b1', expectedSeq: 1 }), 'PLAYER_BUSY');
@@ -167,7 +174,9 @@ describe('Bắt đầu và hoàn thành trận (PGlite)', { skip: hasPglite ? fa
       { player1Name: 'Hoa', player2Name: a.a.name }, { player1Name: 'Lan', player2Name: 'Mai' },
     ]);
     await svc.drawGroups(pool, ADMIN, cat.id);
-    const b = (await matchSvc.listMatches(pool, t.id)).find((m) => m.category.id === cat.id);
+    let b = (await matchSvc.listMatches(pool, t.id)).find((m) => m.category.id === cat.id);
+    await matchSvc.assignReferee(pool, ADMIN, b.id, REF.id);
+    b = await matchSvc.getMatch(pool, b.id);
     await assign(a.id, 1);
     await assign(b.id, 2);
     await start(a.id);
@@ -196,10 +205,11 @@ describe('Bắt đầu và hoàn thành trận (PGlite)', { skip: hasPglite ? fa
     assert.equal(results.find((r) => r.status === 'rejected').reason.code, 'COURT_BUSY');
   });
 
-  test('quyền: người ngoài và trọng tài khác phân công không được bắt đầu', async () => {
-    const { t, a } = await fixture();
+  test('quyền: người ngoài, trọng tài chưa được phân công và trọng tài khác phân công không được bắt đầu', async () => {
+    const { t, a } = await fixture(false);
     await assign(a.id, 1);
     await rejectsWith(start(a.id, OTHER), 'FORBIDDEN', 403);
+    await rejectsWith(start(a.id, REF), 'FORBIDDEN', 403);
     await svc.upsertStaff(pool, ADMIN, t.id, { userId: OTHER.id, role: 'referee' });
     await matchSvc.assignReferee(pool, ADMIN, a.id, OTHER.id);
     await rejectsWith(start(a.id), 'FORBIDDEN', 403);

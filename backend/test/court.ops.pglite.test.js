@@ -16,6 +16,7 @@ const categorySvc = require('../src/services/categoryService');
 const entrySvc = require('../src/services/entryService');
 const matchSvc = require('../src/services/matchService');
 const courts = require('../src/services/courtService');
+const rallies = require('../src/services/rallyService');
 const { beginMatch } = require('./support/match');
 
 const ADMIN = { id: '00000000-0000-4000-8000-0000000000c1', full_name: 'Admin', role: 'admin' };
@@ -161,6 +162,32 @@ describe('Điều phối sân (PGlite)', { skip: hasPglite ? false : 'chưa cài
     await matchSvc.recordScore(pool, REF, m.id, { action: 'save', version: fresh.version, games: [[1, 0]] });
     await rejectsWith(courts.uncallMatch(pool, ADMIN, m.id), 409, 'NOT_CALLED'); // đã có điểm → không rút
     await rejectsWith(courts.setCourtReferee(pool, ADMIN, t.id, 1, '00000000-0000-4000-8000-0000000000ff'), 422);
+  });
+
+  test('trọng tài chỉ thấy và chấm được đúng trận BTC phân công (chưa phân công bị chặn 403)', async () => {
+    // Gọi vào sân 3 trống (tạm gán REF phụ trách sân 3) nhưng BTC chọn riêng REF2 cho trận này → chỉ REF2 được chọn/chấm trận này.
+    const m2 = (await board()).queue.find((q) => !q.busyWith.length && !q.match.referee).match;
+    assert.ok(m2);
+    assert.ok(!(await matchSvc.refereeQueue(pool, REF)).some((x) => x.id === m2.id), 'trận chưa phân công không hiện trong hàng đợi REF');
+    assert.ok(!(await matchSvc.refereeQueue(pool, REF2)).some((x) => x.id === m2.id), 'trận chưa phân công không hiện trong hàng đợi REF2');
+    await rejectsWith(matchSvc.recordScore(pool, REF, m2.id, { action: 'save', version: m2.version, games: [[1, 0]] }), 403);
+    await rejectsWith(rallies.addRally(pool, REF, m2.id, { type: 'start', server: 'a1', expectedSeq: 1 }), 403);
+
+    await courts.setCourtReferee(pool, ADMIN, t.id, 3, REF.id);
+    await courts.callMatch(pool, ADMIN, m2.id, { court: 3, refereeUserId: REF2.id });
+    const loaded = await matchSvc.getMatch(pool, m2.id);
+    assert.equal(loaded.referee?.id, REF2.id);
+    assert.equal(loaded.courtReferee?.id, REF.id);
+    assert.ok((await matchSvc.refereeQueue(pool, REF2)).some((x) => x.id === m2.id));
+    assert.ok(!(await matchSvc.refereeQueue(pool, REF)).some((x) => x.id === m2.id));
+    await rejectsWith(matchSvc.recordScore(pool, REF, loaded.id, { action: 'save', version: loaded.version, games: [[1, 0]] }), 403);
+
+    // Trả lại sạch trạng thái cho các test sau.
+    await courts.uncallMatch(pool, ADMIN, m2.id);
+    await courts.setCourtReferee(pool, ADMIN, t.id, 3, null);
+    await matchSvc.assignReferee(pool, ADMIN, m2.id, null);
+    const evs = await svc.listEvents(pool, ADMIN, t.id);
+    assert.ok(evs.some((e) => e.action === 'assign_referee'));
   });
 
   test('chuyển sân trận đang đánh; không đổi giờ trận đang ở sân; dời giờ trận chờ bị chặn khi VĐV trùng khung', async () => {

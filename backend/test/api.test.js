@@ -320,4 +320,40 @@ describe('HTTP API (PGlite)', { skip: hasPglite ? false : 'chưa cài @electric-
   test('draft tournament detail is 404 for the public', async () => {
     assert.equal((await call('/api/tournaments/csrf-test')).status, 404);
   });
+
+  test('BTC chọn trọng tài cho trận: trọng tài chỉ thấy và chấm đúng trận mình được gán', async () => {
+    const admin = sharedAdmin ??= await login();
+    const t = await (await call('/api/tournaments', { method: 'POST', cookie: admin, body: { slug: 'ref-assign-api', name: 'Ref Assign API', startsAt: '2026-12-06T01:00:00Z' } })).json();
+    const r1 = await (await call(`/api/tournaments/${t.id}/referees`, { method: 'POST', cookie: admin, body: { username: 'ref.one', fullName: 'Trọng tài 1', password: 'ref-pass-123' } })).json();
+    const r2 = await (await call(`/api/tournaments/${t.id}/referees`, { method: 'POST', cookie: admin, body: { username: 'ref.two', fullName: 'Trọng tài 2', password: 'ref-pass-123' } })).json();
+    const c = await (await call(`/api/tournaments/${t.id}/categories`, { method: 'POST', cookie: admin, body: { code: 'MS', name: 'Đơn nam', isDoubles: false, groupCount: 1 } })).json();
+    await call(`/api/categories/${c.id}/entries`, { method: 'POST', cookie: admin, body: { entries: ['An', 'Bình', 'Chi'].map((player1Name) => ({ player1Name })) } });
+    await call(`/api/categories/${c.id}/draw`, { method: 'POST', cookie: admin, body: {} });
+    await call(`/api/tournaments/${t.id}`, { method: 'PATCH', cookie: admin, body: { status: 'published' } });
+    const ms = await (await call(`/api/tournaments/${t.id}/matches`)).json();
+    assert.ok(ms.length >= 2);
+    const [m1, m2] = ms;
+
+    const { SESSION_COOKIE, signSession } = require('../src/auth');
+    const cookieFor = (u) => `${SESSION_COOKIE}=${signSession({ sessionSecret: 's'.repeat(40) }, { id: u.id, session_version: 1 })}`;
+    const c1 = cookieFor(r1);
+    const c2 = cookieFor(r2);
+
+    // Chưa phân công: hàng đợi trống, chấm điểm đều bị 403.
+    assert.equal((await (await call('/api/referee/queue', { cookie: c1 })).json()).length, 0);
+    assert.equal((await call(`/api/matches/${m1.id}/rallies`, { method: 'POST', cookie: c1, body: { type: 'start', server: 'a1', expectedSeq: 1 } })).status, 403);
+
+    // BTC gọi m1 vào sân 1 kèm chọn r1; gán trực tiếp r2 cho m2.
+    const called = await call(`/api/matches/${m1.id}/call`, { method: 'POST', cookie: admin, body: { court: 1, refereeUserId: r1.id } });
+    assert.equal(called.status, 200);
+    assert.equal((await called.json()).referee.id, r1.id);
+    assert.equal((await call(`/api/matches/${m2.id}/referee`, { method: 'PUT', cookie: admin, body: { refereeUserId: r2.id } })).status, 200);
+
+    const q1 = await (await call('/api/referee/queue', { cookie: c1 })).json();
+    const q2 = await (await call('/api/referee/queue', { cookie: c2 })).json();
+    assert.deepEqual(q1.map((x) => x.id), [m1.id]);
+    assert.deepEqual(q2.map((x) => x.id), [m2.id]);
+    assert.equal((await call(`/api/matches/${m2.id}/rallies`, { method: 'POST', cookie: c1, body: { type: 'start', server: 'a1', expectedSeq: 1 } })).status, 403);
+    assert.equal((await call(`/api/matches/${m1.id}/rallies`, { method: 'POST', cookie: c1, body: { type: 'start', server: 'a1', expectedSeq: 1 } })).status, 200);
+  });
 });

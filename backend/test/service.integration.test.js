@@ -142,6 +142,10 @@ describe('tournament service (real Postgres)', { skip }, () => {
   test('referee scoring: authz, validation, optimistic locking', async () => {
     await svc.updateTournament(pool, ADMIN, t.id, { status: 'published' });
     const [pending] = await matchSvc.listMatches(pool, t.id, { categoryId: ms.id });
+    // Chưa phân công trọng tài: REF không thấy trong hàng đợi và không thể bắt đầu/ghi điểm.
+    assert.equal((await matchSvc.refereeQueue(pool, REF)).length, 0);
+    await rejectsWith(matchSvc.recordScore(pool, REF, pending.id, { action: 'save', version: pending.version, games: [[1, 0]] }), 403);
+    await matchSvc.assignReferee(pool, ADMIN, pending.id, REF.id);
     const m = await beginMatch(pool, ADMIN, REF, pending);
     await rejectsWith(matchSvc.recordScore(pool, NOBODY, m.id, { action: 'save', version: m.version, games: [[1, 0]] }), 403);
     await rejectsWith(matchSvc.recordScore(pool, REF, m.id, { action: 'save', version: m.version, games: [[25, 3]] }), 422);
@@ -149,15 +153,17 @@ describe('tournament service (real Postgres)', { skip }, () => {
 
     const saved = await matchSvc.recordScore(pool, REF, m.id, { action: 'save', version: m.version, games: [[11, 9]] });
     assert.equal(saved.status, 'live');
-    assert.equal(saved.referee_user_id, REF.id, 'trọng tài đã nhận trận khi bấm bắt đầu');
+    assert.equal(saved.referee_user_id, REF.id, 'giữ đúng trọng tài đã được BTC phân công');
     // Thiết bị thứ 2 còn giữ version cũ → 409 kèm bản mới.
     await rejectsWith(matchSvc.recordScore(pool, REF, m.id, { action: 'save', version: m.version, games: [[12, 9]] }), 409, 'VERSION_CONFLICT');
-    // Trọng tài khác không được ghi đè trận đã có người nhận.
+    // Trọng tài khác không được ghi đè và cũng không thấy trận này trong hàng đợi.
     await rejectsWith(matchSvc.recordScore(pool, REF2, m.id, { action: 'save', version: saved.version, games: [[12, 9]] }), 403);
+    assert.ok(!(await matchSvc.refereeQueue(pool, REF2)).some((x) => x.id === m.id));
 
     const t2 = await svc.getTournament(pool, 'smash-team-iv', null);
     assert.equal(t2.status, 'ongoing', 'bắt đầu trận chuyển giải sang đang diễn ra');
     const q = await matchSvc.refereeQueue(pool, REF);
+    assert.equal(q.length, 1);
     assert.equal(q[0].id, m.id, 'live match is first in the referee queue');
     assert.equal(q[0].status, 'live');
   });
@@ -193,9 +199,11 @@ describe('tournament service (real Postgres)', { skip }, () => {
     assert.deepEqual(br.rounds[0].matches.map((m) => [m.a.name, m.b.name]), [['An', 'Cường'], ['Bình', 'Dũng']]);
 
     const [s1, s2] = br.rounds[0].matches;
+    await matchSvc.assignReferee(pool, ADMIN, s1.id, REF.id);
+    const s2Assigned = await matchSvc.assignReferee(pool, ADMIN, s2.id, REF.id);
     const started = await beginMatch(pool, ADMIN, REF, s1);
     await matchSvc.recordScore(pool, REF, s1.id, { action: 'finish', version: started.version, games: twoNil('a') });
-    await matchSvc.recordScore(pool, REF, s2.id, { action: 'walkover', version: s2.version, walkoverWinner: 'b' });
+    await matchSvc.recordScore(pool, REF, s2.id, { action: 'walkover', version: s2Assigned.version, walkoverWinner: 'b' });
     br = await matchSvc.getBracket(pool, ms.id);
     const fin = br.rounds[1].matches[0];
     assert.deepEqual([fin.a.name, fin.b.name], ['An', 'Dũng']);
@@ -207,6 +215,7 @@ describe('tournament service (real Postgres)', { skip }, () => {
     const s1b = (await matchSvc.getMatch(pool, s1.id));
     await matchSvc.recordScore(pool, ADMIN, s1.id, { action: 'finish', version: s1b.version, games: [[21, 19], [19, 21], [22, 20]] });
 
+    await matchSvc.assignReferee(pool, ADMIN, fin.id, REF.id);
     let f = await beginMatch(pool, ADMIN, REF, fin);
     await matchSvc.recordScore(pool, REF, f.id, { action: 'save', version: f.version, games: [[5, 3]] });
     await rejectsWith(matchSvc.reopenMatch(pool, ADMIN, s1.id), 409, 'NEXT_STARTED');

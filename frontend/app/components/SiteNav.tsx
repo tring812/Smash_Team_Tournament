@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { api, loginUrl } from "../lib/api";
 import { currentTournamentLookup, desktopNavHighlight, tournamentLookupHref, type DesktopNavItem } from "../lib/desktopNav";
-import { NAV_LIST_TTL_MS, navList, sortTournaments } from "../lib/tournamentOrder";
+import { invalidateNavTournaments, NAV_LIST_TTL_MS, navList, postLoginTarget, sortTournaments } from "../lib/tournamentOrder";
 import type { TournamentSummary, Viewer } from "../lib/types";
 import { AtlasBrand } from "./AtlasBrand";
 
@@ -132,7 +132,13 @@ function SiteNav() {
 
   /** CHỈ DEV: backend bật DEV_LOGIN=1 thì mới có các nút này. */
   async function loginDev(role: "admin" | "user", name: string) {
-    await api("/auth/dev-login", { method: "POST", body: { role, name } });
+    const r = await api<{ user: Viewer }>("/auth/dev-login", { method: "POST", body: { role, name } });
+    invalidateNavTournaments();
+    try {
+      const ts = await api<TournamentSummary[]>("/tournaments");
+      const target = postLoginTarget(pathname === "/login" ? "/" : pathname, r.user, ts);
+      if (target !== pathname) { window.location.assign(target); return; }
+    } catch { /* giữ reload */ }
     window.location.reload();
   }
 
@@ -162,7 +168,7 @@ function SiteNav() {
   return (
     <>
       <header className="atlas-nav theme-fixed fixed inset-x-0 top-0 z-50 pt-safe">
-        <nav aria-label="Điều hướng chính" className="atlas-wrap flex min-h-[4.5rem] items-center justify-between gap-2 py-2 sm:gap-3">
+        <nav aria-label="Điều hướng chính" className="atlas-wrap flex min-h-[3.75rem] items-center justify-between gap-2 py-1.5 sm:min-h-[4.5rem] sm:gap-3 sm:py-2">
           <Link href="/" aria-label="Smash Team — Trang chủ" className="shrink-0">
             <AtlasBrand />
           </Link>
@@ -186,6 +192,13 @@ function SiteNav() {
           </ul>
 
           <div className="flex min-h-11 items-center justify-end gap-2">
+            {isReferee && !/^\/ref(\/|$)/.test(pathname) && (
+              <Link href="/ref"
+                className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-2.5 text-xs font-bold text-on-primary shadow-sm transition-colors hover:bg-primary-hover sm:min-h-11 sm:px-3.5 sm:text-sm">
+                <ClipboardList className="h-4 w-4 shrink-0" aria-hidden />
+                <span>Bàn trọng tài</span>
+              </Link>
+            )}
             {viewer === undefined ? (
               <span className="h-11 w-11 animate-pulse rounded-full bg-white/10 md:w-32" aria-hidden />
             ) : viewer ? (
@@ -229,6 +242,14 @@ function SiteNav() {
                   }} />
               </li>
             ))}
+            {isReferee && (
+              <li className="flex-1">
+                <Link href="/ref" aria-current={pathname === "/ref" ? "page" : undefined} className={`${tabCls(pathname === "/ref")} w-full`}>
+                  <TabIcon active={pathname === "/ref"}><ClipboardList className="h-5 w-5" aria-hidden /></TabIcon>
+                  Bàn trọng tài
+                </Link>
+              </li>
+            )}
           </ul>
         </nav>
       )}

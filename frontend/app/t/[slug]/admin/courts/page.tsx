@@ -49,8 +49,9 @@ export default function CourtsPage() {
   const boardOnly = { local: () => { void board.refresh(); } };
   const doCall = (m: Match, court: number) =>
     act(() => api(`/matches/${m.id}/call`, { method: "POST", body: { court } }), `Đã gọi ${m.a?.name} – ${m.b?.name} vào sân ${court}`, boardOnly);
-  /** Trọng tài sân: đổi ngay trên thẻ sân, chỉ khoá ô của sân đó; lỗi → báo và tải lại bảng sân. */
+  /** Trọng tài sân / trận: đổi ngay trên thẻ, chỉ khoá ô đó; lỗi → báo và tải lại bảng sân. */
   const [savingCourt, setSavingCourt] = useState<number | null>(null);
+  const [savingMatch, setSavingMatch] = useState<string | null>(null);
   async function setCourtReferee(court: number, refereeUserId: string) {
     const who = (staff.data ?? []).find((s) => s.user_id === refereeUserId);
     board.mutate((bd) => ({ ...bd, courts: bd.courts.map((c) => (c.court === court ? { ...c, referee: who ? { id: who.user_id, name: who.full_name } : null } : c)) }));
@@ -62,6 +63,30 @@ export default function CourtsPage() {
       void board.refresh();
     } finally {
       setSavingCourt(null);
+    }
+  }
+  async function assignMatchReferee(m: Match, refereeUserId: string) {
+    const who = (staff.data ?? []).find((s) => s.user_id === refereeUserId);
+    const patchRef = who ? { id: who.user_id, name: who.full_name } : null;
+    const applyMatch = (x: Match, updated?: Match) => (x.id === m.id ? (updated ?? { ...x, referee: patchRef }) : x);
+    board.mutate((bd) => ({
+      ...bd,
+      courts: bd.courts.map((c) => (c.current?.id === m.id ? { ...c, current: applyMatch(c.current) } : c)),
+      queue: bd.queue.map((q) => (q.match.id === m.id ? { ...q, match: applyMatch(q.match) } : q)),
+    }));
+    setSavingMatch(m.id);
+    try {
+      const updated = await api<Match>(`/matches/${m.id}/referee`, { method: "PUT", body: { refereeUserId: refereeUserId || null } });
+      board.mutate((bd) => ({
+        ...bd,
+        courts: bd.courts.map((c) => (c.current?.id === m.id ? { ...c, current: applyMatch(c.current, updated) } : c)),
+        queue: bd.queue.map((q) => (q.match.id === m.id ? { ...q, match: applyMatch(q.match, updated) } : q)),
+      }));
+    } catch (e) {
+      setError(`Chọn trọng tài trận ${m.a?.name ?? "?"} – ${m.b?.name ?? "?"} thất bại: ${(e as Error).message}`);
+      void board.refresh();
+    } finally {
+      setSavingMatch(null);
     }
   }
   /** Gọi trận TRƯỚC giờ khai mạc → hỏi lại (dễ bấm nhầm khi đang chuẩn bị). */
@@ -133,6 +158,16 @@ export default function CourtsPage() {
                       <p className="mt-1 font-bold text-slate-900">{m.a?.name}</p>
                       <p className="font-bold text-slate-900"><span className="font-normal text-slate-400">vs </span>{m.b?.name}</p>
                       {m.games.length > 0 && <p className="tabular mt-2 text-lg font-bold text-red-700">{scoreLine(m)}</p>}
+                      <label className="mt-2.5 flex items-center gap-2 text-xs font-semibold text-slate-600">
+                        <span className="shrink-0 text-slate-500">TT trận:</span>
+                        <select value={m.referee?.id ?? ""} disabled={savingMatch === m.id} aria-busy={savingMatch === m.id}
+                          aria-label={`Trọng tài trận ${m.a?.name ?? "?"} gặp ${m.b?.name ?? "?"}`}
+                          onChange={(e) => void assignMatchReferee(m, e.target.value)}
+                          className={`${textInputClass} min-h-10 py-1.5 text-xs cursor-pointer`}>
+                          <option value="">{c.referee ? `— Theo TT sân (${c.referee.name}) —` : "— Chưa chọn TT (chỉ BTC) —"}</option>
+                          <RefereeOptions staff={staff.data ?? []} />
+                        </select>
+                      </label>
                       <div className="mt-auto flex flex-wrap gap-2 pt-4">
                         <Link href={`/ref/${m.id}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-black px-4 text-sm font-bold text-white hover:bg-black/85">
                           <PenLine className="h-4 w-4" aria-hidden />Bàn điểm
@@ -154,6 +189,16 @@ export default function CourtsPage() {
                       <p className="mt-1 text-xs text-slate-500">{matchTitle(sug.match)}{sug.match.scheduledAt && <> · dự kiến {fmtTime(sug.match.scheduledAt)}</>}</p>
                       <p className="mt-1 font-semibold text-slate-900">{sug.match.a?.name} <span className="font-normal text-slate-400">vs</span> {sug.match.b?.name}</p>
                       {sug.restingMinutes > 0 && <p className="mt-1 text-xs text-amber-700">Có VĐV vừa đánh xong — nghỉ thêm ~{sug.restingMinutes} phút</p>}
+                      <label className="mt-2.5 flex items-center gap-2 text-xs font-semibold text-slate-600">
+                        <span className="shrink-0 text-slate-500">TT trận:</span>
+                        <select value={sug.match.referee?.id ?? ""} disabled={savingMatch === sug.match.id} aria-busy={savingMatch === sug.match.id}
+                          aria-label={`Chọn trọng tài trận ${sug.match.a?.name ?? "?"} gặp ${sug.match.b?.name ?? "?"}`}
+                          onChange={(e) => void assignMatchReferee(sug.match, e.target.value)}
+                          className={`${textInputClass} min-h-10 py-1.5 text-xs cursor-pointer`}>
+                          <option value="">{c.referee ? `— Theo TT sân (${c.referee.name}) —` : "— Chưa chọn TT (chỉ BTC) —"}</option>
+                          <RefereeOptions staff={staff.data ?? []} />
+                        </select>
+                      </label>
                       <div className="mt-auto flex flex-wrap gap-2 pt-4">
                         <Button variant="primary" disabled={busy} onClick={() => call(sug.match, c.court)}>
                           <Megaphone className="h-4 w-4" aria-hidden />Gọi vào sân
@@ -184,9 +229,10 @@ export default function CourtsPage() {
             {b.queue.length === 0 ? (
               <EmptyState icon={<Clock className="h-10 w-10" />} title="Không còn trận chờ" desc="Trận chỉ vào hàng chờ khi đã đủ 2 đội (bốc thăm / nhánh loại trực tiếp)." />
             ) : (
-              <ul className="-mx-5 divide-y divide-slate-100 sm:-mx-6">
+              <ul className="-mx-4 sm:-mx-6 divide-y divide-slate-100">
                 {b.queue.map((q) => (
-                  <QueueRow key={q.match.id} q={q} freeCourts={freeCourts} busy={busy} onCall={call} onMove={setMoving} />
+                  <QueueRow key={q.match.id} q={q} freeCourts={freeCourts} staff={staff.data ?? []} savingRef={savingMatch === q.match.id}
+                    busy={busy} onCall={call} onMove={setMoving} onAssignRef={assignMatchReferee} />
                 ))}
               </ul>
             )}
@@ -198,13 +244,23 @@ export default function CourtsPage() {
         {pickErr && <Notice kind="error">{pickErr}</Notice>}
         <ul className="max-h-[60vh] divide-y divide-slate-100 overflow-y-auto">
           {(b?.queue ?? []).map((q) => (
-            <li key={q.match.id} className="flex items-center gap-3 py-3 text-sm">
+            <li key={q.match.id} className="flex flex-col gap-2 py-3 text-sm sm:flex-row sm:items-center sm:gap-3">
               <div className="min-w-0 flex-1">
                 <p className="text-xs text-slate-500">{matchTitle(q.match)}</p>
                 <p className="font-semibold text-slate-900">{q.match.a?.name} <span className="font-normal text-slate-400">vs</span> {q.match.b?.name}</p>
                 <Reasons q={q} />
+                <label className="mt-2 flex items-center gap-2 text-xs text-slate-600">
+                  <span className="shrink-0 font-semibold">TT trận:</span>
+                  <select value={q.match.referee?.id ?? ""} disabled={savingMatch === q.match.id}
+                    aria-label={`Chọn trọng tài trận ${q.match.a?.name ?? "?"} gặp ${q.match.b?.name ?? "?"}`}
+                    onChange={(e) => void assignMatchReferee(q.match, e.target.value)}
+                    className={`${textInputClass} min-h-9 py-1 text-xs cursor-pointer`}>
+                    <option value="">— Chưa chọn TT —</option>
+                    <RefereeOptions staff={staff.data ?? []} />
+                  </select>
+                </label>
               </div>
-              <Button variant="primary" className="px-3" disabled={busy || q.busyWith.length > 0}
+              <Button variant="primary" className="px-3 self-end sm:self-center" disabled={busy || q.busyWith.length > 0}
                 onClick={() => {
                   if (!pickFor) return;
                   const court = pickFor;
@@ -281,36 +337,44 @@ function Reasons({ q }: { q: QueueItem }) {
   );
 }
 
-/** Một dòng hàng chờ: gọi nhanh vào sân trống bất kỳ, hoặc dời giờ/sân dự kiến. */
-function QueueRow({ q, freeCourts, busy, onCall, onMove }: {
-  q: QueueItem; freeCourts: number[]; busy: boolean;
+/** Một dòng hàng chờ: chọn trọng tài cho trận, gọi nhanh vào sân trống bất kỳ, hoặc dời giờ/sân dự kiến. */
+function QueueRow({ q, freeCourts, staff, savingRef, busy, onCall, onMove, onAssignRef }: {
+  q: QueueItem; freeCourts: number[]; staff: Staff[]; savingRef: boolean; busy: boolean;
   onCall: (m: Match, court: number) => Promise<boolean>; onMove: (m: Match) => void;
+  onAssignRef: (m: Match, refereeUserId: string) => Promise<void>;
 }) {
   const [court, setCourt] = useState<string>("");
   const target = court || (q.match.court && freeCourts.includes(q.match.court) ? String(q.match.court) : String(freeCourts[0] ?? ""));
   const blocked = q.busyWith.length > 0;
   return (
-    <li className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm sm:px-6">
-      <div className="tabular w-24 shrink-0 text-xs text-slate-500">
-        {q.match.scheduledAt ? fmtTime(q.match.scheduledAt) : "Chưa xếp giờ"}
-        {q.match.court && <span className="block">dự kiến sân {q.match.court}</span>}
-      </div>
+    <li className="flex flex-col gap-2.5 px-4 py-3.5 text-sm sm:flex-row sm:items-center sm:gap-3 sm:px-6">
       <div className="min-w-0 flex-1">
-        <p className="text-xs text-slate-500">{matchTitle(q.match)}</p>
-        <p className="font-semibold text-slate-900">{q.match.a?.name} <span className="font-normal text-slate-400">vs</span> {q.match.b?.name}</p>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
+          <span className="tabular font-semibold text-slate-700">{q.match.scheduledAt ? fmtTime(q.match.scheduledAt) : "Chưa xếp giờ"}</span>
+          {q.match.court && <span className="rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-600">dự kiến sân {q.match.court}</span>}
+          <span>{matchTitle(q.match)}</span>
+        </div>
+        <p className="mt-1 font-semibold text-slate-900">{q.match.a?.name} <span className="font-normal text-slate-400">vs</span> {q.match.b?.name}</p>
         <Reasons q={q} />
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+        <label className="sr-only" htmlFor={`qr-${q.match.id}`}>Trọng tài trận</label>
+        <select id={`qr-${q.match.id}`} value={q.match.referee?.id ?? ""} disabled={savingRef} aria-busy={savingRef}
+          onChange={(e) => void onAssignRef(q.match, e.target.value)}
+          className={`${textInputClass} w-full sm:w-44 min-h-11 text-xs cursor-pointer`}>
+          <option value="">{q.match.court && q.match.courtReferee ? `— Theo TT sân ${q.match.court} (${q.match.courtReferee.name}) —` : "— Chưa chọn TT —"}</option>
+          <RefereeOptions staff={staff} />
+        </select>
         <label className="sr-only" htmlFor={`qc-${q.match.id}`}>Sân để gọi trận</label>
         <select id={`qc-${q.match.id}`} value={target} onChange={(e) => setCourt(e.target.value)} disabled={busy || blocked || !freeCourts.length}
-          className={`${textInputClass} w-auto min-h-11 cursor-pointer`}>
+          className={`${textInputClass} flex-1 sm:w-auto sm:flex-initial min-h-11 cursor-pointer`}>
           {!freeCourts.length && <option value="">Hết sân trống</option>}
           {freeCourts.map((n) => <option key={n} value={n}>Sân {n}</option>)}
         </select>
-        <Button variant="primary" className="px-3" disabled={busy || blocked || !target} onClick={() => onCall(q.match, Number(target))}>
+        <Button variant="primary" className="px-4" disabled={busy || blocked || !target} onClick={() => onCall(q.match, Number(target))}>
           <Megaphone className="h-4 w-4" aria-hidden />Gọi
         </Button>
-        <Button variant="ghost" className="px-3" disabled={busy} onClick={() => onMove(q.match)} aria-label={`Dời trận ${q.match.a?.name} gặp ${q.match.b?.name}`}>
+        <Button variant="ghost" className="px-3 shrink-0" disabled={busy} onClick={() => onMove(q.match)} aria-label={`Dời trận ${q.match.a?.name} gặp ${q.match.b?.name}`}>
           <Clock className="h-4 w-4" aria-hidden />
         </Button>
       </div>

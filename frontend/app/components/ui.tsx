@@ -9,10 +9,10 @@ export function Card({ children, className = "", title, actions, id }: {
   children: ReactNode; className?: string; title?: string; actions?: ReactNode; id?: string;
 }) {
   return (
-    <section id={id} className={`atlas-card bg-surface rounded-xl border border-slate-200 shadow-sm ${title ? "p-5 sm:p-6" : ""} ${className}`}>
+    <section id={id} className={`atlas-card bg-surface rounded-xl border border-slate-200 shadow-sm ${title ? "p-4 sm:p-6" : ""} ${className}`}>
       {title && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="headline text-2xl text-slate-900">{title}</h2>
+        <div className="mb-3 sm:mb-4 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+          <h2 className="headline text-xl sm:text-2xl text-slate-900">{title}</h2>
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </div>
       )}
@@ -26,11 +26,11 @@ export function PageHeader({ title, desc, actions, eyebrow, variant = "plain" }:
 }) {
   const atlas = variant === "atlas";
   return (
-    <div className={`flex flex-wrap items-end justify-between gap-4 ${atlas ? "atlas-page-banner atlas-band theme-fixed" : "atlas-page-header py-2"}`}>
+    <div className={`flex flex-wrap items-end justify-between gap-3 sm:gap-4 ${atlas ? "atlas-page-banner atlas-band theme-fixed" : "atlas-page-header py-1.5 sm:py-2"}`}>
       <div className="min-w-0 max-w-full">
-        {eyebrow && <p className={`atlas-tag ${atlas ? "mb-3" : "mb-2"}`}>{eyebrow}</p>}
-        <h1 className={atlas ? "atlas-display-title text-balance" : "headline break-words text-4xl text-slate-900 sm:text-5xl"}>{title}</h1>
-        {desc && <p className={atlas ? "atlas-band-note mt-3 text-sm leading-6" : "mt-1 text-slate-500"}>{desc}</p>}
+        {eyebrow && <p className={`atlas-tag ${atlas ? "mb-2 sm:mb-3" : "mb-1.5 sm:mb-2"}`}>{eyebrow}</p>}
+        <h1 className={atlas ? "atlas-display-title text-balance" : "headline break-words text-3xl text-slate-900 sm:text-5xl"}>{title}</h1>
+        {desc && <p className={atlas ? "atlas-band-note mt-2 sm:mt-3 text-sm leading-6" : "mt-1 text-sm sm:text-base text-slate-500"}>{desc}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -51,7 +51,7 @@ export function Button({ variant = "black", loading = false, className = "", chi
   ButtonHTMLAttributes<HTMLButtonElement> & { variant?: BtnVariant; loading?: boolean }) {
   return (
     <button type="button" {...p} disabled={disabled || loading}
-      className={`inline-flex items-center justify-center gap-2 px-5 min-h-11 rounded-lg text-sm font-bold transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:pointer-events-none ${BTN[variant]} ${className}`}>
+      className={`inline-flex items-center justify-center gap-2 px-4 sm:px-5 min-h-11 rounded-lg text-sm font-bold transition-all active:scale-[0.98] touch-manipulation select-none cursor-pointer disabled:opacity-50 disabled:pointer-events-none ${BTN[variant]} ${className}`}>
       {loading ? "Đang xử lý..." : children}
     </button>
   );
@@ -60,11 +60,11 @@ export function Button({ variant = "black", loading = false, className = "", chi
 export function StatCard({ icon, label, value, tone = "slate" }: { icon: ReactNode; label: string; value: ReactNode; tone?: "red" | "slate" | "green" | "amber" }) {
   const tones = { red: "bg-red-100 text-red-700", slate: "bg-surface-2 text-fg", green: "bg-emerald-100 text-emerald-700", amber: "bg-amber-100 text-amber-700" };
   return (
-    <div className="atlas-card bg-surface rounded-xl p-5 shadow-sm border border-slate-200 flex items-center gap-4 hover:shadow-md transition-shadow">
-      <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${tones[tone]}`} aria-hidden>{icon}</div>
+    <div className="atlas-card bg-surface rounded-xl p-4 sm:p-5 shadow-sm border border-slate-200 flex items-center gap-3.5 sm:gap-4 hover:shadow-md transition-shadow">
+      <div className={`w-11 h-11 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center shrink-0 ${tones[tone]}`} aria-hidden>{icon}</div>
       <div className="min-w-0">
-        <p className="text-sm font-medium text-slate-500">{label}</p>
-        <p className="font-display text-4xl font-bold tabular-nums tracking-tight text-slate-900">{value}</p>
+        <p className="text-xs sm:text-sm font-medium text-slate-500">{label}</p>
+        <p className="font-display text-3xl sm:text-4xl font-bold tabular-nums tracking-tight text-slate-900">{value}</p>
       </div>
     </div>
   );
@@ -112,14 +112,14 @@ function ModalBase({ open, onClose, title, children, maxWidth = "max-w-md" }: {
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 bg-black/60 flex items-end justify-center p-0 sm:items-center sm:p-4" onClick={onClose}>
       <div ref={box} role="dialog" aria-modal="true" aria-label={title}
-        className={`w-full ${maxWidth} bg-surface rounded-xl border border-line border-t-4 border-t-primary shadow-2xl p-6 max-h-[90vh] overflow-y-auto animate-fade-up`}
+        className={`w-full ${maxWidth} bg-surface rounded-t-2xl rounded-b-none sm:rounded-xl border border-line border-t-4 border-t-primary shadow-2xl p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:p-6 max-h-[92dvh] overflow-y-auto animate-fade-up`}
         onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center justify-between gap-3 mb-4">
           <h3 className="text-lg font-bold">{title}</h3>
           <button type="button" onClick={onClose} aria-label="Đóng"
-            className="w-11 h-11 rounded-full bg-slate-100 flex items-center justify-center hover:bg-slate-200 transition-colors cursor-pointer">
+            className="w-11 h-11 shrink-0 rounded-full bg-slate-100 flex items-center justify-center hover:bg-slate-200 transition-colors cursor-pointer">
             <X className="w-4 h-4" aria-hidden />
           </button>
         </div>
@@ -131,7 +131,7 @@ function ModalBase({ open, onClose, title, children, maxWidth = "max-w-md" }: {
 export const Modal = memo(ModalBase);
 
 export const textInputClass =
-  "atlas-field w-full min-h-11 px-4 py-2.5 rounded-lg border focus:ring-2 focus:ring-primary/35 outline-none transition-all";
+  "atlas-field w-full min-h-11 px-3.5 sm:px-4 py-2.5 text-base sm:text-sm rounded-lg border focus:ring-2 focus:ring-primary/35 outline-none transition-all";
 
 export function Field({ label, hint, ...p }: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }) {
   return (

@@ -58,7 +58,7 @@ Không có đăng ký công khai: mọi tài khoản do quản trị viên tạo
 |---|:-:|:-:|:-:|:-:|
 | Xem giải đã công bố, lịch, bảng xếp hạng, nhánh | ✓ | ✓ | ✓ | ✓ |
 | Xem giải đang ở trạng thái **Nháp** | — | — | ✓ | ✓ |
-| Nhập điểm trận (được phân công hoặc chưa phân công) | — | ✓ | ✓ | ✓ |
+| Nhập điểm trận (chỉ trận được BTC phân công trực tiếp hoặc theo sân phụ trách) | — | ✓ | ✓ | ✓ |
 | Tạo giải | — | — | — | ✓ |
 | Sửa giải (tên, đường dẫn, địa điểm, giờ, số sân, phút/trận), đổi trạng thái | — | — | ✓ | ✓ |
 | Xoá / khôi phục giải (chỉ **người tạo giải** trong số BTC) | — | — | người tạo | ✓ |
@@ -150,7 +150,7 @@ Cho biết **trận nào, đánh ở sân nào, lúc mấy giờ, tỉ số bao 
 
 ## 5. Chức năng trọng tài
 
-- **Bàn trọng tài** `/ref`: danh sách trận mình được nhập — trận gán riêng cho mình, trận ở **sân mình phụ trách**, hoặc trận chưa có trọng tài thuộc giải mình làm trọng tài. Trận đang đánh / vừa được gọi vào sân lên đầu, ưu tiên sân của mình.
+- **Bàn trọng tài** `/ref`: danh sách trận mình được nhập — chỉ các trận được BTC phân công trực tiếp cho mình, hoặc trận ở **sân mình phụ trách** (khi trận đó chưa gán riêng cho trọng tài khác). Trận chưa phân công trọng tài không hiện với tài khoản trọng tài (chỉ BTC/quản trị viên thao tác được). Trận đang đánh / vừa được gọi vào sân lên đầu, ưu tiên sân của mình.
 - **Giải đã kết thúc** (`status = completed`): máy chủ từ chối nhập điểm (`409 TOURNAMENT_CLOSED`); Bàn điểm đọc `tournamentStatus` của trận, hiện banner "Giải đã kết thúc — khoá nhập điểm" và khoá mọi nút. Thao tác nào bị máy chủ từ chối (lỗi 4xx) thì Bàn điểm **trả điểm và bên giao về như trước** (tải lại tỉ số máy chủ, bỏ nháp trên máy).
 - **Ghi điểm trực tiếp** `/ref/<matchId>`: không còn nút/bước **Bắt đầu trận** bắt buộc. Chọn người giao rồi nhập điểm như trước; thao tác chọn giao/lưu điểm đầu tiên tự chuyển trận chờ sang `live`. Không bắt buộc gán sân để ghi điểm; nếu có sân thì máy chủ kiểm tra sân rảnh, luôn kiểm tra VĐV rảnh kể cả khác nội dung. Bàn điểm không gọi API `/start`.
 - **Nhập điểm** `/ref/<matchId>`: chạm nửa màn hình của đội thắng pha cầu; tự nhận biết hết game theo **luật điểm của vòng đó** (hiện ở đầu màn hình, vd "11 điểm, trần 15 · 1 game" — xem [7.6](#76-tính-điểm)); hoàn tác; **Xác nhận kết quả** chỉ bật khi toàn bộ tỉ số hợp lệ, đủ số game thắng và mọi pha đã lưu. Đủ điểm nhưng chưa xác nhận thì trận vẫn `live`, tiếp tục giữ sân / VĐV. Xác nhận cập nhật bảng/nhánh, giải phóng sân và khoá ghi điểm. **Bỏ cuộc** giữ luồng riêng.
@@ -162,7 +162,7 @@ Cho biết **trận nào, đánh ở sân nào, lúc mấy giờ, tỉ số bao 
 - **Nhắc nghỉ & đổi sân** (thẻ đếm ngược, rung máy nếu điện thoại hỗ trợ): bên dẫn chạm **nửa số điểm thắng** (21 → 11, 15 → 8, 11 → 6) → **nghỉ 60 giây**; hết một game (chưa hết trận) → **nghỉ 2 phút, đổi sân**; **game quyết định** (game 3 của 2/3, game 5 của 3/5) chạm mốc nghỉ → **đổi sân**. Khi đổi sân, màn hình tự đổi bên trái/phải cho khớp vị trí VĐV.
 - Hai máy cùng nhập một trận: mỗi pha gửi kèm `expectedSeq`; máy chậm hơn nhận `409 RALLY_CONFLICT` và "Biên bản vừa được cập nhật từ thiết bị khác — đã tải lại", không ghi đè của nhau.
 - **Mất mạng không mất điểm**: mỗi pha / hoàn tác được đưa vào **hàng chờ trên máy** (`localStorage`) **trước khi** gửi, gửi lần lượt. Mất kết nối → màn hình báo số thao tác đã lưu trên máy, tự gửi lại (2 s → tối đa 15 s, và ngay khi có mạng); biên bản hiện các pha đó mờ kèm ⏳. Hoàn tác một pha chưa gửi chỉ bỏ nó khỏi hàng chờ. Tải lại trang → khôi phục hàng chờ; nếu máy chủ đã khác (máy khác vừa bấm) → **bỏ** hàng chờ, không ghi đè, và báo cho trọng tài. Còn pha chưa gửi thì chưa cho **Xác nhận kết quả**.
-- Trọng tài **không** nhập được trận của giải còn Nháp, trận đã kết thúc, trận đã huỷ, trận đã phân công cho trọng tài khác (gán riêng cho trận, hoặc trọng tài phụ trách sân của trận).
+- Trọng tài **không** nhập được trận của giải còn Nháp, trận đã kết thúc, trận đã huỷ, **trận chưa được BTC phân công trọng tài**, hoặc trận đã phân công cho trọng tài khác (gán riêng cho trận, hoặc trọng tài phụ trách sân của trận). Bàn điểm `/ref/<matchId>` cũng khoá giao diện chấm điểm nếu tài khoản đăng nhập không phải người được phân công (hoặc BTC/admin).
 
 <sub>[↑ Back to contents](#contents)</sub>
 
@@ -211,7 +211,7 @@ Màn hình BTC dùng suốt ngày thi đấu — **lịch giờ chỉ là dự k
 | **Đã gọi** (vàng, kèm số phút đã chờ) | **Bàn điểm** · **Chuyển sân** · **Rút về** hàng chờ (khi chưa có điểm) |
 | **Đang đánh** (đỏ, kèm tỉ số và số phút trên sân) | **Bàn điểm** · **Chuyển sân** (điểm giữ nguyên) |
 
-- Mỗi sân có ô **Trọng tài sân**: giao một trọng tài phụ trách cả sân — mọi trận vào sân đó (chưa gán trọng tài riêng) thuộc người này.
+- Mỗi sân có ô **Trọng tài sân**: giao một trọng tài phụ trách cả sân — mọi trận vào sân đó (chưa gán trọng tài riêng) thuộc người này. Ngoài ra trên từng thẻ sân, gợi ý trận và từng dòng **Hàng chờ**, BTC chọn trực tiếp **Trọng tài trận** cho từng trận cụ thể (ưu tiên cao hơn trọng tài sân).
 - **Hàng chờ**: mọi trận đủ 2 đội chưa vào sân, sắp theo giờ dự kiến; nhãn đỏ "X đang ở sân N" (không gọi được), nhãn vàng "Nghỉ thêm ~N′"; gọi nhanh vào sân trống bất kỳ, hoặc **Dời** (đồng hồ).
 - Lỗi (sân đang bận, VĐV đang ở sân khác…) hiện ngay trong hộp thoại, giữ nguyên lựa chọn.
 - Khán giả thấy trận đã gọi với nhãn vàng **"Mời ra sân"** trên lịch thi đấu.
@@ -225,8 +225,8 @@ Hai biểu mẫu độc lập (xem [7.5](#75-xếp-lịch-sân)):
 Số sân / phút mỗi trận chỉ áp cho lần xếp đó, không đổi cấu hình giải. Báo số trận đã xếp, giờ dự kiến xong và **số lượt VĐV không được nghỉ** (đánh 2 khung giờ liền nhau) — `noRest` trong kết quả `POST /tournaments/:id/schedule` và nhật ký.
 
 ### 6.5 Trận đấu & trọng tài
-- Lọc theo trạng thái (Tất cả / **Mời ra sân** — đã gọi vào sân, chưa có điểm / Đang đánh / Sắp đánh / Kết thúc / Đã huỷ) và nội dung.
-- **Phân công trọng tài** từng trận (hoặc "Ai cũng được" — khi đó trọng tài phụ trách sân sẽ chấm).
+- Lọc theo trạng thái (Tất cả / **Chưa chọn TT** / **Mời ra sân** — đã gọi vào sân, chưa có điểm / Đang đánh / Sắp đánh / Kết thúc / Đã huỷ) và nội dung.
+- **Phân công trọng tài** từng trận (nếu để trống thì theo trọng tài phụ trách sân nếu có; nếu không có cả hai thì chỉ BTC/admin mới vào chấm điểm được). Thao tác được ghi nhật ký `assign_referee`.
 - **Dời** một trận: đổi giờ dự kiến và/hoặc sân mà không phải xếp lại cả giai đoạn. Chặn trùng sân hoặc trùng VĐV trong cùng khung giờ (± số phút mỗi trận), và ở vòng loại trực tiếp phải giữ đúng thứ tự sau trận dẫn vào / trước trận kế tiếp (kể cả tranh hạng Ba–Tư). Trận đang ở sân chỉ **chuyển sân**.
 - **Nhập điểm** (mở bàn trọng tài) hoặc **Sửa kết quả** đã chốt kèm lý do — xem [7.7](#77-sửa-kết-quả-và-mở-lại-trận).
 
@@ -492,10 +492,10 @@ Tiền tố `/api`. Request ghi phải có header `X-Requested-With: fetch`. L�
 | PUT | `/matches/:id/result` `{action, version, reason, games?, walkoverWinner?}` | BTC | Đính chính kết quả đã chốt: `finish` cần `games`, `walkover` cần `walkoverWinner`; ghi `score_correct` (migration 013) |
 | POST | `/matches/:id/rallies` `{type: start\|point\|fix_server, side?, server?, receiver?, expectedSeq}` | Trọng tài / BTC | Thêm 1 sự kiện biên bản; máy chủ tự tính tỉ số + người giao, cập nhật `games` cùng giao dịch; lệch `expectedSeq` → `409 RALLY_CONFLICT` |
 | DELETE | `/matches/:id/rallies/last?expectedSeq=N` | Trọng tài / BTC | Hoàn tác sự kiện cuối (chỉ khi trận chưa xác nhận) |
-| POST · PUT | `/matches/:id/reopen` · `/matches/:id/referee` | BTC | Mở lại trận · phân công trọng tài |
+| POST · PUT | `/matches/:id/reopen` · `/matches/:id/referee` | BTC | Mở lại trận · phân công trọng tài cho trận (ghi nhật ký `assign_referee`, migration 016) |
 | GET | `/tournaments/:id/courts` | BTC | Bảng điều phối: từng sân (trọng tài, trận đang chiếm, gợi ý) + hàng chờ |
 | PUT | `/tournaments/:id/courts/:court/referee` `{refereeUserId}` | BTC | Giao / bỏ trọng tài phụ trách sân |
-| POST | `/matches/:id/call` `{court}` · `/matches/:id/uncall` | BTC | Gọi trận vào sân · rút về hàng chờ |
+| POST | `/matches/:id/call` `{court, refereeUserId?}` · `/matches/:id/uncall` | BTC | Gọi trận vào sân (tuỳ chọn phân công trọng tài trận) · rút về hàng chờ |
 | PATCH | `/matches/:id` `{court?, scheduledAt?}` | BTC | Dời giờ / sân một trận; chuyển sân trận đang ở sân |
 | GET | `/users?q=` | BTC | Tìm tài khoản (tên / tên đăng nhập) để thêm vào giải |
 

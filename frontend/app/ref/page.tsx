@@ -1,46 +1,144 @@
 "use client";
 
 import Link from "next/link";
+import { useMemo, useState } from "react";
+import { ArrowRight, MapPin, Radio, RefreshCw } from "lucide-react";
 import { api, loginUrl } from "../lib/api";
 import { usePoll } from "../lib/usePoll";
 import type { Match } from "../lib/types";
-import { PageHeader } from "../components/ui";
+import { Button, EmptyState, Notice, PageHeader } from "../components/ui";
 import { MatchCard } from "../components/MatchViews";
 
-/** Hàng đợi trọng tài: trận được phân công + trận chưa ai nhận trong giải mình làm trọng tài. */
+type QueueFilter = "all" | "urgent" | `court:${number}`;
+
+/** Hàng đợi trọng tài: chỉ hiện trận BTC đã phân công cho mình (gán riêng trận hoặc phụ trách sân). */
 export default function RefereeQueuePage() {
-  const q = usePoll((signal) => api<Match[]>("/referee/queue", { signal }), [], 15_000);
-  const header = <PageHeader variant="atlas" eyebrow="Trọng tài" title="Bàn trọng tài" desc="Chọn trận để nhập điểm. Trận đang đánh hiện lên đầu." />;
+  const q = usePoll((signal) => api<Match[]>("/referee/queue", { signal }), [], 10_000);
+  const [filter, setFilter] = useState<QueueFilter>("all");
+  const header = <PageHeader variant="atlas" eyebrow="Trọng tài" title="Bàn trọng tài" desc="Chỉ hiện các trận BTC đã phân công cho bạn. Bấm thẳng vào thẻ trận để chấm điểm." />;
+
+  const matches = useMemo(() => q.data ?? [], [q.data]);
+  const isUrgent = (m: Match) => m.status === "live" || Boolean(m.calledAt);
+  const courts = useMemo(() => {
+    const counts = new Map<number, number>();
+    for (const m of matches) {
+      if (m.court !== null) counts.set(m.court, (counts.get(m.court) ?? 0) + 1);
+    }
+    return [...counts.entries()].sort(([a], [b]) => a - b);
+  }, [matches]);
+
+  const urgentCount = useMemo(() => matches.filter(isUrgent).length, [matches]);
+  const visible = useMemo(() => {
+    if (filter === "urgent") return matches.filter(isUrgent);
+    if (filter.startsWith("court:")) {
+      const c = Number(filter.slice(6));
+      return matches.filter((m) => m.court === c);
+    }
+    return matches;
+  }, [matches, filter]);
+
+  const urgentRows = useMemo(() => (filter === "all" ? visible.filter(isUrgent) : []), [visible, filter]);
+  const laterRows = useMemo(() => (filter === "all" ? visible.filter((m) => !isUrgent(m)) : visible), [visible, filter]);
 
   if (q.error) {
     return (
       <>
         {header}
-        <div className="py-10 text-center">
-          <p role="alert" className="text-live">{q.error}</p>
-          <Link href={loginUrl("/ref")} className="mt-4 inline-block min-h-11 content-center rounded-full bg-primary px-5 font-semibold text-on-primary">
+        <div className="py-8 text-center space-y-4">
+          <Notice kind="error">{q.error}</Notice>
+          <Link href={loginUrl("/ref")} className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-sm font-bold text-on-primary">
             Đăng nhập
           </Link>
         </div>
       </>
     );
   }
+
+  const renderCard = (m: Match, highlight = false) => (
+    <li key={m.id}>
+      <Link href={`/ref/${m.id}`}
+        className="group block rounded-xl outline-offset-4 active:scale-[0.99] transition-transform"
+        aria-label={`Nhập điểm: ${m.a?.name} gặp ${m.b?.name}`}>
+        <MatchCard m={m} hideSheet />
+        <div className={`-mt-1 flex items-center justify-between rounded-b-xl border border-t-0 px-4 py-2.5 text-xs font-bold ${highlight ? "border-primary bg-primary text-on-primary" : "border-line-soft bg-surface-2 text-primary"}`}>
+          <span className="flex items-center gap-1.5">
+            {m.court && (
+              <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-extrabold ${highlight ? "bg-black/20 text-on-primary" : "bg-black/40 text-white"}`}>
+                <MapPin className="h-3 w-3" aria-hidden />Sân {m.court}
+              </span>
+            )}
+            <span>{m.status === "live" ? "Tiếp tục chấm điểm" : m.calledAt ? "Bắt đầu chấm ngay" : "Mở bàn điểm"}</span>
+          </span>
+          <ArrowRight className="h-4 w-4 shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden />
+        </div>
+      </Link>
+    </li>
+  );
+
   return (
-    <>
-      <div className="mb-6">{header}</div>
-      {!q.data ? <p className="text-muted">Đang tải…</p> : q.data.length === 0 ? (
-        <p className="text-muted">Chưa có trận nào dành cho bạn. Nhờ BTC thêm bạn làm trọng tài của giải.</p>
+    <div className="space-y-4 sm:space-y-6">
+      {header}
+      {!q.data ? (
+        <p className="text-sm text-muted">Đang tải danh sách trận…</p>
+      ) : matches.length === 0 ? (
+        <div className="atlas-empty space-y-4 pb-6 text-center">
+          <EmptyState
+            title="Chưa có trận nào được phân công cho bạn"
+            desc="BTC sẽ chọn trọng tài cho từng trận đấu. Khi trận được phân công cho bạn, thẻ trận sẽ hiện ngay tại đây."
+          />
+          <Button variant="outline" onClick={() => void q.refresh()} className="min-h-11">
+            <RefreshCw className="h-4 w-4" aria-hidden />Làm mới danh sách
+          </Button>
+        </div>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2">
-          {q.data.map((m) => (
-            <li key={m.id}>
-              <Link href={`/ref/${m.id}`} className="block rounded-2xl outline-offset-4 hover:opacity-90" aria-label={`Nhập điểm: ${m.a?.name} gặp ${m.b?.name}`}>
-                <MatchCard m={m} />
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <>
+          <div role="group" aria-label="Lọc nhanh theo sân hoặc trạng thái" className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            <button type="button" aria-pressed={filter === "all"} onClick={() => setFilter("all")}
+              className={`min-h-10 shrink-0 cursor-pointer rounded-full px-3.5 text-xs font-bold transition-colors ${filter === "all" ? "bg-primary text-on-primary" : "border border-line bg-surface text-slate-300"}`}>
+              Tất cả ({matches.length})
+            </button>
+            {urgentCount > 0 && (
+              <button type="button" aria-pressed={filter === "urgent"} onClick={() => setFilter("urgent")}
+                className={`inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-bold transition-colors ${filter === "urgent" ? "bg-primary text-on-primary" : "border border-red-300/40 bg-red-50 text-red-700"}`}>
+                <Radio className="h-3.5 w-3.5" aria-hidden />Cần chấm ngay ({urgentCount})
+              </button>
+            )}
+            {courts.map(([c, count]) => {
+              const key: QueueFilter = `court:${c}`;
+              return (
+                <button key={c} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}
+                  className={`min-h-10 shrink-0 cursor-pointer rounded-full px-3.5 text-xs font-bold transition-colors ${filter === key ? "bg-primary text-on-primary" : "border border-line bg-surface text-slate-300"}`}>
+                  Sân {c} ({count})
+                </button>
+              );
+            })}
+          </div>
+
+          {urgentRows.length > 0 && (
+            <section aria-labelledby="ref-urgent-h" className="space-y-2.5">
+              <h2 id="ref-urgent-h" className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-primary">
+                <Radio className="h-3.5 w-3.5 animate-pulse" aria-hidden />Cần chấm ngay ({urgentRows.length})
+              </h2>
+              <ul className="grid gap-3 sm:grid-cols-2">
+                {urgentRows.map((m) => renderCard(m, true))}
+              </ul>
+            </section>
+          )}
+
+          {laterRows.length > 0 && (
+            <section aria-labelledby="ref-later-h" className="space-y-2.5">
+              {urgentRows.length > 0 && (
+                <h2 id="ref-later-h" className="text-xs font-bold uppercase tracking-wider text-muted">
+                  Các trận khác ({laterRows.length})
+                </h2>
+              )}
+              <ul className="grid gap-3 sm:grid-cols-2">
+                {laterRows.map((m) => renderCard(m, filter === "urgent" || isUrgent(m)))}
+              </ul>
+            </section>
+          )}
+        </>
       )}
-    </>
+    </div>
   );
 }
