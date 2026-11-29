@@ -14,6 +14,11 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
 - **Truất quyền theo VĐV** trong trang Vận động viên: BTC chọn một nội dung hoặc toàn giải, xem các đội bị ảnh hưởng và ghi lý do riêng trong nhật ký. Thêm `POST /athletes/:id/disqualify`.
 
 ### Fixed
+- **Sửa 4 lỗi điều phối sân, khôi phục trận, thời lượng xếp lịch và biên bản 1 set:**
+  - Giảm số sân của giải (`PATCH /tournaments/:id`) tự bỏ gán sân vượt ngưỡng ở các trận chưa gọi (`called_at IS NULL`) và `planned_court`; `courtBoard` không còn hiện sân ảo và hộp thoại **Dời trận** đặt lại sân rỗng khi sân cũ nằm ngoài cấu hình mới.
+  - Huỷ truất quyền (`POST /entries/:id/reinstate`) kiểm tra trùng sân/VĐV theo khung giờ cho các trận `scheduled` khôi phục lại; nếu khung giờ cũ đã bị chiếm hoặc sân cũ đã xoá thì trả trận về hàng chờ chưa xếp giờ (`pending`).
+  - Migration `017_match_slot_minutes.sql` lưu `slot_minutes` theo từng trận khi xếp lịch để lần xếp giai đoạn còn lại và thao tác **Dời trận** tính đúng thời điểm kết thúc khi BTC ghi đè `slotMinutes`.
+  - Biên bản trận thể thức **1 set** (`RallySheet`, `rally.ts`, `rally.js`) hiển thị đúng vạch **"Đổi sân"** tại điểm nghỉ giữa game thay vì **"Nghỉ"**.
 - **Đồng bộ giới hạn sân, thứ tự nhánh khi dời/xếp lịch, BXH và bàn trọng tài 1 set:**
   - Xếp lịch không còn cho phép nhập số sân vượt quá số sân cấu hình của giải (chỉ dùng để giảm sân theo buổi); giảm số sân của giải bị chặn nếu đang có trận chiếm sân ở sân bị bỏ và tự dọn phân công trọng tài ở các sân đó.
   - Dời trận ở vòng loại trực tiếp kiểm tra thứ tự cả trận dẫn vào lẫn trận kế tiếp (kể cả tranh hạng Ba–Tư); xếp lại nhánh khi có trận dẫn vào đang đánh/đã gọi cũng giữ khoảng chờ trước khi xếp vòng sau.

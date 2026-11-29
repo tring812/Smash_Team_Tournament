@@ -37,7 +37,7 @@ export const otherSide = (s: Side): Side => (s === "a" ? "b" : "a");
 const partnerOf = (s: Slot) => `${s[0]}${s[1] === "1" ? "2" : "1"}` as Slot;
 const courtFor = (score: number) => (score % 2 === 0 ? "right" : "left") as "right" | "left";
 export const intervalAt = (pointsToWin: number) => Math.ceil(pointsToWin / 2);
-export const isDecidingGame = (index: number, gamesToWin: number) => gamesToWin > 1 && index === gamesToWin * 2 - 2;
+export const isDecidingGame = (index: number, gamesToWin: number) => index === gamesToWin * 2 - 2;
 
 export function emptyState(): RallyState {
   return {

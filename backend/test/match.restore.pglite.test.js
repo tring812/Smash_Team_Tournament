@@ -118,4 +118,17 @@ describe('Phục hồi sân (PGlite)', { skip: hasPglite ? false : 'chưa cài @
     await assert.rejects(entrySvc.reinstateEntry(pool, OTHER, a.a.id), (e) => e.status === 403);
     assert.deepEqual(await snapshot(t.id), before);
   });
+  test('huỷ truất quyền trả trận chờ bị trùng sân/giờ về hàng chờ thay vì đè lịch', async () => {
+    const { a, b } = await fixture();
+    const at = new Date(Date.now() + 8 * 86_400_000).toISOString();
+    await courts.moveMatch(pool, ADMIN, a.id, { court: 1, scheduledAt: at });
+    await entrySvc.disqualifyEntry(pool, ADMIN, a.a.id, 'Kiểm thử');
+    // Trong lúc a bị huỷ, trận b được xếp vào đúng sân 1 khung giờ at.
+    await courts.moveMatch(pool, ADMIN, b.id, { court: 1, scheduledAt: at });
+    await entrySvc.reinstateEntry(pool, ADMIN, a.a.id);
+    const m = await matchSvc.getMatch(pool, a.id);
+    assert.equal(m.status, 'pending');
+    assert.equal(m.court, null);
+    assert.equal(m.scheduledAt, null);
+  });
 });
