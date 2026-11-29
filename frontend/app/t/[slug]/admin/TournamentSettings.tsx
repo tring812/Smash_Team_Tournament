@@ -10,25 +10,32 @@ import { Button, Card, Field, Notice } from "../../../components/ui";
 import { useAdmin } from "./AdminContext";
 
 /**
- * Sửa thông tin giải: tên, đường dẫn, địa điểm, giờ bắt đầu, số sân, phút/trận.
+ * Sửa thông tin giải: tên, đường dẫn, địa điểm, giờ bắt đầu, số sân, phút/trận, giới hạn nội dung/VĐV.
  * Đổi số sân hoặc phút/trận mà còn trận đã xếp lịch chưa đánh → hỏi có xếp lại lịch không (sang trang Xếp lịch).
  */
 export function TournamentInfoCard({ matches }: { matches: Match[] | null }) {
   const { t, busy, act } = useAdmin();
   const router = useRouter();
-  const initial = { name: t.name, slug: t.slug, venue: t.venue ?? "", startsAt: isoToVnLocal(t.starts_at), courts: t.courts, slotMinutes: t.slot_minutes };
+  const initial = {
+    name: t.name, slug: t.slug, venue: t.venue ?? "", startsAt: isoToVnLocal(t.starts_at),
+    courts: t.courts, slotMinutes: t.slot_minutes,
+    maxCategoriesPerAthlete: t.max_categories_per_athlete ? String(t.max_categories_per_athlete) : "",
+  };
   const [form, setForm] = useState(initial);
   const [askReschedule, setAskReschedule] = useState<number | null>(null);
-  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
-    setForm((f) => ({ ...f, [k]: e.target.type === "number" ? Number(e.target.value) : e.target.value }));
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    const numeric = k === "courts" || k === "slotMinutes";
+    setForm((f) => ({ ...f, [k]: numeric ? Number(e.target.value) : e.target.value }));
+  };
   const dirty = JSON.stringify(form) !== JSON.stringify(initial);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
     const capacityChanged = form.courts !== t.courts || form.slotMinutes !== t.slot_minutes;
+    const maxCategoriesPerAthlete = form.maxCategoriesPerAthlete.trim() ? Number(form.maxCategoriesPerAthlete) : null;
     const ok = await act(() => api<Tournament>(`/tournaments/${t.id}`, {
       method: "PATCH",
-      body: { name: form.name, slug: form.slug, venue: form.venue, startsAt: vnLocalToIso(form.startsAt), courts: form.courts, slotMinutes: form.slotMinutes },
+      body: { name: form.name, slug: form.slug, venue: form.venue, startsAt: vnLocalToIso(form.startsAt), courts: form.courts, slotMinutes: form.slotMinutes, maxCategoriesPerAthlete },
     }), "Đã lưu thông tin giải");
     if (!ok) return;
     const waiting = (matches ?? []).filter((m) => ["pending", "scheduled"].includes(m.status) && m.scheduledAt && !m.calledAt).length;
@@ -44,9 +51,10 @@ export function TournamentInfoCard({ matches }: { matches: Match[] | null }) {
           hint={form.slug !== t.slug ? "Đổi đường dẫn: link cũ (đã gửi cho VĐV, mã QR…) sẽ không mở được nữa." : "Chữ thường, số và dấu gạch ngang."} />
         <Field label="Địa điểm" maxLength={200} value={form.venue} onChange={set("venue")} />
         <Field label="Bắt đầu (giờ Việt Nam)" type="datetime-local" required value={form.startsAt} onChange={set("startsAt")} />
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
           <Field label="Số sân" type="number" min={1} max={50} required value={form.courts} onChange={set("courts")} />
           <Field label="Phút / trận" type="number" min={5} max={240} required value={form.slotMinutes} onChange={set("slotMinutes")} />
+          <Field label="Nội dung tối đa / VĐV" type="number" min={1} max={20} placeholder="Không giới hạn" value={form.maxCategoriesPerAthlete} onChange={set("maxCategoriesPerAthlete")} hint="Bỏ trống = không giới hạn" />
         </div>
         <div className="flex flex-wrap gap-2">
           <Button type="submit" disabled={busy || !dirty}>Lưu thông tin</Button>

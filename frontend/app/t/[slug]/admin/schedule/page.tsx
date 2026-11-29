@@ -42,8 +42,8 @@ export default function SchedulePage() {
           <Field label={stage === "knockout" ? "Bắt đầu lúc (bắt buộc)" : "Bắt đầu lúc"} type="datetime-local"
             required={stage === "knockout"} value={form[stage].startAt} onChange={(e) => set(stage, "startAt", e.target.value)}
             hint={stage === "group" ? "Bỏ trống = giờ khai mạc" : "Có thể khác ngày vòng bảng"} />
-          <Field label="Số sân" type="number" inputMode="numeric" min={1} max={50} placeholder={String(t.courts)} value={form[stage].courts}
-            onChange={(e) => set(stage, "courts", e.target.value)} hint={`Mặc định ${t.courts}`} />
+          <Field label="Số sân" type="number" inputMode="numeric" min={1} max={t.courts} placeholder={String(t.courts)} value={form[stage].courts}
+            onChange={(e) => set(stage, "courts", e.target.value)} hint={`Mặc định ${t.courts} (tối đa ${t.courts})`} />
           <Field label="Phút / trận" type="number" inputMode="numeric" min={5} max={240} placeholder={String(t.slot_minutes)} value={form[stage].slotMinutes}
             onChange={(e) => set(stage, "slotMinutes", e.target.value)} hint={`Mặc định ${t.slot_minutes}`} />
         </div>
