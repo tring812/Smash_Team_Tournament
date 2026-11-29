@@ -5,7 +5,7 @@
  * Thứ tự ưu tiên (theo tinh thần BWF General Competition Regulations, đơn giản hoá cho MVP):
  *  1. Số trận thắng.
  *  2. Nếu đúng 2 đội bằng nhau → đối đầu trực tiếp.
- *  3. Nếu >= 3 đội bằng nhau → hiệu số game, rồi hiệu số điểm (trong các trận giữa nhóm đội đó);
+ *  3. Nếu >= 3 đội bằng nhau → hiệu số game, hiệu số điểm, rồi tổng số điểm thắng (trong các trận giữa nhóm đội đó);
  *     nếu tách còn 2 đội → đối đầu; còn lại → rating/seed, cuối cùng theo id (tất định).
  * Trận bỏ cuộc (walkover) tính thắng cho bên kia, không cộng game/điểm.
  */
@@ -97,12 +97,12 @@ function computeStandings(entryIds, matches, rating = {}, unrankedIds = []) {
     /** @param {string} id */
     const key = (id) => {
       const r = /** @type {StandingRow} */ (sub.get(id));
-      return [r.gamesFor - r.gamesAgainst, r.pointsFor - r.pointsAgainst];
+      return [r.gamesFor - r.gamesAgainst, r.pointsFor - r.pointsAgainst, r.pointsFor];
     };
     const sorted = [...cluster].sort((x, y) => {
-      const [gx, px] = key(x);
-      const [gy, py] = key(y);
-      return gy - gx || py - px || 0;
+      const [gx, px, pfx] = key(x);
+      const [gy, py, pfy] = key(y);
+      return gy - gx || py - px || pfy - pfx || 0;
     });
     // Gom lại các cụm vẫn còn hoà và xử lý tiếp (2 đội → đối đầu, >=3 → fallback).
     /** @type {string[]} */
@@ -110,8 +110,8 @@ function computeStandings(entryIds, matches, rating = {}, unrankedIds = []) {
     let i = 0;
     while (i < sorted.length) {
       let j = i + 1;
-      const [gi, pi] = key(sorted[i]);
-      while (j < sorted.length && key(sorted[j])[0] === gi && key(sorted[j])[1] === pi) j += 1;
+      const [gi, pi, pfi] = key(sorted[i]);
+      while (j < sorted.length && key(sorted[j])[0] === gi && key(sorted[j])[1] === pi && key(sorted[j])[2] === pfi) j += 1;
       const tie = sorted.slice(i, j);
       if (tie.length === 2) out.push(...tie.sort(headToHead));
       else out.push(...tie.sort(fallback));

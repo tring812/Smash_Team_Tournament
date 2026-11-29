@@ -20,25 +20,64 @@ function seedOrder(size) {
 }
 
 /**
- * Xếp danh sách hạt giống từ vòng bảng: nhất các bảng trước, rồi nhì (xoay vòng nửa số bảng
- * để nhì bảng A không gặp nhất bảng A ở vòng đầu và rơi vào nửa nhánh đối diện), rồi ba...
+ * Xếp danh sách hạt giống từ vòng bảng: nhất các bảng trước, rồi nhì (đặt vào nửa nhánh đối diện
+ * với đội nhất cùng bảng theo `seedOrder` và tránh gặp lại ngay vòng 1), rồi ba...
  * @param {string[][]} groupRankings  mỗi phần tử: danh sách entryId đã xếp hạng của 1 bảng
  * @param {number} advancePerGroup
  * @returns {string[]}  entryId theo thứ tự hạt giống 1..N
  */
 function seedsFromGroups(groupRankings, advancePerGroup) {
   const g = groupRankings.length;
-  /** @type {string[]} */
-  const seeds = [];
+  /** @type {{ grpIdx: number, entry: string }[][]} */
+  const tiers = [];
+  let total = 0;
   for (let place = 0; place < advancePerGroup; place += 1) {
     const shift = place % 2 === 1 ? Math.floor(g / 2) : 0;
-    const tier = [];
+    /** @type {{ grpIdx: number, entry: string }[]} */
+    const raw = [];
     for (let k = 0; k < g; k += 1) {
-      const grp = groupRankings[(k + shift) % g];
-      if (grp[place] !== undefined) tier.push(grp[place]);
+      const grpIdx = (k + shift) % g;
+      const entry = groupRankings[grpIdx][place];
+      if (entry !== undefined) raw.push({ grpIdx, entry });
     }
-    // Hạng nhì xếp ngược để seed thấp nhất (N) gặp seed 1 nhưng khác bảng.
-    seeds.push(...(place % 2 === 1 ? tier.reverse() : tier));
+    tiers.push(place % 2 === 1 ? raw.reverse() : raw);
+    total += raw.length;
+  }
+  if (total < 2) return tiers.flat().map((x) => x.entry);
+  let size = 1;
+  while (size < total) size *= 2;
+  const order = seedOrder(size);
+  const slotPos = new Map(order.map((s, idx) => [s, idx]));
+  const halfOf = (/** @type {number} */ seed) => (/** @type {number} */ (slotPos.get(seed)) < size / 2 ? 0 : 1);
+  const oppOf = (/** @type {number} */ seed) => order[/** @type {number} */ (slotPos.get(seed)) ^ 1];
+  const groupHalves = Array.from({ length: g }, () => [0, 0]);
+  /** @type {Map<number, number>} */
+  const seedGroup = new Map();
+  /** @type {string[]} */
+  const seeds = [];
+  let seedNum = 1;
+  for (const tier of tiers) {
+    const remaining = [...tier];
+    for (let i = 0; i < tier.length; i += 1) {
+      const s = seedNum + i;
+      const h = halfOf(s);
+      const oppGrp = seedGroup.get(oppOf(s));
+      let bestIdx = 0;
+      let bestScore = Infinity;
+      for (let j = 0; j < remaining.length; j += 1) {
+        const cand = remaining[j];
+        const score = (oppGrp === cand.grpIdx ? 100 : 0) + groupHalves[cand.grpIdx][h] * 10;
+        if (score < bestScore) {
+          bestScore = score;
+          bestIdx = j;
+        }
+      }
+      const [picked] = remaining.splice(bestIdx, 1);
+      groupHalves[picked.grpIdx][h] += 1;
+      seedGroup.set(s, picked.grpIdx);
+      seeds.push(picked.entry);
+    }
+    seedNum += tier.length;
   }
   return seeds;
 }

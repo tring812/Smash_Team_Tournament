@@ -7,16 +7,18 @@ import type { Category, Match, ScoringRules } from "../../../../lib/types";
 import { Button, Card, Notice } from "../../../../components/ui";
 import { useAdmin } from "../AdminContext";
 
-/** Khoá phạm vi: "group" | "ko:*" | "ko:1" (chung kết) | "ko:2" (bán kết)… */
+/** Khoá phạm vi: "group" | "ko:*" | "ko:third" | "ko:1" (chung kết) | "ko:2" (bán kết)… */
 type Scope = string;
-type Mode = "default" | "21" | "15" | "11" | "custom";
+type Mode = "default" | "25" | "21" | "15" | "15_cap" | "11" | "custom";
 interface Row { scope: Scope; label: string; hint: string }
 interface Draft { mode: Mode; points: number; cap: number; games: number }
 
-const PRESET: Record<Exclude<Mode, "default" | "custom">, [number, number]> = { 21: [21, 30], 15: [15, 21], 11: [11, 15] };
+const PRESET: Record<Exclude<Mode, "default" | "custom">, [number, number]> = {
+  25: [25, 31], 21: [21, 30], 15: [15, 21], "15_cap": [15, 15], 11: [11, 15],
+};
 const fromEndLabel = (n: number) => (n === 1 ? "Chung kết" : n === 2 ? "Bán kết" : n === 3 ? "Tứ kết" : `Vòng 1/${2 ** (n - 1)}`);
-const fromEndOf = (m: Match, rounds: number) => (m.isThirdPlace ? 2 : rounds - m.round + 1);
-export const rulesText = (r: ScoringRules) => `${r.pointsToWin} điểm${r.maxPoints > r.pointsToWin ? `, trần ${r.maxPoints}` : ""} · ${r.gamesToWin === 1 ? "1 game" : `thắng ${r.gamesToWin}/${r.gamesToWin * 2 - 1} game`}`;
+const fromEndOf = (m: Match, rounds: number) => (m.isThirdPlace ? "third" : String(rounds - m.round + 1));
+export const rulesText = (r: ScoringRules) => `${r.pointsToWin} điểm${r.maxPoints > r.pointsToWin ? `, trần ${r.maxPoints}` : " (tối đa)"} · ${r.gamesToWin === 1 ? "1 game" : `thắng ${r.gamesToWin}/${r.gamesToWin * 2 - 1} game`}`;
 
 function draftOf(r: ScoringRules | undefined): Draft {
   if (!r) return { mode: "default", points: 21, cap: 30, games: 2 };
@@ -25,8 +27,8 @@ function draftOf(r: ScoringRules | undefined): Draft {
 }
 
 /**
- * LUẬT ĐIỂM THEO VÒNG — vd vòng bảng 11 điểm 1 game cho nhanh, loại trực tiếp 15 điểm, chung kết đủ 21 điểm BWF.
- * Vòng không đặt riêng dùng luật mặc định của nội dung. Vòng đã có trận bắt đầu bị khoá (server kiểm tra lại).
+ * LUẬT ĐIỂM THEO VÒNG — vd vòng bảng 25 điểm chạm 31, bán kết/chung kết 21 điểm 2/3, tranh hạng Ba 15 điểm 2/3.
+ * Vòng không đặt riêng dùng luật mặc định của nội dung (riêng Tranh hạng Ba–Tư kế thừa Bán kết nếu không đặt riêng).
  */
 export function RoundRulesCard({ cat, matches }: { cat: Category; matches: Match[] }) {
   const { busy, act } = useAdmin();
@@ -34,18 +36,26 @@ export function RoundRulesCard({ cat, matches }: { cat: Category; matches: Match
   const ko = matches.filter((m) => m.stage === "knockout");
   const koRounds = ko.reduce((mx, m) => Math.max(mx, m.round), 0);
 
-  // Các hàng: vòng bảng, "mọi vòng loại", rồi từng vòng (theo nhánh thật nếu đã có, không thì Tứ kết → Chung kết).
+  // Các hàng: vòng bảng, "mọi vòng loại", rồi từng vòng (đặt Tranh hạng Ba–Tư ngay sau Bán kết nếu bật).
   const rows: Row[] = useMemo(() => {
     const ends = koRounds ? Array.from({ length: koRounds }, (_, i) => koRounds - i) : [3, 2, 1];
-    return [
+    const list: Row[] = [
       { scope: "group", label: "Vòng bảng", hint: "Mọi trận vòng bảng" },
       { scope: "ko:*", label: "Loại trực tiếp", hint: "Mọi vòng loại trực tiếp không đặt riêng bên dưới" },
-      ...ends.map((n) => ({
-        scope: `ko:${n}`, label: fromEndLabel(n),
-        hint: n === 2 && cat.third_place ? "Áp dụng cả trận tranh hạng Ba–Tư"
-          : koRounds ? `${ko.filter((m) => fromEndOf(m, koRounds) === n).length} trận` : "Áp dụng khi tạo nhánh",
-      })),
     ];
+    for (const n of ends) {
+      list.push({
+        scope: `ko:${n}`, label: fromEndLabel(n),
+        hint: koRounds ? `${ko.filter((m) => !m.isThirdPlace && fromEndOf(m, koRounds) === String(n)).length} trận` : "Áp dụng khi tạo nhánh",
+      });
+      if (n === 2 && cat.third_place) {
+        list.push({
+          scope: "ko:third", label: "Tranh hạng Ba–Tư",
+          hint: koRounds ? `${ko.filter((m) => m.isThirdPlace).length} trận` : "Mặc định theo Bán kết nếu bỏ trống",
+        });
+      }
+    }
+    return list;
   }, [koRounds, ko, cat.third_place]);
 
   const saved = (scope: Scope): ScoringRules | undefined => {
@@ -60,7 +70,15 @@ export function RoundRulesCard({ cat, matches }: { cat: Category; matches: Match
   const started = (m: Match) => !["bye", "cancelled"].includes(m.status) && (["live", "finished", "walkover"].includes(m.status) || m.games.length > 0);
   const locked = (scope: Scope) => {
     if (scope === "group") return matches.some((m) => m.stage === "group" && started(m));
-    if (scope === "ko:*") return ko.some((m) => started(m) && (draft[`ko:${fromEndOf(m, koRounds)}`]?.mode ?? "default") === "default");
+    if (scope === "ko:third") return ko.some((m) => m.isThirdPlace && started(m));
+    if (scope === "ko:2") {
+      return ko.some((m) => started(m) && (m.isThirdPlace ? (draft["ko:third"]?.mode ?? "default") === "default" : fromEndOf(m, koRounds) === "2"));
+    }
+    if (scope === "ko:*") {
+      return ko.some((m) => started(m)
+        && (draft[`ko:${fromEndOf(m, koRounds)}`]?.mode ?? "default") === "default"
+        && (!m.isThirdPlace || (draft["ko:2"]?.mode ?? "default") === "default"));
+    }
     return ko.some((m) => started(m) && `ko:${fromEndOf(m, koRounds)}` === scope);
   };
 
@@ -70,21 +88,25 @@ export function RoundRulesCard({ cat, matches }: { cat: Category; matches: Match
     return { pointsToWin: p, maxPoints: c, gamesToWin: d.games };
   };
   const effective = (scope: Scope): ScoringRules => {
-    const own = draft[scope] ? rulesOf(draft[scope]!) : null;
+    const d = draft[scope] ?? draftOf(saved(scope));
+    const own = rulesOf(d);
     if (own) return own;
-    if (scope.startsWith("ko:") && scope !== "ko:*") return rulesOf(draft["ko:*"]!) ?? def;
+    if (scope === "ko:third") return effective("ko:2");
+    if (scope.startsWith("ko:") && scope !== "ko:*") return rulesOf(draft["ko:*"] ?? draftOf(saved("ko:*"))) ?? def;
     return def;
   };
 
   async function save() {
     setErr(null);
-    type Out = ScoringRules & { stage: "group" | "knockout"; fromEnd?: number | null };
+    type Out = ScoringRules & { stage: "group" | "knockout"; fromEnd?: number | "third" | null };
     const rules: Out[] = [];
     for (const r of rows) {
-      const x = rulesOf(draft[r.scope]!);
+      const x = rulesOf(draft[r.scope] ?? draftOf(saved(r.scope)));
       if (!x) continue;
       if (x.maxPoints < x.pointsToWin) { setErr(`${r.label}: trần điểm phải ≥ điểm thắng game`); return; }
-      rules.push(r.scope === "group" ? { stage: "group", ...x } : { stage: "knockout", fromEnd: r.scope === "ko:*" ? null : Number(r.scope.slice(3)), ...x });
+      if (r.scope === "group") rules.push({ stage: "group", ...x });
+      else if (r.scope === "ko:third") rules.push({ stage: "knockout", fromEnd: "third", ...x });
+      else rules.push({ stage: "knockout", fromEnd: r.scope === "ko:*" ? null : Number(r.scope.slice(3)), ...x });
     }
     try {
       await api(`/categories/${cat.id}/round-rules`, { method: "PUT", body: { rules } });
@@ -98,16 +120,16 @@ export function RoundRulesCard({ cat, matches }: { cat: Category; matches: Match
   return (
     <Card title={`Luật điểm theo vòng — ${cat.code}`}>
       <p className="-mt-2 mb-4 text-sm text-slate-500">
-        Mặc định của nội dung: <strong className="text-slate-700">{rulesText(def)}</strong>. Đặt riêng cho vòng muốn đánh nhanh hơn (vd vòng bảng 11 điểm 1 game) hoặc đủ luật hơn (chung kết).
+        Mặc định của nội dung: <strong className="text-slate-700">{rulesText(def)}</strong>. Đặt riêng cho vòng muốn đánh nhanh hơn (vd vòng bảng 25 điểm chạm 31) hoặc khác thể thức (chung kết, tranh hạng Ba–Tư).
       </p>
       {err && <div className="mb-4"><Notice kind="error">{err}</Notice></div>}
       <ul className="divide-y divide-slate-100">
         {rows.map((r) => {
-          const d = draft[r.scope]!;
+          const d = draft[r.scope] ?? draftOf(saved(r.scope));
           const lock = locked(r.scope);
           const set = (p: Partial<Draft>) => setDraft({ ...draft, [r.scope]: { ...d, ...p } });
           return (
-            <li key={r.scope} className={`grid gap-3 py-3 sm:grid-cols-[minmax(0,10rem)_1fr_auto] sm:items-center ${r.scope.startsWith("ko:") && r.scope !== "ko:*" ? "sm:pl-6" : ""}`}>
+            <li key={r.scope} className={`grid gap-3 py-3 sm:grid-cols-[minmax(0,10.5rem)_1fr_auto] sm:items-center ${r.scope.startsWith("ko:") && r.scope !== "ko:*" ? "sm:pl-6" : ""}`}>
               <div>
                 <p className="flex items-center gap-1.5 font-semibold text-slate-900">{r.label}{lock && <Lock className="h-3.5 w-3.5 text-slate-400" aria-label="Đã khoá — có trận đã bắt đầu" />}</p>
                 <p className="text-xs text-slate-500">{lock ? "Đã có trận bắt đầu — khoá" : r.hint}</p>
@@ -115,9 +137,11 @@ export function RoundRulesCard({ cat, matches }: { cat: Category; matches: Match
               <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
                 <label className="sr-only" htmlFor={`rr-${r.scope}`}>Luật điểm {r.label}</label>
                 <select id={`rr-${r.scope}`} className={sel} value={d.mode} disabled={lock || busy} onChange={(e) => set({ mode: e.target.value as Mode })}>
-                  <option value="default">{r.scope.startsWith("ko:") && r.scope !== "ko:*" ? "Theo dòng Loại trực tiếp" : "Theo mặc định nội dung"}</option>
+                  <option value="default">{r.scope === "ko:third" ? "Theo luật Bán kết" : r.scope.startsWith("ko:") && r.scope !== "ko:*" ? "Theo dòng Loại trực tiếp" : "Theo mặc định nội dung"}</option>
+                  <option value="25">25 điểm, trần 31</option>
                   <option value="21">21 điểm, trần 30 (BWF)</option>
                   <option value="15">15 điểm, trần 21</option>
+                  <option value="15_cap">15 điểm (tối đa 15)</option>
                   <option value="11">11 điểm, trần 15</option>
                   <option value="custom">Tuỳ chỉnh…</option>
                 </select>

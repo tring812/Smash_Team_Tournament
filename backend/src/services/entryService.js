@@ -26,6 +26,39 @@ async function pruneAthletes(c, tid) {
 }
 
 /**
+ * Nếu giải có giới hạn số nội dung mỗi VĐV, khoá hồ sơ VĐV và kiểm tra chưa vượt ngưỡng khi thêm vào `categoryId`.
+ * @param {Queryable} c @param {string} tournamentId @param {string} categoryId
+ * @param {Array<{ id: string, full_name: string }>} athletes @param {string} [prefix]
+ */
+async function assertAthleteCategoryLimit(c, tournamentId, categoryId, athletes, prefix = '') {
+  if (!athletes.length) return;
+  const t = (await c.query('SELECT max_categories_per_athlete FROM tournaments WHERE id = $1', [tournamentId])).rows[0];
+  const limit = t?.max_categories_per_athlete ?? null;
+  if (limit == null) return;
+  const ids = athletes.map((a) => a.id);
+  // Khoá từng hồ sơ VĐV để tránh tranh chấp đồng thời mà vẫn giữ được nhập song song cho các VĐV khác nhau.
+  await c.query('SELECT id FROM athletes WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE', [ids]);
+  const { rows } = await c.query(
+    `SELECT a_id AS athlete_id, count(DISTINCT e.category_id)::int AS cnt
+       FROM (
+         SELECT player1_athlete_id AS a_id, category_id FROM entries WHERE category_id <> $1 AND player1_athlete_id = ANY($3::uuid[])
+         UNION ALL
+         SELECT player2_athlete_id AS a_id, category_id FROM entries WHERE category_id <> $1 AND player2_athlete_id = ANY($3::uuid[])
+       ) e
+       JOIN categories cat ON cat.id = e.category_id
+      WHERE cat.tournament_id = $2
+      GROUP BY a_id`,
+    [categoryId, tournamentId, ids],
+  );
+  const counts = new Map(rows.map((r) => [r.athlete_id, r.cnt]));
+  for (const a of athletes) {
+    if ((counts.get(a.id) ?? 0) >= limit) {
+      throw conflict('ATHLETE_MAX_CATEGORIES', `${prefix}${a.full_name} đã đăng ký đủ tối đa ${limit} nội dung của giải`);
+    }
+  }
+}
+
+/**
  * Thêm hàng loạt đội/VĐV (chỉ khi chưa bốc thăm). Mỗi VĐV được gắn với một HỒ SƠ (MSSV → SĐT → tên),
  * nên một người đánh nhiều nội dung là cùng một người khi chống trùng lịch. Cả lô trong 1 transaction:
  * một dòng lỗi → không dòng nào được thêm.
@@ -69,6 +102,7 @@ async function addEntries(pool, viewer, categoryId, list) {
         if (inCategory.has(a.id)) throw conflict('ATHLETE_ALREADY_ENTERED', `${line}: ${a.full_name} đã đăng ký nội dung ${cat.code}`);
         inCategory.add(a.id);
       }
+      await assertAthleteCategoryLimit(c, cat.tournament_id, categoryId, [a1, a2].filter(Boolean), `${line}: `);
       const { rows } = await c.query(
         `INSERT INTO entries (category_id, player1_name, player2_name, player1_user_id, player2_user_id, club, rating, seed,
                               player1_athlete_id, player2_athlete_id)
@@ -334,6 +368,12 @@ async function updateEntry(pool, viewer, entryId, input) {
       [e.cat_id, entryId, [a1, a2].filter(Boolean)],
     );
     if (duplicates[0]) throw conflict('ATHLETE_ALREADY_ENTERED', `${duplicates[0].full_name} đã đăng ký trong đội khác của nội dung này`);
+    const oldIds = new Set([e.player1_athlete_id, e.player2_athlete_id].filter(Boolean));
+    const newIds = [a1, a2].filter((id) => id && !oldIds.has(id));
+    if (newIds.length) {
+      const { rows: addedAthletes } = await c.query('SELECT id, full_name FROM athletes WHERE id = ANY($1::uuid[])', [newIds]);
+      await assertAthleteCategoryLimit(c, e.tournament_id, e.cat_id, addedAthletes);
+    }
     const { rows } = await c.query(
       `UPDATE entries SET player1_name = $2, player2_name = $3, club = $4, player1_athlete_id = $5, player2_athlete_id = $6
         WHERE id = $1 RETURNING *`,

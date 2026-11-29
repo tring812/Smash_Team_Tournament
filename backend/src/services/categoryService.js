@@ -63,7 +63,7 @@ async function assertRulesChangeAllowed(c, before, after, code) {
   for (const m of rows) {
     if (!sameRules(effectiveRules(before, m.stage, m.round, m.ko_rounds, m.is_third_place), effectiveRules(after, m.stage, m.round, m.ko_rounds, m.is_third_place))) {
       const k = scopeKey(m.stage, m.round, m.ko_rounds, m.is_third_place);
-      const label = k === 'group' ? 'Vòng bảng' : fromEndLabel(Number(k.slice(3)));
+      const label = k === 'group' ? 'Vòng bảng' : fromEndLabel(k === 'ko:third' ? 'third' : Number(k.slice(3)));
       throw conflict(code, `${label} đã có trận bắt đầu — không đổi được luật điểm của vòng này`);
     }
   }

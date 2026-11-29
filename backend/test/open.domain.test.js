@@ -148,4 +148,12 @@ describe('scheduleMatches (nhánh & trận đang đánh)', () => {
     assert.equal(m2.court, 2);
     assert.ok(m1.slot >= 1);
   });
+
+  test('minSlot đẩy trận vòng sau khi trận dẫn vào đang đánh hoặc đã xếp ngoài đợt', () => {
+    const out = scheduleMatches([
+      { id: 'fin', participants: [], priority: 30_000, minSlot: 2 },
+    ], { courts: 2, startAt: start, slotMinutes: 30 });
+    assert.equal(out.length, 1);
+    assert.equal(out[0].slot, 2);
+  });
 });

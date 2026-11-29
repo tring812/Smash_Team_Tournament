@@ -51,7 +51,7 @@ export interface Category {
   points_to_win: number;
   max_points: number;
   games_to_win: number;
-  /** Luật riêng theo vòng: knockout["1"] = chung kết, "2" = bán kết…, "*" = mọi vòng loại. */
+  /** Luật riêng theo vòng: knockout["1"] = chung kết, "2" = bán kết…, "third" = tranh hạng Ba–Tư, "*" = mọi vòng loại. */
   round_rules: { group?: ScoringRules; knockout?: Record<string, ScoringRules> };
   stage: "setup" | "groups" | "knockout" | "completed";
   entry_count: number;
@@ -60,6 +60,7 @@ export interface Category {
 export interface Tournament extends TournamentSummary {
   courts: number;
   slot_minutes: number;
+  max_categories_per_athlete?: number | null;
   viewerRole: "admin" | "organizer" | "referee" | null;
   /** Người xem được xoá giải (quản trị viên hoặc người tạo giải). */
   canDelete: boolean;

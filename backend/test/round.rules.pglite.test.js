@@ -36,6 +36,10 @@ test('effectiveRules: vòng riêng → mọi vòng loại → mặc định nộ
   assert.deepEqual(rr.effectiveRules(cat, 'knockout', 3, 3), R(21, 30, 3), 'vòng 3/3 = chung kết');
   assert.deepEqual(rr.effectiveRules(cat, 'knockout', 2, 3), R(15, 21, 2), 'bán kết dùng "*"');
   assert.deepEqual(rr.effectiveRules({ ...cat, round_rules: {} }, 'knockout', 1, 3), R(21, 30, 2), 'không luật riêng → mặc định');
+  assert.deepEqual(rr.effectiveRules(cat, 'knockout', 3, 3, true), R(15, 21, 2), 'tranh hạng Ba không đặt riêng → kế thừa bán kết / "*"');
+  const catThird = { ...cat, round_rules: { ...cat.round_rules, knockout: { ...cat.round_rules.knockout, 2: R(21, 30, 2), third: R(15, 15, 2) } } };
+  assert.deepEqual(rr.effectiveRules(catThird, 'knockout', 2, 3, false), R(21, 30, 2), 'bán kết 21/30');
+  assert.deepEqual(rr.effectiveRules(catThird, 'knockout', 3, 3, true), R(15, 15, 2), 'tranh hạng Ba đặt riêng 15/15');
   assert.throws(() => rr.buildRoundRules([{ stage: 'group', ...R(21, 15, 2) }]), RangeError);
   assert.throws(() => rr.buildRoundRules([{ stage: 'knockout', fromEnd: 1, ...R(21, 30, 2) }, { stage: 'knockout', fromEnd: 1, ...R(15, 21, 2) }]), /một luật/);
   assert.deepEqual(rr.buildRoundRules([]), {});
@@ -112,5 +116,64 @@ describe('Luật điểm theo vòng (PGlite)', { skip: hasPglite ? false : 'chư
       { stage: 'group', ...R(11, 15, 1) }, { stage: 'knockout', fromEnd: null, ...R(15, 21, 1) }, { stage: 'knockout', fromEnd: 1, ...R(21, 30, 3) },
     ]);
     assert.deepEqual((await matchSvc.getMatch(pool, final.id)).rules, R(21, 30, 3));
+  });
+});
+
+describe('Luật riêng Tranh hạng Ba–Tư (PGlite)', { skip: hasPglite ? false : 'chưa cài @electric-sql/pglite' }, () => {
+  /** @type {any} */ let pool;
+
+  before(async () => {
+    pool = require('../src/db').createPool('pglite:memory');
+    for (const f of fs.readdirSync(path.join(__dirname, '..', 'migrations')).sort()) {
+      await pool.query(fs.readFileSync(path.join(__dirname, '..', 'migrations', f), 'utf8'));
+    }
+    await pool.query('INSERT INTO users (id, full_name, role) VALUES ($1, $2, $3)', [ADMIN.id, ADMIN.full_name, ADMIN.role]);
+  });
+  after(async () => { await pool?.end(); });
+
+  test('bán kết 21 điểm 2/3, tranh hạng Ba–Tư 15 điểm (tối đa 15) 2/3, khoá độc lập', async () => {
+    const t = await svc.createTournament(pool, ADMIN, { slug: 'rr-third', name: 'Third Place Rules', startsAt: future(7), courts: 2 });
+    const ms = await categorySvc.createCategory(pool, ADMIN, t.id, {
+      code: 'MS', name: 'Đơn nam', isDoubles: false, groupCount: 2, advancePerGroup: 2, thirdPlace: true,
+      pointsToWin: 25, maxPoints: 31, gamesToWin: 1,
+    });
+    await entrySvc.addEntries(pool, ADMIN, ms.id, ['A', 'B', 'C', 'D', 'E', 'F'].map((n) => ({ player1Name: `VĐV ${n}` })));
+    await svc.drawGroups(pool, ADMIN, ms.id);
+    await svc.updateTournament(pool, ADMIN, t.id, { status: 'published' });
+
+    await categorySvc.setRoundRules(pool, ADMIN, ms.id, [
+      { stage: 'knockout', fromEnd: 2, ...R(21, 30, 2) },
+      { stage: 'knockout', fromEnd: 1, ...R(21, 30, 2) },
+      { stage: 'knockout', fromEnd: 'third', ...R(15, 15, 2) },
+    ]);
+
+    for (const m of (await matchSvc.listMatches(pool, t.id)).filter((x) => x.stage === 'group')) {
+      const s = await beginMatch(pool, ADMIN, ADMIN, m);
+      assert.deepEqual(s.rules, R(25, 31, 1));
+      await matchSvc.recordScore(pool, ADMIN, m.id, { action: 'finish', version: s.version, games: [[25, 20]] });
+    }
+    await svc.generateKnockout(pool, ADMIN, ms.id);
+    const br = await matchSvc.getBracket(pool, ms.id);
+    const [sf1, sf2] = br.rounds[0].matches;
+    assert.deepEqual(sf1.rules, R(21, 30, 2));
+    assert.deepEqual(br.thirdPlace.rules, R(15, 15, 2));
+
+    // Hoàn tất 2 bán kết → khoá luật Bán kết nhưng Tranh hạng Ba chưa đánh vẫn sửa được.
+    for (const sf of [sf1, sf2]) {
+      const s = await beginMatch(pool, ADMIN, ADMIN, sf);
+      await matchSvc.recordScore(pool, ADMIN, sf.id, { action: 'finish', version: s.version, games: [[21, 10], [21, 10]] });
+    }
+    await categorySvc.setRoundRules(pool, ADMIN, ms.id, [
+      { stage: 'knockout', fromEnd: 2, ...R(21, 30, 2) },
+      { stage: 'knockout', fromEnd: 1, ...R(21, 30, 2) },
+      { stage: 'knockout', fromEnd: 'third', ...R(15, 21, 2) },
+    ]);
+    const tpStarted = await beginMatch(pool, ADMIN, ADMIN, await matchSvc.getMatch(pool, br.thirdPlace.id));
+    await matchSvc.recordScore(pool, ADMIN, br.thirdPlace.id, { action: 'save', version: tpStarted.version, games: [[15, 14]] });
+    await rejectsWith(categorySvc.setRoundRules(pool, ADMIN, ms.id, [
+      { stage: 'knockout', fromEnd: 2, ...R(21, 30, 2) },
+      { stage: 'knockout', fromEnd: 1, ...R(21, 30, 2) },
+      { stage: 'knockout', fromEnd: 'third', ...R(11, 15, 1) },
+    ]), 409, 'RULES_LOCKED', /Tranh hạng Ba–Tư/);
   });
 });
