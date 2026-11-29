@@ -33,7 +33,7 @@ export function MoveMatchModal({ match, courts, busyCourts = [], onClose, onDone
   // Chuyển sân: chọn sẵn sân trống đầu tiên (sân hiện tại và sân bận bị làm mờ).
   const [court, setCourt] = useState<string>(() => {
     if (!match) return "";
-    if (!(match.status === "live" || match.calledAt)) return match.court ? String(match.court) : "";
+    if (!(match.status === "live" || match.calledAt)) return match.court && match.court <= courts ? String(match.court) : "";
     const free = Array.from({ length: courts }, (_, i) => i + 1).find((n) => n !== match.court && !busyCourts.includes(n));
     return free ? String(free) : "";
   });

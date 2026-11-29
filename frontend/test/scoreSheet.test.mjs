@@ -11,6 +11,7 @@ Module._extensions['.ts'] = (mod, filename) => {
   mod._compile(outputText, filename);
 };
 const { setTally } = load('../app/lib/scoring.ts');
+const { isDecidingGame } = load('../app/lib/rally.ts');
 const rules = { pointsToWin: 21, maxPoints: 30, gamesToWin: 2 };
 
 test('đội thắng mỗi game được +1 set, cộng dồn qua các game', () => {
@@ -36,4 +37,7 @@ test('biên bản không còn nhãn G / N cạnh tên VĐV', () => {
   assert.doesNotMatch(sheet, /"G"\s*:\s*"N"/);
   assert.doesNotMatch(sheet, /Giao đầu game|Nhận đầu game/);
   assert.match(sheet, /setTally\(/);
+  assert.equal(isDecidingGame(0, 1), true);
+  assert.equal(isDecidingGame(0, 2), false);
+  assert.equal(isDecidingGame(2, 2), true);
 });

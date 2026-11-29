@@ -222,7 +222,7 @@ Hai biểu mẫu độc lập (xem [7.5](#75-xếp-lịch-sân)):
 - **Vòng bảng**: giờ bắt đầu (bỏ trống = giờ khai mạc), số sân (không vượt quá số sân của giải), phút/trận.
 - **Loại trực tiếp**: **bắt buộc** ngày giờ (có thể khác ngày vòng bảng), số sân (không vượt quá số sân của giải), phút/trận.
 
-Số sân / phút mỗi trận chỉ áp cho lần xếp đó, không đổi cấu hình giải. Báo số trận đã xếp, giờ dự kiến xong và **số lượt VĐV không được nghỉ** (đánh 2 khung giờ liền nhau) — `noRest` trong kết quả `POST /tournaments/:id/schedule` và nhật ký.
+Số sân / phút mỗi trận chỉ áp cho lần xếp đó (và được lưu theo từng trận ở `matches.slot_minutes` qua migration 017 để lần xếp giai đoạn còn lại hoặc **Dời trận** không trùng giờ), không đổi cấu hình giải. Báo số trận đã xếp, giờ dự kiến xong và **số lượt VĐV không được nghỉ** (đánh 2 khung giờ liền nhau) — `noRest` trong kết quả `POST /tournaments/:id/schedule` và nhật ký.
 
 ### 6.5 Trận đấu & trọng tài
 - Lọc theo trạng thái (Tất cả / **Chưa chọn TT** / **Mời ra sân** — đã gọi vào sân, chưa có điểm / Đang đánh / Sắp đánh / Kết thúc / Đã huỷ) và nội dung.

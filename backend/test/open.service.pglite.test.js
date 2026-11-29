@@ -298,7 +298,10 @@ describe('giới hạn sân và thứ tự nhánh khi dời/xếp lịch (PGlite
     const ok = await svc.scheduleTournament(pool, ADMIN, t.id, { stage: 'group', courts: 1 });
     assert.equal(ok.courts, 1);
 
+    await svc.scheduleTournament(pool, ADMIN, t.id, { stage: 'group', courts: 2 });
     const ms = await matchSvc.listMatches(pool, t.id, { categoryId: c.id });
+    // Dời 1 trận chưa gọi sang sân 2 để chắc chắn có trận dự kiến ở sân bị giảm.
+    await courtsSvc.moveMatch(pool, ADMIN, ms[1].id, { court: 2, scheduledAt: future(9) });
     await courtsSvc.callMatch(pool, ADMIN, ms[0].id, { court: 2 });
     await rejectsWith(svc.updateTournament(pool, ADMIN, t.id, { courts: 1 }), 409, 'COURT_BUSY');
 
@@ -306,9 +309,46 @@ describe('giới hạn sân và thứ tự nhánh khi dời/xếp lịch (PGlite
     const updated = await svc.updateTournament(pool, ADMIN, t.id, { courts: 1 });
     assert.equal(updated.courts, 1);
     const board = await courtsSvc.courtBoard(pool, ADMIN, t.id);
+    assert.equal(board.courts.length, 1, 'không hiện sân ảo vượt quá số sân mới');
     assert.equal(board.courts[0].referee, null);
+    assert.equal((await matchSvc.getMatch(pool, ms[1].id)).court, null, 'trận chưa gọi ở sân đã xoá được bỏ sân');
     const refRows = (await pool.query('SELECT court FROM court_referees WHERE tournament_id = $1', [t.id])).rows;
     assert.equal(refRows.length, 0);
+  });
+
+  test('lưu slotMinutes theo trận để tránh chồng lấn giữa các đợt xếp lịch và dời trận', async () => {
+    // eslint-disable-next-line global-require
+    const courtsSvc = require('../src/services/courtService');
+    const t = await svc.createTournament(pool, ADMIN, {
+      slug: 'slot-override', name: 'Giải Ghi Đè Thời Lượng', startsAt: future(10), courts: 1, slotMinutes: 30,
+    });
+    const c1 = await categorySvc.createCategory(pool, ADMIN, t.id, {
+      code: 'MS1', name: 'Đơn nam 1', isDoubles: false, groupCount: 1, advancePerGroup: 2,
+    });
+    const c2 = await categorySvc.createCategory(pool, ADMIN, t.id, {
+      code: 'MS2', name: 'Đơn nam 2', isDoubles: false, groupCount: 1, advancePerGroup: 2,
+    });
+    await entrySvc.addEntries(pool, ADMIN, c1.id, [{ player1Name: 'An' }, { player1Name: 'Bình' }]);
+    await entrySvc.addEntries(pool, ADMIN, c2.id, [{ player1Name: 'Chi' }, { player1Name: 'Dũng' }]);
+    await svc.drawGroups(pool, ADMIN, c1.id);
+    await svc.drawGroups(pool, ADMIN, c2.id);
+
+    const t0 = new Date(Date.now() + 10 * 86_400_000);
+    // Xếp vòng bảng cho cả giải với slotMinutes = 45 phút lúc T0.
+    await svc.scheduleTournament(pool, ADMIN, t.id, { stage: 'group', startAt: t0.toISOString(), slotMinutes: 45 });
+    const [first, second] = await matchSvc.listMatches(pool, t.id);
+    assert.equal(new Date(first.scheduledAt).getTime(), t0.getTime());
+    assert.equal(new Date(second.scheduledAt).getTime(), t0.getTime() + 45 * 60_000);
+    // first chạy [T0, T0 + 45p) nên dời second vào T0 + 30p phải bị chặn, T0 + 45p mới được phép.
+    await rejectsWith(courtsSvc.moveMatch(pool, ADMIN, second.id, { court: 1, scheduledAt: new Date(t0.getTime() + 30 * 60_000).toISOString() }), 409, 'COURT_TAKEN');
+    await courtsSvc.moveMatch(pool, ADMIN, second.id, { court: 1, scheduledAt: new Date(t0.getTime() + 45 * 60_000).toISOString() });
+
+    // Đánh xong first -> tạo nhánh -> xếp loại trực tiếp tại T0 + 30p (slot 30p) phải né trận second [T0 + 45p, T0 + 90p).
+    await matchSvc.recordScore(pool, ADMIN, first.id, { action: 'finish', version: first.version, games: win('a') });
+    await svc.generateKnockout(pool, ADMIN, first.category.id);
+    await svc.scheduleTournament(pool, ADMIN, t.id, { stage: 'knockout', startAt: new Date(t0.getTime() + 30 * 60_000).toISOString(), slotMinutes: 30 });
+    const ko = (await matchSvc.getBracket(pool, first.category.id)).rounds[0].matches[0];
+    assert.ok(new Date(ko.scheduledAt).getTime() >= t0.getTime() + 90 * 60_000, 'trận nhánh không chồng lấn trận 45 phút ở T0 + 45p');
   });
 
   test('dời trận và xếp lại nhánh tôn trọng thứ tự bán kết → chung kết / tranh hạng Ba–Tư', async () => {

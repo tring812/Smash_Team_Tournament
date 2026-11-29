@@ -4,7 +4,12 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
 
 ## [Unreleased]
 
-### Added
+### Fixed
+- **Sửa 4 lỗi điều phối sân, khôi phục trận, thời lượng xếp lịch và biên bản 1 set:**
+  - Giảm số sân của giải (`PATCH /tournaments/:id`) tự bỏ gán sân vượt ngưỡng ở các trận chưa gọi (`called_at IS NULL`) và `planned_court`; `courtBoard` không còn hiện sân ảo và hộp thoại **Dời trận** đặt lại sân rỗng khi sân cũ nằm ngoài cấu hình mới.
+  - Huỷ truất quyền (`POST /entries/:id/reinstate`) kiểm tra trùng sân/VĐV theo khung giờ cho các trận `scheduled` khôi phục lại; nếu khung giờ cũ đã bị chiếm hoặc sân cũ đã xoá thì trả trận về hàng chờ chưa xếp giờ (`pending`).
+  - Migration `017_match_slot_minutes.sql` lưu `slot_minutes` theo từng trận khi xếp lịch để lần xếp giai đoạn còn lại và thao tác **Dời trận** tính đúng thời điểm kết thúc khi BTC ghi đè `slotMinutes`.
+  - Biên bản trận thể thức **1 set** (`RallySheet`, `rally.ts`, `rally.js`) hiển thị đúng vạch **"Đổi sân"** tại điểm nghỉ giữa game thay vì **"Nghỉ"**.
 - **Giới hạn số nội dung tối đa mỗi VĐV trong giải** (`maxCategoriesPerAthlete`, migration `015_athlete_category_limit.sql`): BTC đặt khi tạo giải hoặc trong Thông tin giải (bỏ trống = không giới hạn, vd `2` nội dung); hệ thống chặn ở cả thêm đội hàng loạt và sửa đội (`409 ATHLETE_MAX_CATEGORIES`).
 - **Luật điểm riêng cho trận Tranh hạng Ba–Tư** (`fromEnd: 'third'` trong `PUT /categories/:id/round-rules` và thẻ *Luật điểm theo vòng*): mặc định vẫn kế thừa Bán kết nếu không đặt riêng, hoặc đặt riêng (vd Bán kết 3 set 21 điểm BWF, Tranh hạng Ba–Tư 3 set 15 điểm tối đa 15); bổ sung sẵn mẫu **25 điểm, trần 31** và **15 điểm (tối đa 15)**.
 - **Tranh hạng Ba–Tư:** BTC có thể bật theo từng nội dung trước khi tạo nhánh. Hai đội thua bán kết gặp nhau với cùng luật điểm bán kết; nội dung chỉ hoàn tất khi cả chung kết và tranh hạng đã có kết quả hoặc đã xử lý xong. Thêm migration `014_third_place.sql`, tuỳ chọn `thirdPlace` ở API tạo/sửa nội dung và trận `thirdPlace` trong API nhánh.

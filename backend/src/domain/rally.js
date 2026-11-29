@@ -46,7 +46,7 @@ const courtFor = (score) => (score % 2 === 0 ? 'right' : 'left');
 /** Mốc nghỉ giữa game: nửa số điểm thắng (21 → 11, 15 → 8, 11 → 6). */
 const intervalAt = (pointsToWin) => Math.ceil(pointsToWin / 2);
 /** Game thứ `index` (0-based) là game quyết định (đổi sân ở mốc nghỉ). */
-const isDecidingGame = (index, gamesToWin) => gamesToWin > 1 && index === gamesToWin * 2 - 2;
+const isDecidingGame = (index, gamesToWin) => index === gamesToWin * 2 - 2;
 
 /** Trạng thái rỗng (chưa có sự kiện nào). */
 function emptyState() {
