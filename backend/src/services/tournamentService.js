@@ -448,6 +448,28 @@ async function scheduleTournament(pool, viewer, tid, opts = {}) {
       }
     }
 
+    // Các trận đã xếp lịch ngoài đợt này (giai đoạn khác hoặc trận đã giữ lịch) là ràng buộc cứng theo giờ, sân và VĐV.
+    const scheduledIds = rows.map((r) => r.id);
+    const { rows: fixedRows } = await c.query(
+      `SELECT m.court, m.scheduled_at, ${PLAYERS}
+         FROM matches m
+         LEFT JOIN entries ea ON ea.id = m.entry_a_id
+         LEFT JOIN entries eb ON eb.id = m.entry_b_id
+        WHERE m.tournament_id = $1 AND m.status IN ('pending', 'scheduled')
+          AND m.called_at IS NULL AND m.scheduled_at IS NOT NULL
+          AND NOT (m.id = ANY($2::uuid[]))`,
+      [tid, scheduledIds],
+    );
+    const fixed = fixedRows.map((r) => {
+      const sAt = new Date(r.scheduled_at);
+      return {
+        startsAt: sAt,
+        endsAt: new Date(sAt.getTime() + t.slot_minutes * 60_000),
+        court: r.court,
+        participants: people(r),
+      };
+    });
+
     const input = rows.map((r) => ({
       id: r.id,
       participants: people(r),
@@ -457,7 +479,7 @@ async function scheduleTournament(pool, viewer, tid, opts = {}) {
     }));
     let slots;
     try {
-      slots = scheduleMatches(input, { courts, startAt, slotMinutes, blocked });
+      slots = scheduleMatches(input, { courts, startAt, slotMinutes, blocked, fixed });
     } catch (err) {
       if (err instanceof RangeError) throw unprocessable(err.message);
       throw err;

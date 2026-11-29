@@ -6,7 +6,8 @@
  *  - một người không đánh 2 trận cùng khung giờ (kể cả khác nội dung);
  *  - trận có `after` (nhánh loại trực tiếp) chỉ bắt đầu khi mọi trận dẫn vào đã xếp xong
  *    và cách ít nhất `gap` khung (mặc định 2 = nghỉ 1 khung);
- *  - `blocked`: sân/người đang bận (trận đang đánh) không dùng được ở khung đầu tiên.
+ *  - `blocked`: sân/người đang bận (trận đang đánh) không dùng được ở khung đầu tiên;
+ *  - `fixed`: các trận đã cố định lịch (giai đoạn khác hoặc trận đã giữ lịch), chặn sân & VĐV ở mọi khung trùng giờ.
  * Ràng buộc mềm: cố gắng cho nghỉ 1 khung giữa hai trận liên tiếp.
  */
 
@@ -17,12 +18,14 @@
  * @property {number} priority        nhỏ hơn = xếp trước
  * @property {string[]} [after]       id các trận phải xong trước (trận dẫn vào trong nhánh)
  */
+/** @typedef {{ startsAt: Date, endsAt: Date, court?: number|null, participants: string[] }} FixedSlot */
 /** @typedef {{ id: string, slot: number, court: number, startsAt: Date }} ScheduledSlot */
 
 /**
  * @param {SchedulableMatch[]} matches
  * @param {{ courts: number, startAt: Date, slotMinutes: number, gap?: number,
- *           blocked?: { courts?: number[], participants?: string[] } }} opts
+ *           blocked?: { courts?: number[], participants?: string[] },
+ *           fixed?: FixedSlot[] }} opts
  * @returns {ScheduledSlot[]}
  */
 function scheduleMatches(matches, opts) {
@@ -32,6 +35,9 @@ function scheduleMatches(matches, opts) {
   if (!Number.isInteger(slotMinutes) || slotMinutes < 5 || slotMinutes > 240) {
     throw new RangeError('slotMinutes phải 5..240');
   }
+  const slotMs = slotMinutes * 60_000;
+  const startMs = startAt.getTime();
+  const fixed = opts.fixed ?? [];
   const ids = new Set(matches.map((m) => m.id));
   const pending = [...matches].sort((x, y) => x.priority - y.priority || (x.id < y.id ? -1 : 1));
   /** @type {Map<string, number>} */
@@ -40,16 +46,31 @@ function scheduleMatches(matches, opts) {
   const out = [];
   /** @type {Set<string>} */
   let prevBusy = new Set();
+  for (const f of fixed) {
+    if (f.startsAt.getTime() < startMs && f.endsAt.getTime() > startMs - slotMs) {
+      for (const p of f.participants) prevBusy.add(p);
+    }
+  }
   let slot = 0;
-  const maxSlots = matches.length * (gap + 1) + 2; // chặn vòng lặp vô hạn với dữ liệu bệnh lý
+  const fixedSlots = fixed.reduce((acc, f) => acc + Math.max(1, Math.ceil((f.endsAt.getTime() - f.startsAt.getTime()) / slotMs)), 0);
+  const maxSlots = matches.length * (gap + 1) + fixedSlots + 2; // chặn vòng lặp vô hạn với dữ liệu bệnh lý
 
   /** @param {SchedulableMatch} m */
   const ready = (m) => (m.after ?? []).every((d) => !ids.has(d) || (slotOf.has(d) && slot - /** @type {number} */ (slotOf.get(d)) >= gap));
 
   while (pending.length > 0 && slot <= maxSlots) {
+    const slotStart = startMs + slot * slotMs;
+    const slotEnd = slotStart + slotMs;
     const busy = new Set(slot === 0 ? opts.blocked?.participants ?? [] : []);
+    const blockedCourts = new Set(slot === 0 ? opts.blocked?.courts ?? [] : []);
+    for (const f of fixed) {
+      if (f.startsAt.getTime() < slotEnd && f.endsAt.getTime() > slotStart) {
+        if (f.court != null) blockedCourts.add(f.court);
+        for (const p of f.participants) busy.add(p);
+      }
+    }
     const freeCourts = Array.from({ length: courts }, (_, i) => i + 1)
-      .filter((c) => slot !== 0 || !(opts.blocked?.courts ?? []).includes(c));
+      .filter((c) => !blockedCourts.has(c));
     let used = 0;
     for (const strict of [true, false]) {
       for (let i = 0; i < pending.length && used < freeCourts.length; ) {
