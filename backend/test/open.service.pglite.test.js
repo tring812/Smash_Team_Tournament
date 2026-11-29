@@ -258,3 +258,156 @@ describe('xếp lịch giữa vòng bảng và loại trực tiếp (PGlite)', {
     assertNoScheduleOverlap(await matchSvc.listMatches(pool, t2.id), 20);
   });
 });
+
+describe('giới hạn sân và thứ tự nhánh khi dời/xếp lịch (PGlite)', { skip: hasPglite ? false : 'chưa cài @electric-sql/pglite' }, () => {
+  /** @type {any} */ let pool;
+
+  before(async () => {
+    // eslint-disable-next-line global-require
+    pool = require('../src/db').createPool('pglite:memory');
+    for (const f of fs.readdirSync(path.join(__dirname, '..', 'migrations')).sort()) {
+      await pool.query(fs.readFileSync(path.join(__dirname, '..', 'migrations', f), 'utf8'));
+    }
+    await pool.query('INSERT INTO users (id, full_name, role) VALUES ($1, $2, $3)', [ADMIN.id, ADMIN.full_name, ADMIN.role]);
+    await pool.query('INSERT INTO users (id, full_name, role) VALUES ($1, $2, $3)', [REF.id, REF.full_name, REF.role]);
+  });
+  after(async () => { await pool?.end(); });
+
+  test('xếp lịch không vượt quá số sân của giải; giảm số sân bị chặn khi sân đó đang có trận', async () => {
+    // eslint-disable-next-line global-require
+    const courtsSvc = require('../src/services/courtService');
+    const t = await svc.createTournament(pool, ADMIN, {
+      slug: 'court-limit', name: 'Giải Giới Hạn Sân', startsAt: future(7), courts: 2, slotMinutes: 20,
+    });
+    await svc.upsertStaff(pool, ADMIN, t.id, { userId: REF.id, role: 'referee' });
+    await courtsSvc.setCourtReferee(pool, ADMIN, t.id, 2, REF.id);
+    const c = await categorySvc.createCategory(pool, ADMIN, t.id, {
+      code: 'MS', name: 'Đơn nam', isDoubles: false, groupCount: 1, advancePerGroup: 2,
+    });
+    await entrySvc.addEntries(pool, ADMIN, c.id, [{ player1Name: 'A' }, { player1Name: 'B' }, { player1Name: 'C' }]);
+    await svc.drawGroups(pool, ADMIN, c.id);
+
+    await rejectsWith(svc.scheduleTournament(pool, ADMIN, t.id, { stage: 'group', courts: 3 }), 422);
+    const ok = await svc.scheduleTournament(pool, ADMIN, t.id, { stage: 'group', courts: 1 });
+    assert.equal(ok.courts, 1);
+
+    const ms = await matchSvc.listMatches(pool, t.id, { categoryId: c.id });
+    await courtsSvc.callMatch(pool, ADMIN, ms[0].id, { court: 2 });
+    await rejectsWith(svc.updateTournament(pool, ADMIN, t.id, { courts: 1 }), 409, 'COURT_BUSY');
+
+    await courtsSvc.uncallMatch(pool, ADMIN, ms[0].id);
+    const updated = await svc.updateTournament(pool, ADMIN, t.id, { courts: 1 });
+    assert.equal(updated.courts, 1);
+    const board = await courtsSvc.courtBoard(pool, ADMIN, t.id);
+    assert.equal(board.courts[0].referee, null);
+    const refRows = (await pool.query('SELECT court FROM court_referees WHERE tournament_id = $1', [t.id])).rows;
+    assert.equal(refRows.length, 0);
+  });
+
+  test('dời trận và xếp lại nhánh tôn trọng thứ tự bán kết → chung kết / tranh hạng Ba–Tư', async () => {
+    // eslint-disable-next-line global-require
+    const courtsSvc = require('../src/services/courtService');
+    const t = await svc.createTournament(pool, ADMIN, {
+      slug: 'bracket-order', name: 'Giải Thứ Tự Nhánh', startsAt: future(5), courts: 2, slotMinutes: 30,
+    });
+    const c = await categorySvc.createCategory(pool, ADMIN, t.id, {
+      code: 'MS', name: 'Đơn nam', isDoubles: false, groupCount: 2, advancePerGroup: 2, thirdPlace: true,
+    });
+    await entrySvc.addEntries(pool, ADMIN, c.id, [
+      { player1Name: 'P1' }, { player1Name: 'P2' }, { player1Name: 'P3' }, { player1Name: 'P4' },
+      { player1Name: 'P5' }, { player1Name: 'P6' },
+    ]);
+    await svc.drawGroups(pool, ADMIN, c.id);
+    for (const m of await matchSvc.listMatches(pool, t.id, { categoryId: c.id })) {
+      const started = await beginMatch(pool, ADMIN, ADMIN, m);
+      await matchSvc.recordScore(pool, ADMIN, m.id, { action: 'finish', version: started.version, games: win('a') });
+    }
+    await svc.generateKnockout(pool, ADMIN, c.id);
+
+    const koStart = future(7);
+    await svc.scheduleTournament(pool, ADMIN, t.id, { stage: 'knockout', startAt: koStart, courts: 2, slotMinutes: 30 });
+    const br = await matchSvc.getBracket(pool, c.id);
+    const [sf1, sf2] = br.rounds[0].matches;
+    const fin = br.rounds[1].matches[0];
+    const tp = br.thirdPlace;
+
+    // 1) Bán kết chưa xong → không thể dời chung kết / tranh hạng trước hoặc thiếu khoảng nghỉ sau bán kết.
+    const sfTime = new Date(sf1.scheduledAt).getTime();
+    await rejectsWith(courtsSvc.moveMatch(pool, ADMIN, fin.id, { scheduledAt: new Date(sfTime - 30 * 60_000).toISOString() }), 409, 'BRACKET_ORDER');
+    await rejectsWith(courtsSvc.moveMatch(pool, ADMIN, fin.id, { scheduledAt: new Date(sfTime + 30 * 60_000).toISOString() }), 409, 'BRACKET_ORDER');
+    await rejectsWith(courtsSvc.moveMatch(pool, ADMIN, tp.id, { scheduledAt: new Date(sfTime).toISOString() }), 409, 'BRACKET_ORDER');
+
+    // 2) Không thể dời bán kết muộn hơn giới hạn trước chung kết / tranh hạng.
+    const finTime = new Date(fin.scheduledAt).getTime();
+    await rejectsWith(courtsSvc.moveMatch(pool, ADMIN, sf1.id, { scheduledAt: new Date(finTime).toISOString() }), 409, 'BRACKET_ORDER');
+    await rejectsWith(courtsSvc.moveMatch(pool, ADMIN, sf1.id, { scheduledAt: new Date(finTime - 30 * 60_000).toISOString() }), 409, 'BRACKET_ORDER');
+
+    // 3) Dời chung kết muộn hơn vẫn hợp lệ.
+    await courtsSvc.moveMatch(pool, ADMIN, fin.id, { scheduledAt: new Date(finTime + 30 * 60_000).toISOString(), court: 1 });
+
+    // 4) Một bán kết đang đánh (live), xếp lại nhánh bắt đầu ngay lúc này → chung kết & tranh hạng phải chờ sau + nghỉ 1 khung.
+    const startedSf1 = await beginMatch(pool, ADMIN, ADMIN, sf1);
+    const nowStart = new Date(Date.now() + 5_000).toISOString();
+    await svc.scheduleTournament(pool, ADMIN, t.id, { stage: 'knockout', startAt: nowStart, courts: 2, slotMinutes: 30 });
+    const finAfter = await matchSvc.getMatch(pool, fin.id);
+    const tpAfter = await matchSvc.getMatch(pool, tp.id);
+    assert.ok(new Date(finAfter.scheduledAt).getTime() - new Date(nowStart).getTime() >= 2 * 30 * 60_000);
+    assert.ok(new Date(tpAfter.scheduledAt).getTime() - new Date(nowStart).getTime() >= 2 * 30 * 60_000);
+
+    // 5) Hoàn thành cả hai bán kết → vẫn không dời được chung kết về trước giờ dự kiến của bán kết.
+    await matchSvc.recordScore(pool, ADMIN, sf1.id, { action: 'finish', version: startedSf1.version, games: win('a') });
+    const startedSf2 = await beginMatch(pool, ADMIN, ADMIN, await matchSvc.getMatch(pool, sf2.id));
+    await matchSvc.recordScore(pool, ADMIN, sf2.id, { action: 'finish', version: startedSf2.version, games: win('a') });
+    await rejectsWith(courtsSvc.moveMatch(pool, ADMIN, fin.id, { scheduledAt: new Date(sfTime - 30 * 60_000).toISOString() }), 409, 'BRACKET_ORDER');
+  });
+});
+
+describe('giới hạn số nội dung tối đa mỗi VĐV (PGlite)', { skip: hasPglite ? false : 'chưa cài @electric-sql/pglite' }, () => {
+  /** @type {any} */ let pool;
+
+  before(async () => {
+    pool = require('../src/db').createPool('pglite:memory');
+    for (const f of fs.readdirSync(path.join(__dirname, '..', 'migrations')).sort()) {
+      await pool.query(fs.readFileSync(path.join(__dirname, '..', 'migrations', f), 'utf8'));
+    }
+    await pool.query('INSERT INTO users (id, full_name, role) VALUES ($1, $2, $3)', [ADMIN.id, ADMIN.full_name, ADMIN.role]);
+  });
+  after(async () => { await pool?.end(); });
+
+  test('chặn đăng ký quá số nội dung tối đa của giải ở cả thêm mới và sửa đội', async () => {
+    const t = await svc.createTournament(pool, ADMIN, {
+      slug: 'max-cats', name: 'Giải Giới Hạn 2 Nội Dung', startsAt: future(7), courts: 2, maxCategoriesPerAthlete: 2,
+    });
+    assert.equal(t.max_categories_per_athlete, 2);
+    const ms = await categorySvc.createCategory(pool, ADMIN, t.id, { code: 'MS', name: 'Đơn nam', isDoubles: false });
+    const md = await categorySvc.createCategory(pool, ADMIN, t.id, { code: 'MD', name: 'Đôi nam', isDoubles: true });
+    const xd = await categorySvc.createCategory(pool, ADMIN, t.id, { code: 'XD', name: 'Đôi nam nữ', isDoubles: true });
+
+    await entrySvc.addEntries(pool, ADMIN, ms.id, [{ player1Name: 'Nguyễn An', club: 'Q7' }, { player1Name: 'Trần Bình', club: 'Q7' }]);
+    await entrySvc.addEntries(pool, ADMIN, md.id, [{ player1Name: 'Nguyễn An', player2Name: 'Lê Cường', club: 'Q7' }]);
+
+    // Nội dung thứ 3 cho Nguyễn An → bị chặn với 409 ATHLETE_MAX_CATEGORIES.
+    await rejectsWith(
+      entrySvc.addEntries(pool, ADMIN, xd.id, [{ player1Name: 'Nguyễn An', player2Name: 'Phạm Dung', club: 'Q7' }]),
+      409,
+      'ATHLETE_MAX_CATEGORIES',
+    );
+    // Đổi VĐV của một đội ở XD sang Nguyễn An → cũng bị chặn.
+    const [xdEntry] = await entrySvc.addEntries(pool, ADMIN, xd.id, [{ player1Name: 'Hoàng Em', player2Name: 'Phạm Dung', club: 'Q7' }]);
+    await rejectsWith(
+      entrySvc.updateEntry(pool, ADMIN, xdEntry.id, { player1Name: 'Nguyễn An', player2Name: 'Phạm Dung', club: 'Q7' }),
+      409,
+      'ATHLETE_MAX_CATEGORIES',
+    );
+
+    // Sửa CLB của chính đội đã đăng ký (không thêm VĐV mới) vẫn hợp lệ.
+    const [msAn] = await svc.listEntries(pool, ms.id);
+    const edited = await entrySvc.updateEntry(pool, ADMIN, msAn.id, { player1Name: 'Nguyễn An', club: 'CLB Mới' });
+    assert.equal(edited.club, 'CLB Mới');
+
+    // Gỡ giới hạn → cho phép đăng ký nội dung thứ 3.
+    const cleared = await svc.updateTournament(pool, ADMIN, t.id, { maxCategoriesPerAthlete: null });
+    assert.equal(cleared.max_categories_per_athlete, null);
+    await entrySvc.updateEntry(pool, ADMIN, xdEntry.id, { player1Name: 'Nguyễn An', player2Name: 'Phạm Dung', club: 'Q7' });
+  });
+});

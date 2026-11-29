@@ -48,6 +48,7 @@ const schemas = {
     startsAt: z.iso.datetime({ offset: true }),
     courts: z.number().int().min(1).max(50).optional(),
     slotMinutes: z.number().int().min(5).max(240).optional(),
+    maxCategoriesPerAthlete: z.number().int().min(1).max(20).nullable().optional(),
   }),
   updateTournament: z.object({
     name: name(200).min(3).optional(),
@@ -56,6 +57,7 @@ const schemas = {
     startsAt: z.iso.datetime({ offset: true }).optional(),
     courts: z.number().int().min(1).max(50).optional(),
     slotMinutes: z.number().int().min(5).max(240).optional(),
+    maxCategoriesPerAthlete: z.number().int().min(1).max(20).nullable().optional(),
     status: z.enum(['draft', 'published', 'ongoing', 'completed']).optional(),
   }),
   deleteTournament: z.object({ confirmSlug: z.string().max(80) }),
@@ -153,11 +155,11 @@ const schemas = {
     // stage 'group' = vòng bảng; 'knockout' + fromEnd (1 = chung kết, 2 = bán kết, 3 = tứ kết…), fromEnd null = mọi vòng loại.
     rules: z.array(z.object({
       stage: z.enum(['group', 'knockout']),
-      fromEnd: z.number().int().min(1).max(6).nullable().optional(),
+      fromEnd: z.union([z.number().int().min(1).max(6), z.literal('third')]).nullable().optional(),
       pointsToWin: z.number().int().min(5).max(50),
       maxPoints: z.number().int().min(5).max(60),
       gamesToWin: z.number().int().min(1).max(3),
-    })).max(8),
+    })).max(9),
   }),
   draw: z.object({
     // Bảng có sẵn (từ file / lễ bốc thăm). Bỏ trống = bốc thăm ngẫu nhiên.

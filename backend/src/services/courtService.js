@@ -268,6 +268,39 @@ async function moveMatch(pool, viewer, matchId, input) {
       if (court !== m.court) await assertCourtFree(c, m.tournament_id, court, m.id);
     } else if (at) {
       const slotMs = m.slot_minutes * 60_000;
+      if (m.stage === 'knockout') {
+        const atMs = new Date(at).getTime();
+        const { rows: feeders } = await c.query(
+          `SELECT status, scheduled_at FROM matches
+            WHERE tournament_id = $1 AND stage = 'knockout'
+              AND (next_match_id = $2 OR loser_next_match_id = $2)
+              AND status NOT IN ('cancelled', 'bye') AND scheduled_at IS NOT NULL`,
+          [m.tournament_id, m.id],
+        );
+        for (const f of feeders) {
+          const fAt = new Date(f.scheduled_at).getTime();
+          if (['pending', 'scheduled', 'live'].includes(f.status)) {
+            if (atMs < fAt + 2 * slotMs) {
+              throw conflict('BRACKET_ORDER', 'Trận vòng sau phải xếp sau trận dẫn vào và nghỉ ít nhất 1 khung giờ');
+            }
+          } else if (atMs < fAt) {
+            throw conflict('BRACKET_ORDER', 'Không thể dời trận về trước giờ của trận dẫn vào');
+          }
+        }
+        const downstreamIds = [m.next_match_id, m.loser_next_match_id].filter(Boolean);
+        if (downstreamIds.length) {
+          const { rows: downstream } = await c.query(
+            `SELECT scheduled_at FROM matches
+              WHERE id = ANY($1::uuid[]) AND status IN ('pending', 'scheduled', 'live') AND scheduled_at IS NOT NULL`,
+            [downstreamIds],
+          );
+          for (const d of downstream) {
+            if (atMs + 2 * slotMs > new Date(d.scheduled_at).getTime()) {
+              throw conflict('BRACKET_ORDER', 'Không thể dời trận muộn hơn trận vòng sau (cần nghỉ ít nhất 1 khung giờ)');
+            }
+          }
+        }
+      }
       const { rows: near } = await c.query(
         `SELECT m.id, m.court, m.scheduled_at, ${PLAYER_COLS} FROM matches m
            LEFT JOIN entries ea ON ea.id = m.entry_a_id LEFT JOIN entries eb ON eb.id = m.entry_b_id

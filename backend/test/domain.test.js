@@ -180,6 +180,16 @@ describe('standings', () => {
     ]);
     assert.equal(rows[0].entryId, 'A');
   });
+  test('three-way tie with equal game and point difference is broken by total pointsFor', () => {
+    // 1 set 25 điểm: A, B, C đều thắng 1 thua 1, hiệu số game = 0, hiệu số điểm = 0; A tổng điểm thắng cao nhất (54 > 52 > 50).
+    const rows = computeStandings(['A', 'B', 'C'], [
+      m('A', 'B', 'a', [[29, 27]]), // A +2, B -2
+      m('B', 'C', 'a', [[25, 23]]), // B +2 (0), C -2
+      m('C', 'A', 'a', [[27, 25]]), // C +2 (0), A -2 (0) => A: 54, B: 52, C: 50
+    ]);
+    assert.deepEqual(rows.map((r) => r.entryId), ['A', 'B', 'C']);
+    assert.deepEqual(rows.map((r) => r.pointsFor), [54, 52, 50]);
+  });
   test('walkover counts as a win without games or points', () => {
     const rows = computeStandings(['A', 'B'], [{ a: 'A', b: 'B', winner: 'b', games: [], walkover: true }]);
     assert.equal(rows[0].entryId, 'B');
@@ -207,6 +217,19 @@ describe('bracket', () => {
     const top = r1.slice(0, 2).flatMap((x) => [x.a, x.b]);
     for (const g of ['A', 'B', 'C', 'D']) {
       assert.notEqual(top.includes(`${g}1`), top.includes(`${g}2`), `group ${g} both in same half`);
+    }
+  });
+  test('odd group counts with byes (3 and 5 groups): no first-round rematch and group-mates sit in opposite halves', () => {
+    for (const names of [['A', 'B', 'C'], ['A', 'B', 'C', 'D', 'E']]) {
+      const groups = names.map((g) => [`${g}1`, `${g}2`]);
+      const r1 = buildBracket(seedsFromGroups(groups, 2)).filter((x) => x.round === 1);
+      for (const x of r1) {
+        if (x.a && x.b) assert.notEqual(x.a[0], x.b[0]);
+      }
+      const top = r1.slice(0, r1.length / 2).flatMap((x) => [x.a, x.b]);
+      for (const g of names) {
+        assert.notEqual(top.includes(`${g}1`), top.includes(`${g}2`), `${names.length} groups: ${g}1 and ${g}2 in same half`);
+      }
     }
   });
   test('non power-of-two field gives byes to the top seeds', () => {

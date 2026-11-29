@@ -119,16 +119,17 @@ function entryLabel(e) {
 /**
  * Tạo giải mới (chỉ quản trị viên hệ thống). Người tạo tự thành organizer.
  * @param {Pool} pool @param {Viewer} viewer
- * @param {{ slug: string, name: string, venue?: string, startsAt: string, courts?: number, slotMinutes?: number }} input
+ * @param {{ slug: string, name: string, venue?: string, startsAt: string, courts?: number, slotMinutes?: number, maxCategoriesPerAthlete?: number|null }} input
  */
 async function createTournament(pool, viewer, input) {
   if (viewer?.role !== 'admin') throw forbidden('Chỉ quản trị viên được tạo giải');
   return withTx(pool, async (c) => {
     try {
       const { rows } = await c.query(
-        `INSERT INTO tournaments (slug, name, venue, starts_at, courts, slot_minutes, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
-        [input.slug, input.name, input.venue ?? '', input.startsAt, input.courts ?? 4, input.slotMinutes ?? 30, viewer.id],
+        `INSERT INTO tournaments (slug, name, venue, starts_at, courts, slot_minutes, max_categories_per_athlete, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+        [input.slug, input.name, input.venue ?? '', input.startsAt, input.courts ?? 4, input.slotMinutes ?? 30,
+          input.maxCategoriesPerAthlete ?? null, viewer.id],
       );
       await c.query(
         `INSERT INTO tournament_staff (tournament_id, user_id, role) VALUES ($1, $2, 'organizer')`,
@@ -145,27 +146,48 @@ async function createTournament(pool, viewer, input) {
 /**
  * Sửa thông tin giải (organizer): tên, đường dẫn (slug), địa điểm, giờ bắt đầu, số sân, phút/trận, trạng thái.
  * Không tự xếp lại lịch — giao diện hỏi BTC có xếp lại các trận chưa đánh không.
- * @param {Queryable} db @param {Viewer} viewer @param {string} tid
- * @param {{ name?: string, slug?: string, venue?: string, startsAt?: string, courts?: number, slotMinutes?: number, status?: string }} patch
+ * @param {Pool} pool @param {Viewer} viewer @param {string} tid
+ * @param {{ name?: string, slug?: string, venue?: string, startsAt?: string, courts?: number, slotMinutes?: number, maxCategoriesPerAthlete?: number|null, status?: string }} patch
  */
-async function updateTournament(db, viewer, tid, patch) {
-  await requireOrganizer(db, tid, viewer);
-  try {
-    const { rows } = await db.query(
-      `UPDATE tournaments SET
-         name = COALESCE($2, name), venue = COALESCE($3, venue), starts_at = COALESCE($4, starts_at),
-         courts = COALESCE($5, courts), slot_minutes = COALESCE($6, slot_minutes), status = COALESCE($7, status),
-         slug = COALESCE($8, slug)
-       WHERE id = $1 AND deleted_at IS NULL RETURNING *`,
-      [tid, patch.name ?? null, patch.venue ?? null, patch.startsAt ?? null, patch.courts ?? null,
-        patch.slotMinutes ?? null, patch.status ?? null, patch.slug ?? null],
-    );
-    if (!rows[0]) throw notFound('Không tìm thấy giải');
-    return rows[0];
-  } catch (err) {
-    if (/** @type {any} */ (err).code === '23505') throw conflict('SLUG_TAKEN', 'Đường dẫn (slug) đã được dùng');
-    throw err;
-  }
+async function updateTournament(pool, viewer, tid, patch) {
+  return withTx(pool, async (c) => {
+    await requireOrganizer(c, tid, viewer);
+    const existing = (await c.query(
+      'SELECT courts FROM tournaments WHERE id = $1 AND deleted_at IS NULL FOR UPDATE', [tid],
+    )).rows[0];
+    if (!existing) throw notFound('Không tìm thấy giải');
+    if (patch.courts !== undefined && patch.courts < existing.courts) {
+      const { rows: active } = await c.query(
+        `SELECT court FROM matches
+          WHERE tournament_id = $1 AND court > $2
+            AND (status = 'live' OR (called_at IS NOT NULL AND status IN ('pending', 'scheduled')))
+          ORDER BY court DESC LIMIT 1`,
+        [tid, patch.courts],
+      );
+      if (active[0]) {
+        throw conflict('COURT_BUSY', `Đang có trận ở sân ${active[0].court} — kết thúc hoặc chuyển sân trước khi giảm số sân`);
+      }
+      await c.query('DELETE FROM court_referees WHERE tournament_id = $1 AND court > $2', [tid, patch.courts]);
+    }
+    try {
+      const { rows } = await c.query(
+        `UPDATE tournaments SET
+           name = COALESCE($2, name), venue = COALESCE($3, venue), starts_at = COALESCE($4, starts_at),
+           courts = COALESCE($5, courts), slot_minutes = COALESCE($6, slot_minutes), status = COALESCE($7, status),
+           slug = COALESCE($8, slug),
+           max_categories_per_athlete = CASE WHEN $9::boolean THEN $10 ELSE max_categories_per_athlete END
+         WHERE id = $1 AND deleted_at IS NULL RETURNING *`,
+        [tid, patch.name ?? null, patch.venue ?? null, patch.startsAt ?? null, patch.courts ?? null,
+          patch.slotMinutes ?? null, patch.status ?? null, patch.slug ?? null,
+          patch.maxCategoriesPerAthlete !== undefined, patch.maxCategoriesPerAthlete ?? null],
+      );
+      if (!rows[0]) throw notFound('Không tìm thấy giải');
+      return rows[0];
+    } catch (err) {
+      if (/** @type {any} */ (err).code === '23505') throw conflict('SLUG_TAKEN', 'Đường dẫn (slug) đã được dùng');
+      throw err;
+    }
+  });
 }
 
 /** Số ngày được khôi phục giải đã xoá. */
@@ -397,6 +419,7 @@ async function scheduleTournament(pool, viewer, tid, opts = {}) {
       throw unprocessable(opts.startAt ? 'Giờ bắt đầu đã qua' : 'Giờ khai mạc đã qua — hãy chọn giờ bắt đầu');
     }
     const courts = opts.courts ?? t.courts;
+    if (courts > t.courts) throw unprocessable(`Số sân xếp lịch không được vượt quá ${t.courts} sân của giải`);
     const slotMinutes = opts.slotMinutes ?? t.slot_minutes;
 
     const PLAYERS = `ea.player1_athlete_id AS a1a, ea.player1_user_id AS a1u, ea.player1_name AS a1n,
@@ -420,16 +443,36 @@ async function scheduleTournament(pool, viewer, tid, opts = {}) {
     );
     if (!rows.length) throw unprocessable(stage === 'group' ? 'Không còn trận vòng bảng nào cần xếp' : 'Chưa có trận loại trực tiếp nào cần xếp');
 
+    const scheduledIds = rows.map((r) => r.id);
+    const scheduledSet = new Set(scheduledIds);
     /** @type {Map<string, string[]>} */
     const feeders = new Map();
+    /** @type {Map<string, number>} */
+    const minSlotById = new Map();
     if (stage === 'knockout') {
       const { rows: ko } = await c.query(
-        `SELECT id, next_match_id, loser_next_match_id FROM matches WHERE tournament_id = $1 AND stage = 'knockout'
+        `SELECT id, status, called_at, scheduled_at, next_match_id, loser_next_match_id
+           FROM matches WHERE tournament_id = $1 AND stage = 'knockout'
           AND (next_match_id IS NOT NULL OR loser_next_match_id IS NOT NULL)`, [tid],
       );
+      const liveCutoff = now.getTime() + slotMinutes * 60_000;
+      const slotMs = slotMinutes * 60_000;
       for (const k of ko) {
+        let reqSlot = null;
+        if (!scheduledSet.has(k.id) && ['pending', 'scheduled', 'live'].includes(k.status)) {
+          if ((k.status === 'live' || k.called_at) && startAt.getTime() < liveCutoff) {
+            reqSlot = 2;
+          } else if (!k.called_at && k.scheduled_at) {
+            const kStart = new Date(k.scheduled_at).getTime();
+            const needed = Math.ceil((kStart + t.slot_minutes * 60_000 + slotMs - startAt.getTime()) / slotMs);
+            if (needed > 0) reqSlot = needed;
+          }
+        }
         for (const target of [k.next_match_id, k.loser_next_match_id].filter(Boolean)) {
           feeders.set(target, [...(feeders.get(target) ?? []), k.id]);
+          if (reqSlot !== null) {
+            minSlotById.set(target, Math.max(minSlotById.get(target) ?? 0, reqSlot));
+          }
         }
       }
     }
@@ -449,7 +492,6 @@ async function scheduleTournament(pool, viewer, tid, opts = {}) {
     }
 
     // Các trận đã xếp lịch ngoài đợt này (giai đoạn khác hoặc trận đã giữ lịch) là ràng buộc cứng theo giờ, sân và VĐV.
-    const scheduledIds = rows.map((r) => r.id);
     const { rows: fixedRows } = await c.query(
       `SELECT m.court, m.scheduled_at, ${PLAYERS}
          FROM matches m
@@ -474,6 +516,7 @@ async function scheduleTournament(pool, viewer, tid, opts = {}) {
       id: r.id,
       participants: people(r),
       after: feeders.get(r.id) ?? [],
+      minSlot: minSlotById.get(r.id) ?? 0,
       // Vòng bảng: xen kẽ các nội dung/bảng theo lượt. Nhánh: theo vòng rồi vị trí (các nội dung đan xen).
       priority: stage === 'group' ? r.round * 10_000 + (r.group_order ?? 0) * 100 + r.position : r.round * 10_000 + r.position,
     }));

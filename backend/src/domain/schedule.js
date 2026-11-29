@@ -17,6 +17,7 @@
  * @property {string[]} participants  khoá người chơi (user id hoặc tên chuẩn hoá); trống nếu chưa biết đội
  * @property {number} priority        nhỏ hơn = xếp trước
  * @property {string[]} [after]       id các trận phải xong trước (trận dẫn vào trong nhánh)
+ * @property {number} [minSlot]       khung sớm nhất hợp lệ (khi trận dẫn vào không nằm trong đợt xếp)
  */
 /** @typedef {{ startsAt: Date, endsAt: Date, court?: number|null, participants: string[] }} FixedSlot */
 /** @typedef {{ id: string, slot: number, court: number, startsAt: Date }} ScheduledSlot */
@@ -52,11 +53,13 @@ function scheduleMatches(matches, opts) {
     }
   }
   let slot = 0;
+  const maxMinSlot = matches.reduce((mx, m) => Math.max(mx, m.minSlot ?? 0), 0);
   const fixedSlots = fixed.reduce((acc, f) => acc + Math.max(1, Math.ceil((f.endsAt.getTime() - f.startsAt.getTime()) / slotMs)), 0);
-  const maxSlots = matches.length * (gap + 1) + fixedSlots + 2; // chặn vòng lặp vô hạn với dữ liệu bệnh lý
+  const maxSlots = maxMinSlot + matches.length * (gap + 1) + fixedSlots + 2; // chặn vòng lặp vô hạn với dữ liệu bệnh lý
 
   /** @param {SchedulableMatch} m */
-  const ready = (m) => (m.after ?? []).every((d) => !ids.has(d) || (slotOf.has(d) && slot - /** @type {number} */ (slotOf.get(d)) >= gap));
+  const ready = (m) => slot >= (m.minSlot ?? 0)
+    && (m.after ?? []).every((d) => !ids.has(d) || (slotOf.has(d) && slot - /** @type {number} */ (slotOf.get(d)) >= gap));
 
   while (pending.length > 0 && slot <= maxSlots) {
     const slotStart = startMs + slot * slotMs;

@@ -5,11 +5,19 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- **Giới hạn số nội dung tối đa mỗi VĐV trong giải** (`maxCategoriesPerAthlete`, migration `015_athlete_category_limit.sql`): BTC đặt khi tạo giải hoặc trong Thông tin giải (bỏ trống = không giới hạn, vd `2` nội dung); hệ thống chặn ở cả thêm đội hàng loạt và sửa đội (`409 ATHLETE_MAX_CATEGORIES`).
+- **Luật điểm riêng cho trận Tranh hạng Ba–Tư** (`fromEnd: 'third'` trong `PUT /categories/:id/round-rules` và thẻ *Luật điểm theo vòng*): mặc định vẫn kế thừa Bán kết nếu không đặt riêng, hoặc đặt riêng (vd Bán kết 3 set 21 điểm BWF, Tranh hạng Ba–Tư 3 set 15 điểm tối đa 15); bổ sung sẵn mẫu **25 điểm, trần 31** và **15 điểm (tối đa 15)**.
 - **Tranh hạng Ba–Tư:** BTC có thể bật theo từng nội dung trước khi tạo nhánh. Hai đội thua bán kết gặp nhau với cùng luật điểm bán kết; nội dung chỉ hoàn tất khi cả chung kết và tranh hạng đã có kết quả hoặc đã xử lý xong. Thêm migration `014_third_place.sql`, tuỳ chọn `thirdPlace` ở API tạo/sửa nội dung và trận `thirdPlace` trong API nhánh.
 - **Sửa kết quả đã chốt có lý do** trong Trận đấu & trọng tài: BTC sửa tỉ số hoặc kết quả W.O. mà không mở lại trận hay chiếm sân. Nhật ký giữ kết quả trước, sau và người sửa. Thêm `PUT /matches/:id/result` và migration `013_score_correction.sql`.
 - **Truất quyền theo VĐV** trong trang Vận động viên: BTC chọn một nội dung hoặc toàn giải, xem các đội bị ảnh hưởng và ghi lý do riêng trong nhật ký. Thêm `POST /athletes/:id/disqualify`.
 
 ### Fixed
+- **Đồng bộ giới hạn sân, thứ tự nhánh khi dời/xếp lịch, BXH và bàn trọng tài 1 set:**
+  - Xếp lịch không còn cho phép nhập số sân vượt quá số sân cấu hình của giải (chỉ dùng để giảm sân theo buổi); giảm số sân của giải bị chặn nếu đang có trận chiếm sân ở sân bị bỏ và tự dọn phân công trọng tài ở các sân đó.
+  - Dời trận ở vòng loại trực tiếp kiểm tra thứ tự cả trận dẫn vào lẫn trận kế tiếp (kể cả tranh hạng Ba–Tư); xếp lại nhánh khi có trận dẫn vào đang đánh/đã gọi cũng giữ khoảng chờ trước khi xếp vòng sau.
+  - Xếp hạt giống từ vòng bảng cho số bảng lẻ / có suất miễn đấu (vd 3 bảng lấy 2) đặt đúng nhất và nhì cùng bảng vào hai nửa nhánh đối diện và tránh gặp lại vòng 1.
+  - BXH vòng bảng bổ sung tiêu chí **Tổng số điểm thắng** (`pointsFor`) sau hiệu số điểm khi nhóm ≥ 3 đội vẫn bằng nhau, trước khi xét bốc thăm phụ.
+  - Bàn trọng tài ở thể thức **1 set** (vd 1 set 25 điểm chạm 31) tự nhắc nghỉ 60s và đổi sân tại điểm giữa (13 điểm).
 - **Xếp lịch vòng bảng và loại trực tiếp không còn trùng nhau:** khi xếp lịch một giai đoạn, bộ xếp lịch giữ lại các trận đã xếp ở giai đoạn còn lại và các trận chưa gọi đang giữ lịch làm ràng buộc theo khung giờ, sân và VĐV.
 - **Giải đã xoá không còn nhập điểm được**: sau khi xoá (mềm) một giải, trọng tài / BTC / quản trị viên vẫn bắt đầu trận, bấm điểm và lưu tỉ số được, và giải bị chuyển sang "Đang diễn ra" dù đã xoá (lỗi từ bản lưu điểm nhanh hơn). Nay mọi thao tác nhập điểm trên giải đã xoá bị từ chối (`403`), như các thao tác khác — chỉ khôi phục được giải.
 - **Tắt / deploy backend không còn treo 10s**: khi có màn hình đang theo dõi trực tiếp (SSE), máy chủ chờ tới hạn rồi thoát lỗi (mã 1) và bỏ qua đóng kết nối DB. Nay đóng các luồng trực tiếp trước rồi mới tắt; màn hình tự kết nối lại sau 5s.

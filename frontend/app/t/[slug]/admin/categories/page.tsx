@@ -16,7 +16,9 @@ const ExcelPanel = dynamic(() => import("./ExcelPanel").then((m) => m.ExcelPanel
 
 const PRESETS = {
   bwf: { label: "21 điểm, trần 30 (BWF)", pointsToWin: 21, maxPoints: 30 },
+  p25: { label: "25 điểm, trần 31", pointsToWin: 25, maxPoints: 31 },
   p15: { label: "15 điểm, trần 21", pointsToWin: 15, maxPoints: 21 },
+  p15cap: { label: "15 điểm (tối đa 15)", pointsToWin: 15, maxPoints: 15 },
   p11: { label: "11 điểm, trần 15", pointsToWin: 11, maxPoints: 15 },
 } as const;
 
@@ -96,7 +98,7 @@ export default function CategoriesPage() {
           <CategoryCrud cat={cat} entryCount={list.length} anyStarted={anyStarted} onDeleted={() => setCatId("")} />
         </>}>
           <p className="-mt-2 mb-5 text-sm text-slate-500">
-            {cat.is_doubles ? "Đôi" : "Đơn"} · {cat.group_count} bảng · {cat.advance_per_group} đội/bảng đi tiếp · {cat.points_to_win} điểm (trần {cat.max_points}) · {cat.games_to_win === 2 ? "thắng 2/3 game" : "1 game"}
+            {cat.is_doubles ? "Đôi" : "Đơn"} · {cat.group_count} bảng · {cat.advance_per_group} đội/bảng đi tiếp · {cat.points_to_win} điểm{cat.max_points > cat.points_to_win ? ` (trần ${cat.max_points})` : " (tối đa)"} · {cat.games_to_win === 1 ? "1 game" : `thắng ${cat.games_to_win}/${cat.games_to_win * 2 - 1} game`}
             {cat.third_place && " · Có tranh hạng Ba–Tư"}
           </p>
 
@@ -266,7 +268,7 @@ function ThirdPlaceOption({ checked, onChange, disabled }: { checked: boolean; o
     <label className="flex items-start gap-2 text-sm sm:col-span-2">
       <input className="mt-1 accent-primary" type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
       <span><strong>Tranh hạng Ba–Tư</strong><br /><span className="text-xs text-slate-500">
-        {disabled ? "Đã tạo nhánh, không thể đổi." : "Hai đội thua bán kết gặp nhau và dùng cùng luật điểm với bán kết."}
+        {disabled ? "Đã tạo nhánh, không thể đổi." : "Hai đội thua bán kết gặp nhau; mặc định theo Bán kết hoặc đặt riêng trong Luật điểm theo vòng."}
       </span></span>
     </label>
   );

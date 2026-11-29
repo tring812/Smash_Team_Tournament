@@ -219,15 +219,15 @@ Màn hình BTC dùng suốt ngày thi đấu — **lịch giờ chỉ là dự k
 
 ### 6.4 Xếp lịch sân (lịch dự kiến)
 Hai biểu mẫu độc lập (xem [7.5](#75-xếp-lịch-sân)):
-- **Vòng bảng**: giờ bắt đầu (bỏ trống = giờ khai mạc), số sân, phút/trận.
-- **Loại trực tiếp**: **bắt buộc** ngày giờ (có thể khác ngày vòng bảng), số sân, phút/trận.
+- **Vòng bảng**: giờ bắt đầu (bỏ trống = giờ khai mạc), số sân (không vượt quá số sân của giải), phút/trận.
+- **Loại trực tiếp**: **bắt buộc** ngày giờ (có thể khác ngày vòng bảng), số sân (không vượt quá số sân của giải), phút/trận.
 
 Số sân / phút mỗi trận chỉ áp cho lần xếp đó, không đổi cấu hình giải. Báo số trận đã xếp, giờ dự kiến xong và **số lượt VĐV không được nghỉ** (đánh 2 khung giờ liền nhau) — `noRest` trong kết quả `POST /tournaments/:id/schedule` và nhật ký.
 
 ### 6.5 Trận đấu & trọng tài
 - Lọc theo trạng thái (Tất cả / **Mời ra sân** — đã gọi vào sân, chưa có điểm / Đang đánh / Sắp đánh / Kết thúc / Đã huỷ) và nội dung.
 - **Phân công trọng tài** từng trận (hoặc "Ai cũng được" — khi đó trọng tài phụ trách sân sẽ chấm).
-- **Dời** một trận: đổi giờ dự kiến và/hoặc sân mà không phải xếp lại cả giai đoạn. Chặn trùng sân hoặc trùng VĐV trong cùng khung giờ (± số phút mỗi trận). Trận đang ở sân chỉ **chuyển sân**.
+- **Dời** một trận: đổi giờ dự kiến và/hoặc sân mà không phải xếp lại cả giai đoạn. Chặn trùng sân hoặc trùng VĐV trong cùng khung giờ (± số phút mỗi trận), và ở vòng loại trực tiếp phải giữ đúng thứ tự sau trận dẫn vào / trước trận kế tiếp (kể cả tranh hạng Ba–Tư). Trận đang ở sân chỉ **chuyển sân**.
 - **Nhập điểm** (mở bàn trọng tài) hoặc **Sửa kết quả** đã chốt kèm lý do — xem [7.7](#77-sửa-kết-quả-và-mở-lại-trận).
 
 ### 6.6 Ban tổ chức & trọng tài
@@ -303,7 +303,7 @@ Giải **mở rộng** nên **không dùng ELO / hạt giống**:
 ### 7.2 Bảng xếp hạng vòng bảng
 1. Số trận thắng.
 2. Đúng 2 đội bằng nhau → đối đầu trực tiếp.
-3. ≥ 3 đội bằng nhau → hiệu số game, rồi hiệu số điểm trong các trận giữa nhóm đó (tách còn 2 → đối đầu).
+3. ≥ 3 đội bằng nhau → hiệu số game, hiệu số điểm, rồi tổng số điểm thắng trong các trận giữa nhóm đó (tách còn 2 → đối đầu).
 4. Cuối cùng → **bốc thăm phụ** (số nhỏ xếp trên) — ổn định, không đổi thứ tự mỗi lần tải trang.
 
 Thua một trận vòng bảng không loại đội khỏi các trận còn lại. Trận bỏ cuộc tính thắng cho bên kia, không cộng game/điểm. Đội bị truất quyền đứng cuối bảng, không xếp hạng; kết quả đã chốt với đội đó vẫn tính cho đối thủ.
@@ -312,7 +312,7 @@ Thua một trận vòng bảng không loại đội khỏi các trận còn lạ
 - Nhất bảng gặp nhì bảng khác; 2 đội cùng bảng nằm ở 2 nửa nhánh; thứ tự hạt giống chuẩn 1-8-4-5-2-7-3-6.
 - Số đội không phải luỹ thừa 2 → **miễn đấu (bye)** cho hạt giống cao, tự đi tiếp.
 - Đội thắng tự vào trận vòng sau; đội thua dừng ở nhánh tranh chức vô địch. Nhà vô địch hiển thị ngay khi chung kết có kết quả.
-- Nếu bật **Tranh hạng Ba–Tư**, nhánh cần đủ hai bán kết có đối thủ (ít nhất 4 đội vào nhánh). Khi tạo nhánh, hệ thống tạo thêm trận nhận đội thua của hai bán kết. Chỉ gọi sân khi đủ hai đội. Trận dùng chung luật điểm với bán kết; đội thắng xếp Ba, đội thua xếp Tư, không đồng hạng Ba.
+- Nếu bật **Tranh hạng Ba–Tư**, nhánh cần đủ hai bán kết có đối thủ (ít nhất 4 đội vào nhánh). Khi tạo nhánh, hệ thống tạo thêm trận nhận đội thua của hai bán kết. Chỉ gọi sân khi đủ hai đội. Trận mặc định dùng chung luật điểm với bán kết hoặc đặt luật riêng trong *Luật điểm theo vòng*; đội thắng xếp Ba, đội thua xếp Tư, không đồng hạng Ba.
 - Khi có tranh hạng, nội dung chỉ chuyển sang **Đã xong** sau khi cả chung kết và trận tranh hạng được xử lý. Nếu một đội tranh hạng bị truất quyền, đối thủ thắng W.O. và xếp Ba, đội bị truất quyền không được xếp hạng; nếu cả hai bị truất quyền trước khi trận có kết quả thì huỷ trận, không trao hạng Ba–Tư.
 
 ### 7.4 Truất quyền thi đấu
@@ -344,7 +344,9 @@ Bộ xếp lịch tham lam, tất định:
 | Loại trực tiếp | Mọi vòng loại trực tiếp không đặt riêng | Luật mặc định |
 | Tứ kết / Bán kết / Chung kết / Vòng 1/8… | Đúng vòng đó (đếm ngược từ chung kết nên đặt được **trước khi có nhánh**) | Hàng Loại trực tiếp |
 
-- Trận tranh hạng Ba–Tư dùng hàng **Bán kết**, không có hàng cấu hình điểm riêng.
+- Trận tranh hạng Ba–Tư mặc định kế thừa hàng **Bán kết**, hoặc có hàng cấu hình điểm riêng (`fromEnd: 'third'`) khi nội dung bật Tranh hạng Ba–Tư.
+- Thể thức **1 set** (vd 1 set 25 điểm chạm 31) nhắc nghỉ 60s và đổi sân tại điểm giữa (13 điểm).
+- Giải có thể đặt **giới hạn số nội dung tối đa mỗi VĐV** (`maxCategoriesPerAthlete`, bỏ trống = không giới hạn); thêm đội hoặc sửa đội vượt quá giới hạn bị từ chối (`409 ATHLETE_MAX_CATEGORIES`).
 - Mỗi hàng hiện ngay luật sẽ áp dụng (→ …). Vòng đã có trận bắt đầu bị khoá (biểu tượng ổ khoá); server kiểm tra lại theo **từng trận đã bắt đầu**: thay đổi nào làm đổi luật của trận đang đánh / đã có kết quả → từ chối (`RULES_LOCKED`, nêu tên vòng). Ghi nhật ký BTC.
 - Bàn trọng tài, kiểm tra tỉ số và màn hình công khai đều dùng luật của vòng; server kiểm tra lại toàn bộ tỉ số khi lưu / xác nhận.
 
