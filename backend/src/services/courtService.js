@@ -107,7 +107,7 @@ async function courtBoard(db, viewer, tid, opts = {}) {
       return tx - ty || x.r.round - y.r.round || x.r.position - y.r.position || (x.r.category_code < y.r.category_code ? -1 : 1);
     });
 
-  const courtCount = Math.max(t.courts, ...rows.map((r) => r.court ?? 0));
+  const courtCount = Math.max(t.courts, ...rows.filter(isOccupying).map((r) => r.court ?? 0));
   /** @type {Set<string>} */ const taken = new Set();
   /** @type {Set<string>} */ const takenPlayers = new Set();
   const courts = [];
@@ -147,7 +147,7 @@ async function courtBoard(db, viewer, tid, opts = {}) {
  */
 async function lockMatch(c, matchId) {
   const { rows } = await c.query(
-    `SELECT m.*, t.courts AS t_courts, t.slot_minutes, ${PLAYER_COLS}
+    `SELECT m.*, t.courts AS t_courts, t.slot_minutes AS t_slot_minutes, ${PLAYER_COLS}
        FROM matches m JOIN tournaments t ON t.id = m.tournament_id
        LEFT JOIN entries ea ON ea.id = m.entry_a_id LEFT JOIN entries eb ON eb.id = m.entry_b_id
       WHERE m.id = $1 FOR UPDATE OF m`,
@@ -259,9 +259,45 @@ async function uncallMatch(pool, viewer, matchId) {
 }
 
 /**
+ * Kiểm tra trận chờ tại `(court, at)` có trùng sân hoặc VĐV với trận nào đang mở cùng khung giờ không
+ * (tính theo `slot_minutes` thực tế từng trận, mặc định `t_slot_minutes`).
+ * @param {Queryable} c @param {any} m @param {number|null} court @param {string|Date} at
+ * @returns {Promise<{ code: 'COURT_TAKEN'|'PLAYER_TAKEN', message: string } | null>}
+ */
+async function findScheduleConflict(c, m, court, at) {
+  const atMs = new Date(at).getTime();
+  const durMs = (m.slot_minutes ?? m.t_slot_minutes) * 60_000;
+  const maxSpanSec = 240 * 60;
+  const { rows: near } = await c.query(
+    `SELECT m.id, m.court, m.scheduled_at, COALESCE(m.slot_minutes, $5) AS eff_slot_minutes, ${PLAYER_COLS}
+       FROM matches m
+       LEFT JOIN entries ea ON ea.id = m.entry_a_id LEFT JOIN entries eb ON eb.id = m.entry_b_id
+      WHERE m.tournament_id = $1 AND m.id <> $2 AND m.status IN ('pending', 'scheduled', 'live')
+        AND m.scheduled_at IS NOT NULL
+        AND m.scheduled_at > $3::timestamptz - make_interval(secs => $4)
+        AND m.scheduled_at < $3::timestamptz + make_interval(secs => $6)`,
+    [m.tournament_id, m.id, new Date(at).toISOString(), maxSpanSec, m.t_slot_minutes, durMs / 1000],
+  );
+  const mine = new Map(playersOf(m).map((p) => [p.key, p.name]));
+  for (const r of near) {
+    const rStart = new Date(r.scheduled_at).getTime();
+    const rEnd = rStart + r.eff_slot_minutes * 60_000;
+    if (!(rStart < atMs + durMs && rEnd > atMs)) continue;
+    if (court !== null && r.court === court) {
+      return { code: 'COURT_TAKEN', message: `Sân ${court} đã có trận khác trong khung giờ này` };
+    }
+    const clash = playersOf(r).find((p) => mine.has(p.key));
+    if (clash) {
+      return { code: 'PLAYER_TAKEN', message: `${clash.name} đã có trận khác trong khung giờ này (sân ${r.court ?? '?'})` };
+    }
+  }
+  return null;
+}
+
+/**
  * DỜI một trận: đổi sân và/hoặc giờ dự kiến (không phải xếp lại cả giai đoạn).
  *  - Trận đang đánh / đã gọi: chỉ đổi sân, sân mới phải trống (chuyển sân giữa chừng).
- *  - Trận chờ: đổi giờ thì VĐV không được có trận khác trong ±1 khung giờ; sân không trùng khung với trận khác.
+ *  - Trận chờ: đổi giờ thì VĐV không được có trận khác cùng khung giờ; sân không trùng khung với trận khác.
  * @param {Pool} pool @param {Viewer} viewer @param {string} matchId
  * @param {{ court?: number|null, scheduledAt?: string|null }} input
  */
@@ -280,11 +316,12 @@ async function moveMatch(pool, viewer, matchId, input) {
       if (court === null) throw unprocessable('Trận đang ở sân — chọn sân mới');
       if (court !== m.court) await assertCourtFree(c, m.tournament_id, court, m.id);
     } else if (at) {
-      const slotMs = m.slot_minutes * 60_000;
+      const tSlotMs = m.t_slot_minutes * 60_000;
+      const mDurMs = (m.slot_minutes ?? m.t_slot_minutes) * 60_000;
       if (m.stage === 'knockout') {
         const atMs = new Date(at).getTime();
         const { rows: feeders } = await c.query(
-          `SELECT status, scheduled_at FROM matches
+          `SELECT status, scheduled_at, slot_minutes FROM matches
             WHERE tournament_id = $1 AND stage = 'knockout'
               AND (next_match_id = $2 OR loser_next_match_id = $2)
               AND status NOT IN ('cancelled', 'bye') AND scheduled_at IS NOT NULL`,
@@ -292,8 +329,9 @@ async function moveMatch(pool, viewer, matchId, input) {
         );
         for (const f of feeders) {
           const fAt = new Date(f.scheduled_at).getTime();
+          const fDur = (f.slot_minutes ?? m.t_slot_minutes) * 60_000;
           if (['pending', 'scheduled', 'live'].includes(f.status)) {
-            if (atMs < fAt + 2 * slotMs) {
+            if (atMs < fAt + fDur + tSlotMs) {
               throw conflict('BRACKET_ORDER', 'Trận vòng sau phải xếp sau trận dẫn vào và nghỉ ít nhất 1 khung giờ');
             }
           } else if (atMs < fAt) {
@@ -308,32 +346,21 @@ async function moveMatch(pool, viewer, matchId, input) {
             [downstreamIds],
           );
           for (const d of downstream) {
-            if (atMs + 2 * slotMs > new Date(d.scheduled_at).getTime()) {
+            if (atMs + mDurMs + tSlotMs > new Date(d.scheduled_at).getTime()) {
               throw conflict('BRACKET_ORDER', 'Không thể dời trận muộn hơn trận vòng sau (cần nghỉ ít nhất 1 khung giờ)');
             }
           }
         }
       }
-      const { rows: near } = await c.query(
-        `SELECT m.id, m.court, m.scheduled_at, ${PLAYER_COLS} FROM matches m
-           LEFT JOIN entries ea ON ea.id = m.entry_a_id LEFT JOIN entries eb ON eb.id = m.entry_b_id
-          WHERE m.tournament_id = $1 AND m.id <> $2 AND m.status IN ('pending', 'scheduled', 'live')
-            AND m.scheduled_at > $3::timestamptz - make_interval(secs => $4) AND m.scheduled_at < $3::timestamptz + make_interval(secs => $4)`,
-        [m.tournament_id, m.id, at, slotMs / 1000],
-      );
-      const mine = new Map(playersOf(m).map((p) => [p.key, p.name]));
-      for (const r of near) {
-        if (court !== null && r.court === court) {
-          throw conflict('COURT_TAKEN', `Sân ${court} đã có trận khác trong khung giờ này`);
-        }
-        const clash = playersOf(r).find((p) => mine.has(p.key));
-        if (clash) throw conflict('PLAYER_TAKEN', `${clash.name} đã có trận khác trong khung giờ này (sân ${r.court ?? '?'})`);
-      }
+      const issue = await findScheduleConflict(c, m, court, at);
+      if (issue) throw conflict(issue.code, issue.message);
     }
     // Trận chờ: có giờ → 'scheduled', bỏ giờ → về 'pending'. Trận đang đánh giữ nguyên trạng thái.
     const status = m.status === 'live' ? 'live' : at ? 'scheduled' : 'pending';
     await c.query(
-      `UPDATE matches SET court = $2, scheduled_at = $3, status = $4, version = version + 1, updated_at = now() WHERE id = $1`,
+      `UPDATE matches SET court = $2, scheduled_at = $3,
+              slot_minutes = CASE WHEN $3::timestamptz IS NULL THEN NULL ELSE slot_minutes END,
+              status = $4, version = version + 1, updated_at = now() WHERE id = $1`,
       [m.id, court, at, status],
     );
     await logEvent(c, m.tournament_id, m.category_id, viewer.id, 'move_match',
@@ -369,5 +396,5 @@ async function setCourtReferee(pool, viewer, tid, court, userId) {
 
 module.exports = {
   REST_MINUTES, courtBoard, callMatch, uncallMatch, moveMatch, setCourtReferee,
-  lockMatch, checkCourt, assertCourtFree, assertPlayersFree,
+  lockMatch, checkCourt, assertCourtFree, assertPlayersFree, findScheduleConflict,
 };

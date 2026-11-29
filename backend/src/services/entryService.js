@@ -268,16 +268,28 @@ async function reinstateEntry(pool, viewer, entryId) {
         WHERE m.category_id = $1 AND m.stage = 'group' AND m.status = 'cancelled' AND m.pre_cancel IS NOT NULL
           AND $2 IN (m.entry_a_id, m.entry_b_id)
           AND NOT EXISTS (SELECT 1 FROM entries o WHERE o.id IN (m.entry_a_id, m.entry_b_id) AND o.disqualified_at IS NOT NULL)
-        RETURNING m.id, m.status, m.called_at`,
+        RETURNING m.id, m.status, m.called_at, m.court, m.scheduled_at`,
       [e.cat_id, entryId],
     );
     // Kiểm tra sau phục hồi để thấy cả xung đột giữa các trận trong cùng đợt;
-    // lỗi sẽ hoàn tác toàn bộ giao dịch, gồm cả trạng thái truất quyền.
+    // trận đang đánh / đã gọi mà trùng sân/VĐV thì hoàn tác toàn bộ;
+    // trận chờ đã xếp giờ mà khung giờ/sân cũ bị chiếm hoặc sân bị xoá thì trả về hàng chờ chưa xếp giờ.
     for (const restored of rows) {
-      if (restored.status !== 'live' && !(restored.called_at && ['pending', 'scheduled'].includes(restored.status))) continue;
       const m = await courts.lockMatch(c, restored.id);
-      if (m.court !== null) await courts.assertCourtFree(c, m.tournament_id, m.court, m.id);
-      await courts.assertPlayersFree(c, m);
+      if (restored.status === 'live' || (restored.called_at && ['pending', 'scheduled'].includes(restored.status))) {
+        if (m.court !== null) await courts.assertCourtFree(c, m.tournament_id, m.court, m.id);
+        await courts.assertPlayersFree(c, m);
+      } else if (restored.status === 'scheduled' && restored.scheduled_at) {
+        const outOfRange = m.court !== null && m.court > m.t_courts;
+        if (outOfRange || await courts.findScheduleConflict(c, m, m.court, restored.scheduled_at)) {
+          await c.query(
+            `UPDATE matches SET status = 'pending', court = NULL, scheduled_at = NULL, slot_minutes = NULL,
+                    version = version + 1, updated_at = now()
+              WHERE id = $1`,
+            [restored.id],
+          );
+        }
+      }
     }
     await logEvent(c, e.tournament_id, e.cat_id, viewer.id, 'reinstate', { entryId, name: entryLabel(e), restoredMatches: rowCount ?? 0 });
     return { entryId, restoredMatches: rowCount ?? 0 };

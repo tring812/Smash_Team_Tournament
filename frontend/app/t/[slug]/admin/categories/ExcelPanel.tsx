@@ -1,9 +1,9 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { AlertTriangle, Download, FileSpreadsheet, FileUp, Info, Layers, StickyNote, Users } from "lucide-react";
+import { AlertTriangle, Ban, Check, Download, FileSpreadsheet, FileUp, Info, Layers, StickyNote, Users } from "lucide-react";
 import { api } from "../../../../lib/api";
-import { defaultSheets, downloadTemplate, exportEntries, planImport, readWorkbook, usableSheets, type ImportPlan, type NameDecision, type RawSheet } from "../../../../lib/excel";
+import { defaultSheets, downloadTemplate, exportEntries, planImport, readWorkbook, usableSheets, type ImportAllow, type ImportIssue, type ImportPlan, type NameDecision, type RawSheet } from "../../../../lib/excel";
 import type { Athlete, Category, Entry } from "../../../../lib/types";
 import { Button, Modal } from "../../../../components/ui";
 import { useAdmin } from "../AdminContext";
@@ -44,13 +44,15 @@ export function ExcelPanel({ current }: { current: Category | undefined }) {
     failed: { code: string; message: string }[];
     /** Dòng có Ghi chú cần kiểm tra mà BTC đã tick "Nhập" (khoá = FlaggedRow.key). */
     include: Record<string, boolean>;
+    /** Lựa chọn của BTC cho dòng lỗi cho qua được (khoá = ImportIssue.key). Không có khoá = bỏ qua dòng. */
+    allow: ImportAllow;
   } | null>(null);
   const [committing, setCommitting] = useState(false);
   /** Tiến độ nhập: số nội dung đã xong / tổng. */
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const plan = useMemo(() => loaded && {
     file: loaded.file,
-    plan: planImport(loaded.sheets.filter((x) => loaded.picked.includes(x.sheet)), t.categories, current, loaded.existing, loaded.athletes, loaded.decisions, loaded.include),
+    plan: planImport(loaded.sheets.filter((x) => loaded.picked.includes(x.sheet)), t.categories, current, loaded.existing, loaded.athletes, loaded.decisions, loaded.include, loaded.allow),
   }, [loaded, t.categories, current]);
   const setPlan = (v: null) => setLoaded(v);
 
@@ -64,7 +66,7 @@ export function ExcelPanel({ current }: { current: Category | undefined }) {
     try {
       const sheets = await readWorkbook(file);
       const [existing, athletes] = await Promise.all([loadEntries(t.categories.filter((c) => c.stage === "setup")), loadAthletes()]);
-      setLoaded({ file: file.name, sheets, usable: usableSheets(sheets), picked: defaultSheets(sheets, t.categories), existing, athletes, decisions: {}, failed: [], include: {} });
+      setLoaded({ file: file.name, sheets, usable: usableSheets(sheets), picked: defaultSheets(sheets, t.categories), existing, athletes, decisions: {}, failed: [], include: {}, allow: {} });
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -165,6 +167,12 @@ export function ExcelPanel({ current }: { current: Category | undefined }) {
 
   const p = plan?.plan;
   const total = p?.byCategory.reduce((n, g) => n + g.rows.length, 0) ?? 0;
+  /** Mọi dòng lỗi (chưa cho qua + đã cho qua) theo thứ tự sheet / dòng — cho qua một dòng không làm nó nhảy chỗ. */
+  const issues = useMemo(() => {
+    if (!p) return [];
+    const order = (s: string) => { const i = loaded?.picked.indexOf(s) ?? -1; return i < 0 ? Infinity : i; };
+    return [...p.errors, ...p.allowed].sort((a, b) => order(a.sheet) - order(b.sheet) || a.row - b.row);
+  }, [p, loaded?.picked]);
   const confirmCount = (p?.nameClashes.length ?? 0) + (p?.flagged.length ?? 0);
   const needsCheck = Boolean(p && (p.errors.length || confirmCount || p.missingCategories.length));
   /** Bảng tổng hợp theo nội dung: số đội hợp lệ, dòng lỗi, dòng trùng. Lỗi chưa rõ nội dung gom vào một dòng riêng. */
@@ -268,7 +276,7 @@ export function ExcelPanel({ current }: { current: Category | undefined }) {
               <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {([
                   ["Hợp lệ", total, "text-emerald-700", "đội sẽ nhập"],
-                  ["Có lỗi", p.errors.length, p.errors.length ? "text-red-700" : "text-slate-400", "dòng không nhập"],
+                  ["Có lỗi", p.errors.length, p.errors.length ? "text-red-700" : "text-slate-400", p.allowed.length ? `dòng bỏ qua · ${p.allowed.length} cho qua` : "dòng bỏ qua"],
                   ["Cần xác nhận", confirmCount, confirmCount ? "text-amber-700" : "text-slate-400", "trùng tên / ghi chú"],
                   ["Trùng", p.skipped.length, "text-slate-500", "bỏ qua"],
                 ] as const).map(([label, n, tone, hint]) => (
@@ -318,13 +326,9 @@ export function ExcelPanel({ current }: { current: Category | undefined }) {
                 </div>
               )}
             </section>
-            {p.errors.length > 0 && (
-              <details open className="rounded-2xl border border-red-200 bg-red-50 p-3 text-red-800">
-                <summary className="flex cursor-pointer items-center gap-2 font-bold"><AlertTriangle className="h-4 w-4" aria-hidden />{p.errors.length} dòng lỗi cần xử lý — sẽ KHÔNG được nhập</summary>
-                <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto">
-                  {p.errors.slice(0, 100).map((e, i) => <li key={i}><span className="font-semibold">{e.sheet} · dòng {e.row}:</span> {e.message}</li>)}
-                </ul>
-              </details>
+            {loaded && issues.length > 0 && (
+              <IssueReview issues={issues} allow={loaded.allow} disabled={committing}
+                onChange={(allow) => setLoaded({ ...loaded, allow })} />
             )}
             {p.missingCategories.length > 0 && (
               <section aria-labelledby="missing-h" className="rounded-2xl border border-sky-200 bg-sky-50 p-3 text-sm text-slate-800">
@@ -436,12 +440,100 @@ export function ExcelPanel({ current }: { current: Category | undefined }) {
             <div className="flex justify-end gap-2">
               <Button variant="ghost" disabled={committing} onClick={() => setPlan(null)}>Huỷ</Button>
               <Button variant="primary" disabled={total === 0 || busy || committing} onClick={() => void commit()}>
-                {committing && progress ? `Đang nhập ${progress.done}/${progress.total} nội dung…` : `Nhập ${total} đội`}
+                {committing && progress ? `Đang nhập ${progress.done}/${progress.total} nội dung…`
+                  : `Nhập ${total} đội${p.allowed.length ? ` (gồm ${p.allowed.length} dòng lỗi được cho qua)` : ""}`}
               </Button>
             </div>
           </div>
         )}
       </Modal>
+    </section>
+  );
+}
+
+/**
+ * Dòng lỗi khi nhập: BTC quyết định từng dòng thay vì tự bỏ qua.
+ * - Lỗi cho qua được (có `key`): "Bỏ qua" (mặc định) / "Vẫn nhập" theo cách xử lý ghi ở dòng; không rõ nội dung → chọn nội dung.
+ * - Lỗi chặn (không có `key`): thiếu tên, thiếu đồng đội… → phải sửa file.
+ */
+function IssueReview({ issues, allow, disabled, onChange }: {
+  issues: ImportIssue[]; allow: ImportAllow; disabled: boolean; onChange: (allow: ImportAllow) => void;
+}) {
+  const fixable = issues.filter((x) => x.key);
+  const blocking = issues.length - fixable.length;
+  const isOn = (x: ImportIssue) => x.key !== undefined && allow[x.key] !== undefined && allow[x.key] !== false;
+  const onCount = fixable.filter(isOn).length;
+  /** "Vẫn nhập" hàng loạt chỉ áp dụng cho lỗi có cách xử lý sẵn — dòng cần chọn nội dung BTC phải tự chọn. */
+  const toggles = fixable.filter((x) => !x.choices);
+  const set = (key: string, v: boolean | string | null) => {
+    const next = { ...allow };
+    if (v === null || v === false) delete next[key]; else next[key] = v;
+    onChange(next);
+  };
+  const seg = "inline-flex min-h-11 cursor-pointer items-center gap-1.5 px-3 text-sm font-semibold transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-red-600";
+  return (
+    <section aria-labelledby="issues-h" className="rounded-2xl border border-red-200 bg-red-50 p-3 text-red-800">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 id="issues-h" className="mr-auto flex items-center gap-2 font-bold">
+          <AlertTriangle className="h-4 w-4" aria-hidden />{issues.length} dòng lỗi — chọn nhập hay bỏ qua từng dòng
+        </h3>
+        {toggles.length > 1 && (
+          <>
+            <button type="button" disabled={disabled} className="min-h-11 cursor-pointer rounded-full px-3 text-xs font-bold underline-offset-2 hover:underline disabled:opacity-50"
+              onClick={() => { const next = { ...allow }; toggles.forEach((x) => { delete next[x.key!]; }); onChange(next); }}>Bỏ qua tất cả</button>
+            <button type="button" disabled={disabled} className="min-h-11 cursor-pointer rounded-full px-3 text-xs font-bold underline-offset-2 hover:underline disabled:opacity-50"
+              onClick={() => onChange({ ...allow, ...Object.fromEntries(toggles.map((x) => [x.key!, true])) })}>Nhập tất cả dòng cho qua được</button>
+          </>
+        )}
+      </div>
+      <p className="mt-1 text-xs">
+        {fixable.length > 0 && <>{onCount}/{fixable.length} dòng cho qua được đang chọn <strong>Vẫn nhập</strong>. </>}
+        {blocking > 0 && <>{blocking} dòng không nhập được — sửa file rồi nhập lại (dòng đã vào tự bỏ qua).</>}
+      </p>
+      <ul className="mt-2 max-h-96 divide-y divide-red-100 overflow-y-auto rounded-xl bg-surface text-slate-700">
+        {issues.slice(0, 200).map((x, i) => {
+          const on = isOn(x);
+          const where = `${x.sheet} · dòng ${x.row}${x.codes?.length ? ` · ${x.codes.join(", ")}` : ""}`;
+          return (
+            <li key={x.key ?? `b${i}`} className="flex flex-wrap items-center gap-2 p-2.5 text-sm">
+              <div className="min-w-0 flex-1 basis-60">
+                <p>
+                  <span className={`mr-1.5 inline-block rounded-full px-2 py-0.5 text-xs font-bold ${!x.key ? "bg-red-100 text-red-800" : on ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
+                    {!x.key ? "Không nhập được" : on ? "Sẽ nhập" : "Cho qua được"}
+                  </span>
+                  {x.names && <span className="font-semibold text-slate-900">{x.names} </span>}
+                  <span className="text-xs text-slate-500">({where})</span>
+                </p>
+                <p className="mt-0.5 text-xs text-red-800">{x.message}</p>
+                {x.key && x.fix && on && !x.choices && <p className="mt-0.5 text-xs text-emerald-800">→ {x.fix}</p>}
+              </div>
+              {x.key && x.choices ? (
+                <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+                  <span className="sr-only">Nội dung cho {x.names ?? where}</span>
+                  <select className="min-h-11 rounded-xl border border-slate-200 bg-surface px-3 text-sm text-slate-800" disabled={disabled}
+                    value={typeof allow[x.key] === "string" ? (allow[x.key] as string) : ""}
+                    onChange={(e) => set(x.key!, e.target.value || null)}>
+                    <option value="">Bỏ qua dòng</option>
+                    {x.choices.map((c) => <option key={c.id} value={c.id}>Nhập vào {c.code} — {c.name}</option>)}
+                  </select>
+                </label>
+              ) : x.key ? (
+                <div role="radiogroup" aria-label={`${x.names ?? ""} ${where}`} className="inline-flex overflow-hidden rounded-full border border-slate-200">
+                  <label className={`${seg} ${!on ? "bg-slate-800 text-white" : "bg-surface text-slate-600"}`}>
+                    <input type="radio" className="sr-only" name={x.key} checked={!on} disabled={disabled} onChange={() => set(x.key!, null)} />
+                    <Ban className="h-3.5 w-3.5" aria-hidden />Bỏ qua
+                  </label>
+                  <label className={`${seg} ${on ? "bg-emerald-700 text-white" : "bg-surface text-slate-600"}`}>
+                    <input type="radio" className="sr-only" name={x.key} checked={on} disabled={disabled} onChange={() => set(x.key!, true)} />
+                    <Check className="h-3.5 w-3.5" aria-hidden />Vẫn nhập
+                  </label>
+                </div>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+      {issues.length > 200 && <p className="mt-1 text-xs">Chỉ hiện 200 dòng đầu.</p>}
     </section>
   );
 }

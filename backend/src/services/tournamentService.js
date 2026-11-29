@@ -168,6 +168,16 @@ async function updateTournament(pool, viewer, tid, patch) {
         throw conflict('COURT_BUSY', `Đang có trận ở sân ${active[0].court} — kết thúc hoặc chuyển sân trước khi giảm số sân`);
       }
       await c.query('DELETE FROM court_referees WHERE tournament_id = $1 AND court > $2', [tid, patch.courts]);
+      await c.query(
+        `UPDATE matches SET court = NULL, version = version + 1, updated_at = now()
+          WHERE tournament_id = $1 AND status IN ('pending', 'scheduled') AND called_at IS NULL AND court > $2`,
+        [tid, patch.courts],
+      );
+      await c.query(
+        `UPDATE matches SET planned_court = NULL, version = version + 1, updated_at = now()
+          WHERE tournament_id = $1 AND planned_court > $2`,
+        [tid, patch.courts],
+      );
     }
     try {
       const { rows } = await c.query(
@@ -451,7 +461,7 @@ async function scheduleTournament(pool, viewer, tid, opts = {}) {
     const minSlotById = new Map();
     if (stage === 'knockout') {
       const { rows: ko } = await c.query(
-        `SELECT id, status, called_at, scheduled_at, next_match_id, loser_next_match_id
+        `SELECT id, status, called_at, scheduled_at, slot_minutes, next_match_id, loser_next_match_id
            FROM matches WHERE tournament_id = $1 AND stage = 'knockout'
           AND (next_match_id IS NOT NULL OR loser_next_match_id IS NOT NULL)`, [tid],
       );
@@ -464,7 +474,8 @@ async function scheduleTournament(pool, viewer, tid, opts = {}) {
             reqSlot = 2;
           } else if (!k.called_at && k.scheduled_at) {
             const kStart = new Date(k.scheduled_at).getTime();
-            const needed = Math.ceil((kStart + t.slot_minutes * 60_000 + slotMs - startAt.getTime()) / slotMs);
+            const kDur = (k.slot_minutes ?? t.slot_minutes) * 60_000;
+            const needed = Math.ceil((kStart + kDur + slotMs - startAt.getTime()) / slotMs);
             if (needed > 0) reqSlot = needed;
           }
         }
@@ -493,20 +504,20 @@ async function scheduleTournament(pool, viewer, tid, opts = {}) {
 
     // Các trận đã xếp lịch ngoài đợt này (giai đoạn khác hoặc trận đã giữ lịch) là ràng buộc cứng theo giờ, sân và VĐV.
     const { rows: fixedRows } = await c.query(
-      `SELECT m.court, m.scheduled_at, ${PLAYERS}
+      `SELECT m.court, m.scheduled_at, COALESCE(m.slot_minutes, $3) AS eff_slot_minutes, ${PLAYERS}
          FROM matches m
          LEFT JOIN entries ea ON ea.id = m.entry_a_id
          LEFT JOIN entries eb ON eb.id = m.entry_b_id
         WHERE m.tournament_id = $1 AND m.status IN ('pending', 'scheduled')
           AND m.called_at IS NULL AND m.scheduled_at IS NOT NULL
           AND NOT (m.id = ANY($2::uuid[]))`,
-      [tid, scheduledIds],
+      [tid, scheduledIds, t.slot_minutes],
     );
     const fixed = fixedRows.map((r) => {
       const sAt = new Date(r.scheduled_at);
       return {
         startsAt: sAt,
-        endsAt: new Date(sAt.getTime() + t.slot_minutes * 60_000),
+        endsAt: new Date(sAt.getTime() + r.eff_slot_minutes * 60_000),
         court: r.court,
         participants: people(r),
       };
@@ -529,9 +540,9 @@ async function scheduleTournament(pool, viewer, tid, opts = {}) {
     }
     for (const s of slots) {
       await c.query(
-        `UPDATE matches SET court = $2, scheduled_at = $3, status = 'scheduled', version = version + 1, updated_at = now()
+        `UPDATE matches SET court = $2, scheduled_at = $3, slot_minutes = $4, status = 'scheduled', version = version + 1, updated_at = now()
          WHERE id = $1`,
-        [s.id, s.court, s.startsAt.toISOString()],
+        [s.id, s.court, s.startsAt.toISOString(), slotMinutes],
       );
     }
     const last = slots.reduce((mx, s) => Math.max(mx, s.slot), -1);

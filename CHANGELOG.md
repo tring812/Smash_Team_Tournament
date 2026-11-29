@@ -5,6 +5,8 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- **Chia bảng tay** (dưới danh sách đội, trang Nội dung & VĐV): khi đã bốc thăm ở nơi khác (lễ bốc thăm, phần mềm khác), BTC xếp từng đội vào bảng A, B, C… (thêm / bỏ bảng, cảnh báo đội cùng CLB chung bảng) rồi bấm **Lưu bảng & tạo lịch**. Mọi đội phải có bảng, mỗi bảng ≥ 2 đội; số bảng của nội dung đổi theo. Dùng được trước bốc thăm và sau bốc thăm khi chưa trận vòng bảng nào có điểm (thay cách chia hiện tại, có hỏi xác nhận). Dùng lại `POST /categories/:id/draw { groups }`, không đổi API.
+- **Nhập Excel: BTC quyết định từng dòng lỗi** thay vì tự bỏ qua. Lỗi có cách xử lý an toàn có nút **Bỏ qua / Vẫn nhập** (mặc định Bỏ qua): MSSV / SĐT sai định dạng → nhập không có MSSV / SĐT; nội dung đơn có ghi đồng đội → bỏ đồng đội; tên CLB quá dài → cắt bớt; không rõ nội dung (vd "Đôi nam" khi giải có hạng A, B) → chọn nội dung cho dòng. Lỗi không xử lý được (thiếu tên, thiếu đồng đội nội dung đôi…) vẫn phải sửa file. Có nút bỏ qua / nhập tất cả.
 - **Giới hạn số nội dung tối đa mỗi VĐV trong giải** (`maxCategoriesPerAthlete`, migration `015_athlete_category_limit.sql`): BTC đặt khi tạo giải hoặc trong Thông tin giải (bỏ trống = không giới hạn, vd `2` nội dung); hệ thống chặn ở cả thêm đội hàng loạt và sửa đội (`409 ATHLETE_MAX_CATEGORIES`).
 - **Luật điểm riêng cho trận Tranh hạng Ba–Tư** (`fromEnd: 'third'` trong `PUT /categories/:id/round-rules` và thẻ *Luật điểm theo vòng*): mặc định vẫn kế thừa Bán kết nếu không đặt riêng, hoặc đặt riêng (vd Bán kết 3 set 21 điểm BWF, Tranh hạng Ba–Tư 3 set 15 điểm tối đa 15); bổ sung sẵn mẫu **25 điểm, trần 31** và **15 điểm (tối đa 15)**.
 - **Tranh hạng Ba–Tư:** BTC có thể bật theo từng nội dung trước khi tạo nhánh. Hai đội thua bán kết gặp nhau với cùng luật điểm bán kết; nội dung chỉ hoàn tất khi cả chung kết và tranh hạng đã có kết quả hoặc đã xử lý xong. Thêm migration `014_third_place.sql`, tuỳ chọn `thirdPlace` ở API tạo/sửa nội dung và trận `thirdPlace` trong API nhánh.
@@ -12,6 +14,11 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
 - **Truất quyền theo VĐV** trong trang Vận động viên: BTC chọn một nội dung hoặc toàn giải, xem các đội bị ảnh hưởng và ghi lý do riêng trong nhật ký. Thêm `POST /athletes/:id/disqualify`.
 
 ### Fixed
+- **Sửa 4 lỗi điều phối sân, khôi phục trận, thời lượng xếp lịch và biên bản 1 set:**
+  - Giảm số sân của giải (`PATCH /tournaments/:id`) tự bỏ gán sân vượt ngưỡng ở các trận chưa gọi (`called_at IS NULL`) và `planned_court`; `courtBoard` không còn hiện sân ảo và hộp thoại **Dời trận** đặt lại sân rỗng khi sân cũ nằm ngoài cấu hình mới.
+  - Huỷ truất quyền (`POST /entries/:id/reinstate`) kiểm tra trùng sân/VĐV theo khung giờ cho các trận `scheduled` khôi phục lại; nếu khung giờ cũ đã bị chiếm hoặc sân cũ đã xoá thì trả trận về hàng chờ chưa xếp giờ (`pending`).
+  - Migration `017_match_slot_minutes.sql` lưu `slot_minutes` theo từng trận khi xếp lịch để lần xếp giai đoạn còn lại và thao tác **Dời trận** tính đúng thời điểm kết thúc khi BTC ghi đè `slotMinutes`.
+  - Biên bản trận thể thức **1 set** (`RallySheet`, `rally.ts`, `rally.js`) hiển thị đúng vạch **"Đổi sân"** tại điểm nghỉ giữa game thay vì **"Nghỉ"**.
 - **Đồng bộ giới hạn sân, thứ tự nhánh khi dời/xếp lịch, BXH và bàn trọng tài 1 set:**
   - Xếp lịch không còn cho phép nhập số sân vượt quá số sân cấu hình của giải (chỉ dùng để giảm sân theo buổi); giảm số sân của giải bị chặn nếu đang có trận chiếm sân ở sân bị bỏ và tự dọn phân công trọng tài ở các sân đó.
   - Dời trận ở vòng loại trực tiếp kiểm tra thứ tự cả trận dẫn vào lẫn trận kế tiếp (kể cả tranh hạng Ba–Tư); xếp lại nhánh khi có trận dẫn vào đang đánh/đã gọi cũng giữ khoảng chờ trước khi xếp vòng sau.

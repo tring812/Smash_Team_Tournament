@@ -5,7 +5,7 @@
  */
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
-const { replay, applyEvent, emptyState, RallyError } = require('../src/domain/rally');
+const { replay, applyEvent, emptyState, isDecidingGame, RallyError } = require('../src/domain/rally');
 
 const R21 = { pointsToWin: 21, maxPoints: 30, gamesToWin: 2 };
 
@@ -94,5 +94,12 @@ describe('rally: đơn, sửa người giao, BTC sửa tay', () => {
     const st = replay(events({ server: 'a1', receiver: 'b1' }, [['a', 5]]), r1, true);
     assert.equal(st.matchOver, true);
     assert.throws(() => applyEvent(st, { seq: 7, type: 'start', server: 'a1', receiver: 'b1' }, r1, true), RallyError);
+  });
+
+  test('thể thức 1 set tính game đầu là game quyết định (đổi sân ở mốc nửa game)', () => {
+    assert.equal(isDecidingGame(0, 1), true);
+    assert.equal(isDecidingGame(0, 2), false);
+    assert.equal(isDecidingGame(2, 2), true);
+    assert.equal(isDecidingGame(4, 3), true);
   });
 });
