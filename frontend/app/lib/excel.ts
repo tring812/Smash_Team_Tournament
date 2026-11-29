@@ -45,7 +45,20 @@ export interface ImportIssue {
   sheet: string; row: number; message: string;
   /** Mã nội dung của dòng lỗi (nếu xác định được) — để thống kê lỗi theo nội dung ở bảng xem trước. */
   codes?: string[];
+  /** Lỗi BTC có thể cho qua: khoá lựa chọn (xem `ImportAllow`). Không có = lỗi chặn, phải sửa file. */
+  key?: string;
+  /** Cách xử lý khi BTC chọn "Vẫn nhập" (vd "nhập không có MSSV"). */
+  fix?: string;
+  /** Lỗi cần BTC CHỌN nội dung (không rõ nội dung) — các nội dung còn nhận đăng ký. */
+  choices?: { id: string; code: string; name: string }[];
+  /** Tên VĐV của dòng (để BTC nhận ra dòng nào). */
+  names?: string;
 }
+/**
+ * Lựa chọn của BTC cho dòng lỗi cho qua được (khoá = ImportIssue.key):
+ * `true` = vẫn nhập theo `fix`; chuỗi = id nội dung BTC chọn (lỗi có `choices`). Không có khoá = bỏ qua dòng.
+ */
+export type ImportAllow = Record<string, boolean | string>;
 /**
  * VĐV không có MSSV/SĐT mà TRÙNG TÊN với người đã có (trong giải hoặc dòng khác của file) và khác CLB.
  * Chỉ có tên thì không biết chắc là một người hay hai → BTC chọn ở bước xem trước.
@@ -64,6 +77,8 @@ export interface ImportPlan {
   /** Theo nội dung: các đội sẽ thêm (chỉ nội dung đang nhận đăng ký). `groups`: chia bảng theo file. */
   byCategory: { category: Category; rows: ImportRow[]; groups: { name: string; rows: number[] }[] | null }[];
   errors: ImportIssue[];
+  /** Dòng lỗi BTC đã cho "Vẫn nhập" (đã áp dụng cách xử lý, nằm trong byCategory). */
+  allowed: ImportIssue[];
   /** Dòng bỏ qua nhưng không chặn việc nhập (đã đăng ký rồi…). */
   skipped: ImportIssue[];
   /** Lưu ý chung (vd file chia hạng A/B nhưng giải chưa có nội dung theo hạng). */
@@ -301,8 +316,25 @@ const storeKeys = (p: Person) => [
  */
 export function planImport(sheets: RawSheet[], categories: Category[], fallback: Category | undefined,
   existing: Record<string, Entry[]>, athletes: Athlete[] = [], decisions: Record<string, NameDecision> = {},
-  include: Record<string, boolean> = {}): ImportPlan {
+  include: Record<string, boolean> = {}, allow: ImportAllow = {}): ImportPlan {
   const errors: ImportIssue[] = [];
+  const allowed: ImportIssue[] = [];
+  const allowSeen = new Set<string>();
+  /**
+   * Lỗi cho qua được: BTC đã chọn "Vẫn nhập" → ghi vào `allowed`, trả lựa chọn (true / id nội dung) để áp dụng cách xử lý;
+   * chưa chọn → ghi lỗi kèm khoá + cách xử lý, trả null (dòng bị bỏ qua như trước). Một khoá chỉ ghi một lần.
+   */
+  const allowOr = (issue: ImportIssue & { key: string }): true | string | null => {
+    const pick = allow[issue.key];
+    const valid = issue.choices ? typeof pick === "string" && issue.choices.some((c) => c.id === pick) : pick === true;
+    if (!allowSeen.has(issue.key)) {
+      allowSeen.add(issue.key);
+      (valid ? allowed : errors).push(issue);
+    }
+    return valid ? (pick as true | string) : null;
+  };
+  /** Nội dung còn nhận đăng ký — để BTC chọn khi dòng không rõ nội dung (không còn nội dung nào → lỗi chặn). */
+  const choices = categories.filter((c) => c.stage === "setup").map((c) => ({ id: c.id, code: c.code, name: c.name }));
   const skipped: ImportIssue[] = [];
   const warnings: ImportIssue[] = [];
   const clashes = new Map<string, NameClash>();
@@ -428,16 +460,30 @@ export function planImport(sheets: RawSheet[], categories: Category[], fallback:
       if (!p1Name && !p2Name && !catCell) continue; // dòng trống
       if (++total > MAX_ROWS) { errors.push({ ...at, message: `File quá ${MAX_ROWS} dòng — hãy chia nhỏ` }); break; }
 
-      const person = (name: string, f: "p1" | "p2"): Person | string => {
+      const rowNames = p2Name ? `${p1Name} / ${p2Name}` : p1Name;
+      /**
+       * Một VĐV của dòng. MSSV / SĐT sai định dạng → lỗi cho qua được (nhập không có MSSV / SĐT);
+       * trả chuỗi = lỗi chặn hoặc chưa được cho qua (đã ghi lỗi → `null` báo cho nơi gọi bỏ dòng).
+       */
+      const person = (name: string, f: "p1" | "p2", codes: string[]): Person | string | null => {
         // Dòng ghép (sheet 1 người/dòng): đồng đội nằm ở cột VĐV 1 của dòng sau.
         const [src, pre] = f === "p2" && rec.p2 ? [rec.p2, "p1" as const] : [row, f];
         const rawSid = col(src, `${pre}Sid` as Field);
         const rawPhone = col(src, `${pre}Phone` as Field);
-        const studentId = rawSid ? normalizeStudentId(rawSid) : null;
-        const phone = rawPhone ? normalizePhone(rawPhone) : null;
-        if (rawSid && !studentId) return `MSSV "${rawSid}" của ${name} không hợp lệ (4–20 chữ/số)`;
-        if (rawPhone && !phone) return `SĐT "${rawPhone}" của ${name} không hợp lệ`;
+        let studentId = rawSid ? normalizeStudentId(rawSid) : null;
+        let phone = rawPhone ? normalizePhone(rawPhone) : null;
         if (name.length > NAME_MAX) return `Tên dài quá ${NAME_MAX} ký tự`;
+        const base = { ...at, codes, names: rowNames };
+        if (rawSid && !studentId) {
+          const ok = allowOr({ ...base, key: `${at.sheet}|${at.row}|${f}|sid`, message: `MSSV "${rawSid}" của ${name} không hợp lệ (4–20 chữ/số)`, fix: `Nhập ${name} không có MSSV` });
+          if (!ok) return null;
+          studentId = null;
+        }
+        if (rawPhone && !phone) {
+          const ok = allowOr({ ...base, key: `${at.sheet}|${at.row}|${f}|phone`, message: `SĐT "${rawPhone}" của ${name} không hợp lệ`, fix: `Nhập ${name} không có SĐT` });
+          if (!ok) return null;
+          phone = null;
+        }
         // Email chỉ để liên lạc: sai định dạng (vd ô ghi tên người) → bỏ email, vẫn nhập dòng.
         const rawEmail = col(src, `${pre}Email` as Field);
         const email = rawEmail && EMAIL_RE.test(rawEmail) && rawEmail.length <= 254 ? rawEmail.toLowerCase() : null;
@@ -450,20 +496,35 @@ export function planImport(sheets: RawSheet[], categories: Category[], fallback:
       if (catCell) {
         const m = matchCategories(catCell, rowDiv, categories);
         m.missing.forEach(addMissing);
-        if (m.unknown.length) { errors.push({ ...at, message: m.unknown.join("; ") }); continue; }
         cats = m.found;
+        if (m.unknown.length) {
+          // Không rõ nội dung → BTC chọn nội dung cho dòng (thay cho phần không khớp), hoặc bỏ qua.
+          const pick = p1Name && choices.length ? allowOr({ ...at, names: rowNames, key: `${at.sheet}|${at.row}|cat`, message: m.unknown.join("; "), fix: "Nhập vào nội dung đã chọn", choices }) : null;
+          if (!pick) { if (!p1Name || !choices.length) errors.push({ ...at, message: m.unknown.join("; ") }); continue; }
+          const chosen = categories.find((c) => c.id === pick)!;
+          if (!cats.includes(chosen)) cats = [...cats, chosen];
+        }
         if (m.merged) cats.forEach(mergedNote);
       } else {
         if (sheetMissing) addMissing(sheetMissing);
-        const c = sheetCat ?? fallback;
-        if (!c) { errors.push({ ...at, message: sheetMissing ? `Chưa có nội dung "${sheetMissing.baseName} ${sheetMissing.div}" — bấm "Tạo nội dung còn thiếu"` : "Không xác định được nội dung (thêm cột \"Nội dung\")" }); continue; }
+        let c = sheetCat ?? fallback;
+        if (!c) {
+          const message = sheetMissing ? `Chưa có nội dung "${sheetMissing.baseName} ${sheetMissing.div}" — bấm "Tạo nội dung còn thiếu" hoặc chọn nội dung` : "Không xác định được nội dung (thêm cột \"Nội dung\")";
+          const pick = p1Name && choices.length ? allowOr({ ...at, names: rowNames, key: `${at.sheet}|${at.row}|cat`, message, fix: "Nhập vào nội dung đã chọn", choices }) : null;
+          if (!pick) { if (!p1Name || !choices.length) errors.push({ ...at, message }); continue; }
+          c = categories.find((x) => x.id === pick)!;
+        }
         cats = [c];
       }
       const rowCodes = codesOf(cats);
       if (!p1Name) { errors.push({ ...at, codes: rowCodes, message: "Thiếu họ tên VĐV" }); continue; }
-      const club = col(row, "club") || (rec.p2 ? col(rec.p2, "club") : "");
-      if (club.length > CLUB_MAX) { errors.push({ ...at, codes: rowCodes, message: `Tên CLB dài quá ${CLUB_MAX} ký tự` }); continue; }
-      const p1 = person(p1Name, "p1");
+      let club = col(row, "club") || (rec.p2 ? col(rec.p2, "club") : "");
+      if (club.length > CLUB_MAX) {
+        if (!allowOr({ ...at, codes: rowCodes, names: rowNames, key: `${at.sheet}|${at.row}|club`, message: `Tên CLB dài quá ${CLUB_MAX} ký tự`, fix: `Cắt tên CLB còn ${CLUB_MAX} ký tự` })) continue;
+        club = club.slice(0, CLUB_MAX).trim();
+      }
+      const p1 = person(p1Name, "p1", rowCodes);
+      if (p1 === null) continue;
       if (typeof p1 === "string") { errors.push({ ...at, codes: rowCodes, message: p1 }); continue; }
       const noteText = [h.note === undefined ? "" : cellText(row[h.note]), h.note !== undefined && rec.p2 ? cellText(rec.p2[h.note]) : ""]
         .filter(Boolean).join(" · ");
@@ -489,13 +550,15 @@ export function planImport(sheets: RawSheet[], categories: Category[], fallback:
         let p2: Person | null = null;
         if (cat.is_doubles) {
           if (!p2Name) { errors.push({ ...at, codes: [cat.code], message: `${cat.code} là nội dung đôi — thiếu họ tên đồng đội` }); continue; }
-          const x = person(p2Name, "p2");
+          const x = person(p2Name, "p2", [cat.code]);
+          if (x === null) continue;
           if (typeof x === "string") { errors.push({ ...at, codes: [cat.code], message: x }); continue; }
           decide(x, slot2, at, cat.code, club);
           p2 = x;
         } else if (p2Name && !multi && !catCell) {
-          errors.push({ ...at, codes: [cat.code], message: `${cat.code} là nội dung đơn — bỏ trống cột đồng đội` });
-          continue;
+          const ok = allowOr({ ...at, codes: [cat.code], names: rowNames, key: `${at.sheet}|${at.row}|solo|${cat.code}`,
+            message: `${cat.code} là nội dung đơn — bỏ trống cột đồng đội`, fix: `Nhập ${p1Name}, bỏ đồng đội ${p2Name}` });
+          if (!ok) continue;
         }
         const who = (p: Person) => `${p.name}${p.studentId ? ` (${p.studentId})` : ""}`;
         const dup = [p1, p2].find((p) => p && isKnown(knownOf(cat), p));
@@ -540,6 +603,7 @@ export function planImport(sheets: RawSheet[], categories: Category[], fallback:
     return { category, rows, groups };
   });
   errors.sort((a, b) => (a.sheet === b.sheet ? a.row - b.row : 0));
+  allowed.sort((a, b) => (a.sheet === b.sheet ? a.row - b.row : 0));
   // VĐV đánh nhiều nội dung (trong lần nhập này): MSSV, không có thì SĐT, không có nữa thì tên.
   const people = new Map<string, { name: string; codes: Set<string> }>();
   for (const g of byCategory) {
@@ -556,7 +620,7 @@ export function planImport(sheets: RawSheet[], categories: Category[], fallback:
   const multiCategory = [...people.values()].filter((x) => x.codes.size > 1).map((x) => ({ name: x.name, codes: [...x.codes] }))
     .sort((a, b) => b.codes.length - a.codes.length || a.name.localeCompare(b.name, "vi"));
   return {
-    byCategory, errors, skipped, notes: [...notes], warnings, nameClashes: [...clashes.values()],
+    byCategory, errors, allowed, skipped, notes: [...notes], warnings, nameClashes: [...clashes.values()],
     missingCategories: [...missing.values()], flagged: [...flagged.values()], multiCategory,
   };
 }

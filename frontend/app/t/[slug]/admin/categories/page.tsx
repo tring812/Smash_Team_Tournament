@@ -9,6 +9,7 @@ import type { Category, Entry, Match } from "../../../../lib/types";
 import { Button, Card, DqBadge, EmptyState, Field, Modal, PageHeader, Select, textInputClass } from "../../../../components/ui";
 import { STAGE_LABEL, useAdmin } from "../AdminContext";
 import { RoundRulesCard } from "./RoundRulesCard";
+import { ManualGroups } from "./ManualGroups";
 
 const ExcelPanel = dynamic(() => import("./ExcelPanel").then((m) => m.ExcelPanel), {
   loading: () => <p role="status" className="p-4 text-sm text-slate-500">Đang tải công cụ Excel…</p>,
@@ -241,6 +242,12 @@ export default function CategoriesPage() {
               </table>
               </div>
             </>
+          )}
+
+          {/* key: đổi nội dung / danh sách đội đổi (thêm, xoá, bốc thăm) → nạp lại bản nháp chia bảng */}
+          {(cat.stage === "setup" || (cat.stage === "groups" && !groupsStarted)) && (
+            <ManualGroups key={`${cat.id}:${cat.group_count}:${list.map((e) => `${e.id}${e.group_name ?? ""}${e.disqualified_at ? "x" : ""}`).join(",")}`}
+              cat={cat} entries={list} />
           )}
         </Card>
       )}
