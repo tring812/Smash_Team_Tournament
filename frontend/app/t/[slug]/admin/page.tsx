@@ -31,45 +31,45 @@ export default function AdminOverview() {
     <div className="space-y-6">
       {matches.error && <Notice kind="error">Không tải được trạng thái trận: {matches.error}</Notice>}
 
-      <section aria-labelledby="overview-h" className="atlas-band theme-fixed grid items-center gap-5 rounded-[.875rem] p-4 sm:p-7 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:gap-7 xl:p-8">
+      <section aria-labelledby="overview-h" className="atlas-band theme-fixed grid items-center gap-4 rounded-[.875rem] p-4 sm:p-7 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:gap-7 xl:p-8">
         <div className="min-w-0">
-          <p className="atlas-tag mb-3">Trung tâm điều hành</p>
+          <p className="atlas-tag mb-2 sm:mb-3">Trung tâm điều hành</p>
           <h1 id="overview-h" className="atlas-display-title text-balance">Tổng quan giải đấu</h1>
-          <p className="mt-3 flex items-start gap-2 text-sm leading-6 text-neutral-200">
-            <CalendarClock className="mt-1 size-4 shrink-0 text-red-300" aria-hidden />
+          <p className="mt-2 sm:mt-3 flex items-start gap-2 text-xs sm:text-sm leading-5 sm:leading-6 text-neutral-200">
+            <CalendarClock className="mt-0.5 sm:mt-1 size-4 shrink-0 text-red-300" aria-hidden />
             <span>{fmtTime(t.starts_at)} · {t.venue || "Chưa có địa điểm"}</span>
           </p>
-          <Link href={`${base}/courts`} className="atlas-band-button mt-5" data-primary="true">
+          <Link href={`${base}/courts`} className="atlas-band-button mt-4 sm:mt-5 w-full justify-center sm:w-auto" data-primary="true">
             <MonitorPlay className="size-4 shrink-0" aria-hidden />Điều phối sân<ArrowUpRight className="size-4 shrink-0" aria-hidden />
           </Link>
         </div>
-        <div className="min-w-0 rounded-xl border border-white/15 bg-black/30 p-4 sm:p-5">
+        <div className="min-w-0 rounded-xl border border-white/15 bg-black/30 p-3.5 sm:p-5">
           <h2 id="progress-h" className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-neutral-200"><Flag className="size-4 shrink-0 text-red-300" aria-hidden />Tiến độ giải đấu</h2>
-          <p className="athlonix-title mt-3 text-5xl tabular-nums sm:text-6xl">{matches.data ? `${summary.progress}%` : "—"}</p>
-          <div role="progressbar" aria-labelledby="progress-h" aria-valuemin={0} aria-valuemax={100} aria-valuenow={matches.data ? summary.progress : undefined} className="mt-3 h-2 overflow-hidden rounded-full bg-white/15">
+          <p className="athlonix-title mt-2 sm:mt-3 text-4xl tabular-nums sm:text-6xl">{matches.data ? `${summary.progress}%` : "—"}</p>
+          <div role="progressbar" aria-labelledby="progress-h" aria-valuemin={0} aria-valuemax={100} aria-valuenow={matches.data ? summary.progress : undefined} className="mt-2.5 sm:mt-3 h-2 overflow-hidden rounded-full bg-white/15">
             <div className="h-full rounded-full bg-red-500 transition-[width] motion-reduce:transition-none" style={{ width: `${summary.progress}%` }} />
           </div>
-          <p className="mt-3 text-xs leading-5 text-neutral-300">{!matches.data ? "Đang tải tiến độ…" : summary.total ? `${summary.finished} / ${summary.total} trận đã kết thúc · Cập nhật mỗi 15 giây` : "Chưa có trận đấu. Bắt đầu bằng việc thêm đội và bốc thăm."}</p>
+          <p className="mt-2.5 sm:mt-3 text-xs leading-5 text-neutral-300">{!matches.data ? "Đang tải tiến độ…" : summary.total ? `${summary.finished} / ${summary.total} trận đã kết thúc · Cập nhật mỗi 15 giây` : "Chưa có trận đấu. Bắt đầu bằng việc thêm đội và bốc thăm."}</p>
         </div>
       </section>
 
       <section aria-labelledby="stats-h">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 id="stats-h" className="athlonix-title text-2xl">Thống kê điều hành</h2>
-          <nav aria-label="Thao tác nhanh" className="flex flex-wrap gap-1.5">
-            <Link href={`${base}/categories`} className="atlas-band-button"><Layers className="size-4 shrink-0" aria-hidden />Nội dung & VĐV</Link>
-            <Link href={`${base}/schedule`} className="atlas-band-button"><CalendarClock className="size-4 shrink-0" aria-hidden />Xếp lịch</Link>
-            <Link href={`/t/${slug}/tv`} target="_blank" rel="noopener" className="atlas-band-button"><MonitorPlay className="size-4 shrink-0" aria-hidden />Màn hình TV<ArrowUpRight className="size-3 shrink-0" aria-hidden /></Link>
+          <h2 id="stats-h" className="athlonix-title text-xl sm:text-2xl">Thống kê điều hành</h2>
+          <nav aria-label="Thao tác nhanh" className="flex w-full sm:w-auto flex-wrap gap-1.5">
+            <Link href={`${base}/categories`} className="atlas-band-button flex-1 justify-center sm:flex-initial"><Layers className="size-4 shrink-0" aria-hidden />Nội dung & VĐV</Link>
+            <Link href={`${base}/schedule`} className="atlas-band-button flex-1 justify-center sm:flex-initial"><CalendarClock className="size-4 shrink-0" aria-hidden />Xếp lịch</Link>
+            <Link href={`/t/${slug}/tv`} target="_blank" rel="noopener" className="atlas-band-button flex-1 justify-center sm:flex-initial"><MonitorPlay className="size-4 shrink-0" aria-hidden />Màn hình TV<ArrowUpRight className="size-3 shrink-0" aria-hidden /></Link>
           </nav>
         </div>
-        <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
           {statItems.map(({ icon: Icon, label, value, note, tone }) => (
-            <div key={label} className="min-w-0 rounded-xl border border-slate-200 bg-surface p-3.5 sm:p-5">
-              <dt className="flex items-center gap-2 text-xs font-semibold text-slate-700 sm:text-sm">
+            <div key={label} className="min-w-0 rounded-xl border border-slate-200 bg-surface p-3 sm:p-5">
+              <dt className="flex items-center gap-1.5 sm:gap-2 text-xs font-semibold text-slate-700 sm:text-sm">
                 <span className={`grid size-7 shrink-0 place-items-center rounded-md sm:size-8 ${tone}`}><Icon className="size-4" aria-hidden /></span>{label}
               </dt>
-              <dd className="athlonix-title mt-3 text-4xl tabular-nums sm:text-5xl">{value}</dd>
-              <dd className="mt-2 text-xs leading-5 text-slate-600">{note}</dd>
+              <dd className="athlonix-title mt-2.5 sm:mt-3 text-3xl tabular-nums sm:text-5xl">{value}</dd>
+              <dd className="mt-1.5 sm:mt-2 text-xs leading-4 sm:leading-5 text-slate-600">{note}</dd>
             </div>
           ))}
         </dl>

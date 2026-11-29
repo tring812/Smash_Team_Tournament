@@ -77,10 +77,10 @@ describe('Sửa / xoá / khôi phục giải (PGlite)', { skip: hasPglite ? fals
   test('giải đã xoá: biến khỏi danh sách / đường dẫn / hàng đợi trọng tài; không ai thao tác được', async () => {
     const { t, ms } = await fullTournament('da-xoa');
     await svc.updateTournament(pool, ADMIN, t.id, { status: 'published' });
-    assert.ok((await matchSvc.refereeQueue(pool, REF)).some((m) => m.tournamentId === t.id));
-    // Trận đã gán sân 1 (REF phụ trách) → trước khi xoá, mọi đường nhập điểm đều mở được.
+    // Trận đã gán sân 1 (REF phụ trách) → trước khi xoá, REF thấy trong hàng đợi và mở nhập điểm được.
     const [first] = await matchSvc.listMatches(pool, t.id);
     await courts.moveMatch(pool, ADMIN, first.id, { court: 1 });
+    assert.ok((await matchSvc.refereeQueue(pool, REF)).some((m) => m.id === first.id));
     const m = await matchSvc.getMatch(pool, first.id);
     await svc.deleteTournament(pool, ADMIN, t.id, 'da-xoa');
     await rejectsWith(svc.getTournament(pool, 'da-xoa', ADMIN), 404);

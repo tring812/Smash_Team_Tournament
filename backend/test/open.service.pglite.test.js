@@ -106,9 +106,16 @@ describe('giải mở rộng (PGlite)', { skip: hasPglite ? false : 'chưa cài 
     const [ga] = await groupsOf();
     const ms = (await matchSvc.listMatches(pool, t.id, { categoryId: cat.id })).filter((m) => m.groupName === 'A');
     const victim = ga[0];
-    const pending = ms.find((m) => m.a.id === victim || m.b.id === victim);
+    const victimMatches = ms.filter((m) => m.a.id === victim || m.b.id === victim);
+    for (const vm of victimMatches) await matchSvc.assignReferee(pool, ADMIN, vm.id, REF.id);
+    const pending = victimMatches[0];
     const played = await beginMatch(pool, ADMIN, REF, pending);
     await matchSvc.recordScore(pool, REF, played.id, { action: 'finish', version: played.version, games: win('a') });
+
+    // Trận chưa phân công cho REF thì REF không thấy trong hàng đợi và bị chặn nhập điểm.
+    const unassigned = ms.find((m) => m.a.id !== victim && m.b.id !== victim);
+    assert.ok(!(await matchSvc.refereeQueue(pool, REF)).some((m) => m.id === unassigned.id));
+    await rejectsWith(matchSvc.recordScore(pool, REF, unassigned.id, { action: 'save', version: unassigned.version, games: [[1, 0]] }), 403);
 
     const r = await entrySvc.disqualifyEntry(pool, ADMIN, victim, 'Sai danh tính VĐV');
     assert.equal(r.cancelledMatches, 2);

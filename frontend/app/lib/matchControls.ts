@@ -1,5 +1,5 @@
 import { gameState } from "./scoring";
-import type { Game, Match } from "./types";
+import type { Game, Match, TournamentSummary, Viewer } from "./types";
 
 /** Chỉ xác nhận khi toàn bộ tỉ số hợp lệ và không có game dư sau khi trận đã được quyết định. */
 export function completeScore(games: Game[], rules: Match["rules"]): boolean {
@@ -14,6 +14,54 @@ export function completeScore(games: Game[], rules: Match["rules"]): boolean {
     else b += 1;
   }
   return a === rules.gamesToWin || b === rules.gamesToWin;
+}
+
+export interface ScoreAccess {
+  checked: boolean;
+  allowed: boolean;
+  code: "UNAUTHENTICATED" | "UNASSIGNED" | "OTHER_REFEREE" | null;
+  reason: string | null;
+}
+
+/**
+ * Kiểm tra phía giao diện xem người đang đăng nhập có quyền chọn/chấm trận này không.
+ * Máy chủ luôn kiểm tra lại; khi `viewer === undefined` (chưa tải xong hoặc lỗi mạng) giữ `allowed: true` để tránh khoá nhầm lúc mất mạng.
+ */
+export function canViewerScoreMatch(
+  match: Pick<Match, "tournamentId" | "court" | "referee" | "courtReferee">,
+  viewer: Viewer | null | undefined,
+  tournaments: TournamentSummary[] | null | undefined,
+): ScoreAccess {
+  if (viewer === undefined) return { checked: false, allowed: true, code: null, reason: null };
+  if (viewer === null) {
+    return {
+      checked: true,
+      allowed: false,
+      code: "UNAUTHENTICATED",
+      reason: "Vui lòng đăng nhập bằng tài khoản trọng tài được phân công để chấm điểm trận này.",
+    };
+  }
+  if (viewer.role === "admin") return { checked: true, allowed: true, code: null, reason: null };
+  const tour = tournaments?.find((t) => t.id === match.tournamentId);
+  if (tour?.my_role === "organizer") return { checked: true, allowed: true, code: null, reason: null };
+  const assigned = match.referee ?? (match.court ? match.courtReferee ?? null : null);
+  if (!assigned) {
+    return {
+      checked: true,
+      allowed: false,
+      code: "UNASSIGNED",
+      reason: "Trận này chưa được BTC phân công trọng tài — bạn chỉ có thể chọn trận đã phân công cho mình.",
+    };
+  }
+  if (assigned.id !== viewer.id) {
+    return {
+      checked: true,
+      allowed: false,
+      code: "OTHER_REFEREE",
+      reason: `Trận này đã được BTC phân công cho trọng tài ${assigned.name} — bạn chỉ có thể chọn trận được phân công cho mình.`,
+    };
+  }
+  return { checked: true, allowed: true, code: null, reason: null };
 }
 
 /** Cổng thao tác phía giao diện; máy chủ vẫn kiểm tra quyền, phiên bản và trạng thái độc lập. */

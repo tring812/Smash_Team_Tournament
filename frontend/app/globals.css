@@ -71,6 +71,8 @@
 body {
   background-color: var(--color-background);
   color: var(--color-foreground);
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* Nút nhỏ bo tròn hết; khung và thẻ dùng bán kính riêng. */
@@ -139,9 +141,9 @@ body {
 .redline-court-art { filter: drop-shadow(0 24px 36px #0008); }
 
 /* Khu điều hành ưu tiên mật độ thông tin thay vì tiêu đề lớn kiểu trang giới thiệu. */
-.admin-workspace .atlas-page-header { padding-left: 1rem; }
-.admin-workspace .atlas-page-header h1 { font-size: clamp(1.75rem, 3vw, 2.5rem); line-height: 1.1; }
-.admin-workspace .atlas-page-header p { font-size: 0.8125rem; line-height: 1.6; }
+.admin-workspace .atlas-page-header { padding-left: 0.875rem; }
+.admin-workspace .atlas-page-header h1 { font-size: clamp(1.5rem, 3vw, 2.5rem); line-height: 1.1; }
+.admin-workspace .atlas-page-header p { font-size: 0.8125rem; line-height: 1.55; }
 .admin-workspace .atlas-page-header .atlas-tag { font-size: 0.625rem; }
 .admin-workspace .atlas-card { border-top-width: 1px; }
 .admin-workspace .atlas-card h2 { font-size: 0.9375rem; letter-spacing: -0.015em; }
@@ -181,10 +183,12 @@ body {
   letter-spacing: -.035em;
 }
 
-::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: #fca5a5; border-radius: var(--atlas-button-radius); }
 ::-webkit-scrollbar-thumb:hover { background: #dc2626; }
+.no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
 
 /* iOS safe area (giống web CLB) */
 .pt-safe { padding-top: env(safe-area-inset-top, 0px); }

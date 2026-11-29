@@ -54,14 +54,19 @@ describe('Biên bản diễn biến điểm (PGlite)', { skip: hasPglite ? false
     await svc.drawGroups(pool, ADMIN, md.id);
     await svc.updateTournament(pool, ADMIN, t.id, { status: 'published' });
     match = (await matchSvc.listMatches(pool, t.id))[0];
+    await matchSvc.assignReferee(pool, ADMIN, match.id, REF.id);
     match = await beginMatch(pool, ADMIN, REF, match);
   });
   after(async () => { await pool?.end(); });
 
   const add = (viewer, body) => rallies.addRally(pool, viewer, match.id, body);
 
-  test('người ngoài không ghi được; điểm trước khi chọn người giao bị từ chối', async () => {
+  test('người ngoài và trọng tài chưa được phân công không ghi được; điểm trước khi chọn người giao bị từ chối', async () => {
     await rejectsWith(add(OUTSIDER, { type: 'start', server: 'a2', receiver: 'b2', expectedSeq: 1 }), 403);
+    const OTHER_REF = { id: '00000000-0000-4000-8000-0000000000d9', full_name: 'Trọng tài khác', role: 'user' };
+    await pool.query('INSERT INTO users (id, full_name, role) VALUES ($1, $2, $3)', [OTHER_REF.id, OTHER_REF.full_name, OTHER_REF.role]);
+    await svc.upsertStaff(pool, ADMIN, t.id, { userId: OTHER_REF.id, role: 'referee' });
+    await rejectsWith(add(OTHER_REF, { type: 'start', server: 'a2', receiver: 'b2', expectedSeq: 1 }), 403);
     await rejectsWith(add(REF, { type: 'point', side: 'a', expectedSeq: 1 }), 422);
   });
 

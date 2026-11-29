@@ -125,26 +125,67 @@ export default function CategoriesPage() {
                 void act(() => api(`/categories/${cat.id}/swap`, { method: "POST", body: { entryA: swap.a, entryB: swap.b } }), "Đã đổi bảng & tạo lại lịch vòng tròn 2 bảng")
                   .then((ok) => ok && setSwap({ a: "", b: "" }));
               }}>
-              <div className="min-w-56 flex-1">
+              <div className="min-w-0 w-full sm:w-auto sm:min-w-56 sm:flex-1">
                 <Select label="Đổi chỗ đội" value={swap.a} required onChange={(e) => setSwap({ a: e.target.value, b: "" })}>
                   <option value="">— Chọn đội —</option>
                   {list.filter((x) => !x.disqualified_at && x.group_id).map((x) => <option key={x.id} value={x.id}>Bảng {x.group_name} · {x.name}</option>)}
                 </Select>
               </div>
-              <ArrowLeftRight className="mb-3.5 w-5 h-5 text-primary" aria-hidden />
-              <div className="min-w-56 flex-1">
+              <ArrowLeftRight className="hidden sm:block mb-3.5 w-5 h-5 text-primary" aria-hidden />
+              <div className="min-w-0 w-full sm:w-auto sm:min-w-56 sm:flex-1">
                 <Select label="với đội ở bảng khác" value={swap.b} required disabled={!swapA} onChange={(e) => setSwap({ ...swap, b: e.target.value })}>
                   <option value="">— Chọn đội —</option>
                   {list.filter((x) => !x.disqualified_at && x.group_id && x.group_id !== swapA?.group_id).map((x) => <option key={x.id} value={x.id}>Bảng {x.group_name} · {x.name}</option>)}
                 </Select>
               </div>
-              <Button type="submit" variant="outline" disabled={busy || !swap.a || !swap.b}>Đổi bảng</Button>
+              <Button type="submit" variant="outline" className="w-full sm:w-auto" disabled={busy || !swap.a || !swap.b}>Đổi bảng</Button>
               <p className="w-full text-xs text-slate-500">Chỉ đổi được khi 2 bảng chưa có trận nào được nhập điểm. Lịch vòng tròn của 2 bảng được tạo lại.</p>
             </form>
           )}
 
           {list.length === 0 ? <EmptyState icon={<Users className="w-10 h-10" />} title="Chưa có đội nào" desc={cat.stage === "setup" ? "Dán danh sách ở ô phía trên hoặc bấm Nhập từ Excel." : undefined} /> : (
-            <div className="overflow-x-auto rounded-xl">
+            <>
+              <ul className="space-y-2.5 md:hidden">
+                {list.map((e) => {
+                  const isDq = Boolean(e.disqualified_at);
+                  const canEdit = !isDq && !e.has_played && cat.stage !== "completed";
+                  return (
+                    <li key={e.id} className={`flex flex-wrap items-start justify-between gap-2.5 rounded-xl border border-slate-100 p-3 text-sm ${isDq ? "text-slate-400" : ""}`}>
+                      <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                        {e.group_name && <span className="inline-grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-black text-xs font-bold text-white">{e.group_name}</span>}
+                        <div className="min-w-0">
+                          <p className={`font-semibold ${isDq ? "line-through" : "text-slate-900"}`}>{e.name}{isDq && <DqBadge reason={e.dq_reason} />}</p>
+                          {isDq && e.dq_reason && <p className="text-xs">Lý do: {e.dq_reason}</p>}
+                          <p className="mt-0.5 text-xs text-slate-500">
+                            {e.club || "Không CLB"}{e.draw_lot !== null && ` · Thăm #${e.draw_lot}`}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {canEdit && (
+                          <Button variant="ghost" className="px-3" disabled={busy} aria-label={`Sửa ${e.name}`}
+                            onClick={() => setEditing({ e, p1: e.player1_name, p2: e.player2_name ?? "", club: e.club })}>
+                            <Pencil className="w-4 h-4" aria-hidden />Sửa
+                          </Button>
+                        )}
+                        {cat.stage === "setup" && (
+                          <Button variant="danger" className="px-3" disabled={busy} aria-label={`Xoá ${e.name}`}
+                            onClick={() => act(() => api(`/entries/${e.id}`, { method: "DELETE" }), `Đã xoá ${e.name}`)}>
+                            <Trash2 className="w-4 h-4" aria-hidden />Xoá
+                          </Button>
+                        )}
+                        {isDq && (cat.stage === "setup" || (cat.stage === "groups" && e.group_id)) && (
+                          <Button variant="outline" className="px-3" disabled={busy}
+                            onClick={() => act(() => api(`/entries/${e.id}/reinstate`, { method: "POST" }), `Đã huỷ truất quyền ${e.name}`)}>
+                            <RotateCcw className="w-4 h-4" aria-hidden />Huỷ truất quyền
+                          </Button>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="hidden overflow-x-auto rounded-xl md:block">
               <table className="w-full text-sm">
                 <caption className="sr-only">Danh sách đội nội dung {cat.code}</caption>
                 <thead className="bg-slate-50 text-left text-xs font-bold uppercase tracking-wide text-slate-500">
@@ -198,7 +239,8 @@ export default function CategoriesPage() {
                   })}
                 </tbody>
               </table>
-            </div>
+              </div>
+            </>
           )}
         </Card>
       )}

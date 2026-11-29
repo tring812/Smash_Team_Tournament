@@ -14,7 +14,7 @@ const { notFound, conflict, unprocessable } = require('../errors');
 const {
   withTx, requireOrganizer, logEvent, participantKey, FINAL_STATUSES,
 } = require('./tournamentService');
-const { presentMatch, MATCH_SELECT } = require('./matchService');
+const { presentMatch, MATCH_SELECT, requireStaffName } = require('./matchService');
 
 /** @typedef {import('./tournamentService').Pool} Pool */
 /** @typedef {import('./tournamentService').Queryable} Queryable */
@@ -194,8 +194,9 @@ async function assertPlayersFree(c, m) {
 
 /**
  * GỌI trận vào sân: sân và VĐV phải rảnh. Giờ gọi lưu ở called_at — KHÔNG ghi đè giờ dự kiến (scheduled_at);
- * sân dự kiến được giữ ở planned_court để "Rút về" trả lại.
- * @param {Pool} pool @param {Viewer} viewer @param {string} matchId @param {{ court: number, now?: Date }} input
+ * sân dự kiến được giữ ở planned_court để "Rút về" trả lại. Tuỳ chọn chọn luôn trọng tài cho trận.
+ * @param {Pool} pool @param {Viewer} viewer @param {string} matchId
+ * @param {{ court: number, refereeUserId?: string|null, now?: Date }} input
  */
 async function callMatch(pool, viewer, matchId, input) {
   return withTx(pool, async (c) => {
@@ -210,15 +211,27 @@ async function callMatch(pool, viewer, matchId, input) {
     checkCourt(input.court, m.t_courts);
     await assertCourtFree(c, m.tournament_id, input.court, m.id);
     await assertPlayersFree(c, m);
+    const changeRef = input.refereeUserId !== undefined;
+    const refId = changeRef ? input.refereeUserId : m.referee_user_id;
+    const refName = changeRef && refId ? await requireStaffName(c, m.tournament_id, refId) : null;
     const now = input.now ?? new Date();
     const { rows } = await c.query(
       `UPDATE matches SET planned_court = CASE WHEN called_at IS NULL THEN court ELSE planned_court END,
-              court = $2, called_at = $3, version = version + 1, updated_at = now()
+              court = $2, called_at = $3, referee_user_id = $4, version = version + 1, updated_at = now()
         WHERE id = $1 RETURNING id`,
-      [m.id, input.court, now.toISOString()],
+      [m.id, input.court, now.toISOString(), refId],
     );
-    await logEvent(c, m.tournament_id, m.category_id, viewer.id, 'call_match',
-      { matchId: m.id, court: input.court, fromCourt: m.court, plannedAt: m.scheduled_at });
+    await logEvent(c, m.tournament_id, m.category_id, viewer.id, 'call_match', {
+      matchId: m.id, court: input.court, fromCourt: m.court, plannedAt: m.scheduled_at,
+      ...(changeRef ? { referee: refName } : {}),
+    });
+    if (changeRef && refId !== m.referee_user_id) {
+      await c.query(
+        `INSERT INTO match_score_events (match_id, actor_user_id, action, games) VALUES ($1, $2, 'assign_referee', $3::jsonb)`,
+        [m.id, viewer.id, JSON.stringify(m.games)],
+      );
+      await logEvent(c, m.tournament_id, m.category_id, viewer.id, 'assign_referee', { matchId: m.id, referee: refName });
+    }
     return rows[0];
   });
 }
@@ -339,14 +352,8 @@ async function setCourtReferee(pool, viewer, tid, court, userId) {
     const t = (await c.query('SELECT courts FROM tournaments WHERE id = $1', [tid])).rows[0];
     if (!t) throw notFound('Không tìm thấy giải');
     checkCourt(court, t.courts);
-    let name = null;
+    const name = userId ? await requireStaffName(c, tid, userId) : null;
     if (userId) {
-      const r = await c.query(
-        `SELECT u.full_name FROM tournament_staff s JOIN users u ON u.id = s.user_id
-          WHERE s.tournament_id = $1 AND s.user_id = $2 AND u.disabled_at IS NULL`, [tid, userId],
-      );
-      if (!r.rows[0]) throw unprocessable('Người này chưa là trọng tài/BTC của giải');
-      name = r.rows[0].full_name;
       await c.query(
         `INSERT INTO court_referees (tournament_id, court, user_id) VALUES ($1, $2, $3)
          ON CONFLICT (tournament_id, court) DO UPDATE SET user_id = EXCLUDED.user_id, assigned_at = now()`,

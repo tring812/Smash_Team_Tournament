@@ -30,7 +30,7 @@ export function matchTitle(m: Match): string {
 }
 
 /** Thẻ trận: tên 2 bên + điểm từng game; bên thắng in đậm. */
-export function MatchCard({ m, compact = false }: { m: Match; compact?: boolean }) {
+export function MatchCard({ m, compact = false, hideSheet = false }: { m: Match; compact?: boolean; hideSheet?: boolean }) {
   const row = (side: "a" | "b") => {
     const s = m[side];
     const won = m.winner === side;
@@ -56,7 +56,7 @@ export function MatchCard({ m, compact = false }: { m: Match; compact?: boolean 
             {m.court && <span className="whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">Sân {m.court}</span>}
             <span className="tabular">{fmtTime(m.scheduledAt)}</span>
             <StatusBadge status={m.status} called={Boolean(m.calledAt)} />
-            {["live", "finished"].includes(m.status) && (
+            {!hideSheet && ["live", "finished"].includes(m.status) && (
               <Link href={`/bien-ban/${m.id}`} className="inline-flex min-h-6 items-center font-semibold text-slate-700 underline underline-offset-2 hover:text-primary"
                 aria-label={`Xem biên bản trận ${m.a?.name ?? "?"} gặp ${m.b?.name ?? "?"}`}>Biên bản</Link>
             )}
