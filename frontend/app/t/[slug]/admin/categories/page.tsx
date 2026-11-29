@@ -69,7 +69,7 @@ export default function CategoriesPage() {
       <PageHeader eyebrow="Quản lý giải" title="Nội dung & VĐV" desc="Thêm nội dung, nhập danh sách đăng ký, bốc thăm ngẫu nhiên và điều hành đội."
         actions={<Button onClick={() => setAddOpen(true)}><Plus className="w-4 h-4" aria-hidden />Thêm nội dung</Button>} />
 
-      <section className="rounded-xl border border-slate-200 bg-white">
+      <section className="rounded-xl border border-slate-200 bg-surface">
         <button type="button" aria-expanded={excelOpen} aria-controls="excel-tools" onClick={() => { setExcelLoaded(true); setExcelOpen((v) => !v); }} className="flex min-h-14 w-full cursor-pointer items-center gap-3 px-4 py-3 text-left text-sm font-bold text-slate-800">
           <FileSpreadsheet className="h-5 w-5 shrink-0 text-primary" aria-hidden /><span className="flex-1">Nhập / xuất Excel</span><ChevronDown className={`h-4 w-4 transition-transform ${excelOpen ? "rotate-180" : ""}`} aria-hidden />
         </button>
@@ -83,7 +83,7 @@ export default function CategoriesPage() {
         <div role="tablist" aria-label="Chọn nội dung" className="flex flex-wrap gap-2">
           {t.categories.map((c) => (
             <button key={c.id} type="button" role="tab" aria-selected={c.id === cid} onClick={() => { setCatId(c.id); setSwap({ a: "", b: "" }); }}
-              className={`min-h-11 rounded-full px-4 text-sm transition-colors cursor-pointer ${c.id === cid ? "bg-black text-white" : "bg-white border border-slate-200 text-slate-700 hover:border-slate-400"}`}>
+              className="atlas-choice atlas-filter min-h-11 cursor-pointer rounded-full px-4 text-sm transition-colors">
               <strong>{c.code}</strong> · {c.entry_count} đội · {STAGE_LABEL[c.stage]}
             </button>
           ))}
@@ -142,7 +142,7 @@ export default function CategoriesPage() {
           )}
 
           {list.length === 0 ? <EmptyState icon={<Users className="w-10 h-10" />} title="Chưa có đội nào" desc={cat.stage === "setup" ? "Dán danh sách ở ô phía trên hoặc bấm Nhập từ Excel." : undefined} /> : (
-            <div className="-mx-5 overflow-x-auto sm:-mx-6">
+            <div className="overflow-x-auto rounded-xl">
               <table className="w-full text-sm">
                 <caption className="sr-only">Danh sách đội nội dung {cat.code}</caption>
                 <thead className="bg-slate-50 text-left text-xs font-bold uppercase tracking-wide text-slate-500">

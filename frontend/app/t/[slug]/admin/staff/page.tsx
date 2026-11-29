@@ -160,7 +160,7 @@ export default function StaffPage() {
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" aria-hidden />
               <label htmlFor="staff-q" className="sr-only">Tìm theo tên</label>
               <input id="staff-q" value={q} onChange={(e) => setQ(e.target.value)} required maxLength={60} placeholder="Tên hoặc tên đăng nhập…" autoComplete="off"
-                className="w-full min-h-11 pl-11 pr-4 rounded-xl bg-slate-100 text-sm outline-none focus:ring-2 focus:ring-black/10" />
+                className="atlas-field min-h-11 w-full rounded-xl border pl-11 pr-4 text-sm outline-none focus:ring-2 focus:ring-primary/35" />
             </div>
             <Button type="submit">Tìm</Button>
           </form>
@@ -185,7 +185,7 @@ export default function StaffPage() {
             <ul className="divide-y divide-slate-100">
               {organizers.map((s) => (
                 <li key={s.user_id} className="flex items-center gap-3 py-3 text-sm">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-white" aria-hidden>{initials(s.full_name)}</span>
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-on-primary" aria-hidden>{initials(s.full_name)}</span>
                   <span className="mr-auto min-w-0 truncate font-semibold text-slate-900">{s.full_name}</span>
                   <Button variant="danger" className="px-3" disabled={busy} aria-label={`Gỡ BTC ${s.full_name}`}
                     onClick={() => act(() => api(`/tournaments/${t.id}/staff/${s.user_id}`, { method: "DELETE" }), `Đã gỡ ${s.full_name}`)}>

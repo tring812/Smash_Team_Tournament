@@ -31,19 +31,15 @@ export default function AdminOverview() {
     <div className="space-y-6">
       {matches.error && <Notice kind="error">Không tải được trạng thái trận: {matches.error}</Notice>}
 
-      <section aria-labelledby="overview-h" className="athlonix-admin-banner theme-fixed grid items-center gap-5 rounded-[.875rem] p-4 text-white sm:p-7 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:gap-7 xl:p-8">
+      <section aria-labelledby="overview-h" className="atlas-band theme-fixed grid items-center gap-5 rounded-[.875rem] p-4 sm:p-7 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:gap-7 xl:p-8">
         <div className="min-w-0">
-          <p className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[.12em] text-red-200">
-            <span aria-hidden className="size-1.5 shrink-0 bg-primary" /> Trung tâm điều hành
-          </p>
-          <h1 id="overview-h" className="athlonix-title text-balance text-[clamp(2.375rem,5vw,4rem)]">
-            Tổng quan <span className="text-red-400">giải đấu.</span>
-          </h1>
+          <p className="atlas-tag mb-3">Trung tâm điều hành</p>
+          <h1 id="overview-h" className="atlas-display-title text-balance">Tổng quan giải đấu</h1>
           <p className="mt-3 flex items-start gap-2 text-sm leading-6 text-neutral-200">
             <CalendarClock className="mt-1 size-4 shrink-0 text-red-300" aria-hidden />
             <span>{fmtTime(t.starts_at)} · {t.venue || "Chưa có địa điểm"}</span>
           </p>
-          <Link href={`${base}/courts`} className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-md border border-white bg-white px-4 text-xs font-bold uppercase tracking-wide text-secondary transition-colors hover:bg-slate-200">
+          <Link href={`${base}/courts`} className="atlas-band-button mt-5" data-primary="true">
             <MonitorPlay className="size-4 shrink-0" aria-hidden />Điều phối sân<ArrowUpRight className="size-4 shrink-0" aria-hidden />
           </Link>
         </div>
@@ -61,14 +57,14 @@ export default function AdminOverview() {
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 id="stats-h" className="athlonix-title text-2xl">Thống kê điều hành</h2>
           <nav aria-label="Thao tác nhanh" className="flex flex-wrap gap-1.5">
-            <Link href={`${base}/categories`} className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-slate-300 px-2.5 text-xs font-semibold hover:border-slate-700 hover:bg-white"><Layers className="size-4 shrink-0" aria-hidden />Nội dung & VĐV</Link>
-            <Link href={`${base}/schedule`} className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-slate-300 px-2.5 text-xs font-semibold hover:border-slate-700 hover:bg-white"><CalendarClock className="size-4 shrink-0" aria-hidden />Xếp lịch</Link>
-            <Link href={`/t/${slug}/tv`} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-slate-300 px-2.5 text-xs font-semibold hover:border-slate-700 hover:bg-white"><MonitorPlay className="size-4 shrink-0" aria-hidden />Màn hình TV<ArrowUpRight className="size-3 shrink-0" aria-hidden /></Link>
+            <Link href={`${base}/categories`} className="atlas-band-button"><Layers className="size-4 shrink-0" aria-hidden />Nội dung & VĐV</Link>
+            <Link href={`${base}/schedule`} className="atlas-band-button"><CalendarClock className="size-4 shrink-0" aria-hidden />Xếp lịch</Link>
+            <Link href={`/t/${slug}/tv`} target="_blank" rel="noopener" className="atlas-band-button"><MonitorPlay className="size-4 shrink-0" aria-hidden />Màn hình TV<ArrowUpRight className="size-3 shrink-0" aria-hidden /></Link>
           </nav>
         </div>
         <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           {statItems.map(({ icon: Icon, label, value, note, tone }) => (
-            <div key={label} className="min-w-0 rounded-xl border border-slate-200 bg-white p-3.5 sm:p-5">
+            <div key={label} className="min-w-0 rounded-xl border border-slate-200 bg-surface p-3.5 sm:p-5">
               <dt className="flex items-center gap-2 text-xs font-semibold text-slate-700 sm:text-sm">
                 <span className={`grid size-7 shrink-0 place-items-center rounded-md sm:size-8 ${tone}`}><Icon className="size-4" aria-hidden /></span>{label}
               </dt>
@@ -120,11 +116,11 @@ export default function AdminOverview() {
       </div>
 
       <section aria-label="Cài đặt giải" className="space-y-3">
-        <details className="group rounded-xl border border-slate-200 bg-white">
+        <details className="group rounded-xl border border-slate-200 bg-surface">
           <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 p-4 sm:px-5"><Settings2 className="h-5 w-5 shrink-0 text-slate-500" aria-hidden /><span className="min-w-0 flex-1"><span className="block text-sm font-bold text-slate-900">Thông tin & cấu hình giải</span><span className="mt-1 block text-xs text-slate-500">Tên giải, địa điểm, giờ bắt đầu, số sân và thời lượng trận</span></span><ChevronDown className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-open:rotate-180" aria-hidden /></summary>
           <div className="border-t border-slate-200 p-3 sm:p-5"><TournamentInfoCard key={`${t.id}-${t.slug}-${t.starts_at}-${t.courts}-${t.slot_minutes}-${t.name}-${t.venue}`} matches={matches.data} /></div>
         </details>
-        {t.canDelete && <details className="group rounded-xl border border-red-200 bg-white"><summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 sm:px-5"><ShieldAlert className="h-5 w-5 shrink-0 text-red-700" aria-hidden /><span className="flex-1 text-sm font-bold text-red-700">Thao tác nhạy cảm</span><ChevronDown className="h-4 w-4 text-red-700 transition-transform group-open:rotate-180" aria-hidden /></summary><div className="border-t border-red-100 p-3 sm:p-5"><DangerZone /></div></details>}
+        {t.canDelete && <details className="group rounded-xl border border-red-200 bg-surface"><summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 sm:px-5"><ShieldAlert className="h-5 w-5 shrink-0 text-red-700" aria-hidden /><span className="flex-1 text-sm font-bold text-red-700">Thao tác nhạy cảm</span><ChevronDown className="h-4 w-4 text-red-700 transition-transform group-open:rotate-180" aria-hidden /></summary><div className="border-t border-red-100 p-3 sm:p-5"><DangerZone /></div></details>}
       </section>
     </div>
   );

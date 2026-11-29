@@ -11,15 +11,29 @@ Module._extensions[".ts"] = (mod, filename) => {
   });
   mod._compile(outputText, filename);
 };
-const { desktopNavHighlight } = load("../app/lib/desktopNav.ts");
+const { currentTournamentLookup, desktopNavHighlight, tournamentLookupHref } = load("../app/lib/desktopNav.ts");
 
 test("nền bám mục hiện tại hoặc mục đang rê chuột trên cùng trang", () => {
-  assert.equal(desktopNavHighlight("/ref", "ref", false, null, true), "ref");
-  assert.equal(desktopNavHighlight("/ref", "ref", false, { pathname: "/ref", item: "schedule" }, true), "schedule");
-  assert.equal(desktopNavHighlight("/login", null, false, { pathname: "/ref", item: "schedule" }, false), null);
+  assert.equal(desktopNavHighlight("/t/demo/groups", "standings", null, null), "standings");
+  assert.equal(desktopNavHighlight("/t/demo/groups", "standings", null, { pathname: "/t/demo/groups", item: "schedule" }), "schedule");
+  assert.equal(desktopNavHighlight("/login", null, null, { pathname: "/t/demo/groups", item: "schedule" }), null);
 });
 
-test("bộ chọn giải đang mở được ưu tiên; mục trọng tài bị ẩn không giữ nền", () => {
-  assert.equal(desktopNavHighlight("/ref", "ref", true, { pathname: "/ref", item: "ref" }, true), "schedule");
-  assert.equal(desktopNavHighlight("/", "home", false, { pathname: "/", item: "ref" }, false), "home");
+test("nền ưu tiên đúng bộ chọn giải đang mở, kể cả khi rê vào nút còn lại", () => {
+  assert.equal(desktopNavHighlight("/", null, "standings", { pathname: "/", item: "schedule" }), "standings");
+  assert.equal(desktopNavHighlight("/", null, "schedule", { pathname: "/", item: "standings" }), "schedule");
+});
+
+test("hai nút tra cứu chuyển đến hai trang khác nhau của cùng giải", () => {
+  assert.equal(tournamentLookupHref("smash-open", "schedule"), "/t/smash-open");
+  assert.equal(tournamentLookupHref("smash-open", "standings"), "/t/smash-open/groups");
+});
+
+test("chỉ đánh dấu mục tra cứu tương ứng trên trang lịch và bảng xếp hạng", () => {
+  assert.deepEqual(currentTournamentLookup("/t/smash-open"), { slug: "smash-open", item: "schedule" });
+  assert.deepEqual(currentTournamentLookup("/t/smash-open/schedule"), { slug: "smash-open", item: "schedule" });
+  assert.deepEqual(currentTournamentLookup("/t/smash-open/groups"), { slug: "smash-open", item: "standings" });
+  for (const path of ["/", "/ref", "/t/smash-open/bracket", "/t/smash-open/admin"]) {
+    assert.equal(currentTournamentLookup(path), null);
+  }
 });

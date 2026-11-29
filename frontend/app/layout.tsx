@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
+import "./atlas.css";
 import SiteShell from "./components/SiteShell";
 
 // Gộp Latin/tiếng Việt trong từng WOFF2 để tránh tải thêm Latin mở rộng do dải ký tự chồng nhau.
@@ -28,11 +29,11 @@ const barlow = localFont({
 
 export const metadata: Metadata = {
   title: { default: "Smash Team Championship", template: "%s · Smash Team Championship" },
-  description: "Red Line — giải cầu lông Smash Team. Từ vạch xuất phát đến điểm quyết định: lịch thi đấu, bảng đấu, nhánh loại trực tiếp và bàn trọng tài.",
+  description: "Giải cầu lông Smash Team. Theo dõi lịch thi đấu, bảng xếp hạng, nhánh loại trực tiếp và bàn trọng tài.",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0a0a0a",
+  themeColor: "#0c0d10",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -42,11 +43,11 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="vi" className={`${inter.variable} ${barlow.variable} font-sans h-full antialiased`}>
       <head>
-        {/* Web chỉ còn giao diện sáng: xoá lựa chọn Sáng/Tối cũ còn lưu trên máy (khoá "st-theme"). */}
+        {/* Xoá lựa chọn Sáng/Tối cũ vì trang chỉ dùng phối màu Atlas. */}
         <script dangerouslySetInnerHTML={{ __html: 'try{localStorage.removeItem("st-theme")}catch(e){}' }} />
       </head>
       <body className="min-h-full flex flex-col">
-        <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:shadow">
+        <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-surface focus:px-4 focus:py-2 focus:shadow">
           Bỏ qua tới nội dung
         </a>
         <SiteShell>{children}</SiteShell>

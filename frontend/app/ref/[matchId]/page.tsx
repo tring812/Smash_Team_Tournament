@@ -311,9 +311,9 @@ export default function ScoringPage() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <div className="theme-fixed mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border-t-4 border-primary bg-secondary p-4 text-sm text-white">
+      <div className="atlas-band theme-fixed mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border-t-4 border-primary p-4 text-sm">
         <Link href="/ref" className="min-h-11 content-center font-semibold underline-offset-4 hover:underline">← Hàng đợi</Link>
-        <span className="text-neutral-300">{matchTitle(match)}{match.court ? ` · Sân ${match.court}` : ""} · <span className="font-semibold">{rulesLine(rules)}</span></span>
+        <span className="atlas-band-note">{matchTitle(match)}{match.court ? ` · Sân ${match.court}` : ""} · <span className="font-semibold">{rulesLine(rules)}</span></span>
         <StatusBadge status={match.status} called={Boolean(match.calledAt)} />
       </div>
 
@@ -344,7 +344,7 @@ export default function ScoringPage() {
             <button key={s} type="button" disabled={!canScore || pickerShown} onClick={() => point(s)}
               aria-label={`Cộng 1 điểm cho ${team?.name ?? s}`}
               data-serving={serving}
-              className="redline-score flex min-h-[42dvh] min-w-0 flex-col items-center justify-between rounded-xl border-2 border-line bg-surface p-4 text-center active:bg-surface-2 disabled:opacity-60">
+              className="atlas-score flex min-h-[42dvh] min-w-0 flex-col items-center justify-between rounded-xl border-2 border-line bg-surface p-4 text-center active:bg-surface-2 disabled:opacity-60">
               <span className="w-full truncate text-base font-extrabold sm:text-lg">{team?.name ?? "—"}</span>
               {serving && state.server ? (
                 <span className="max-w-full truncate rounded-full bg-sky-700 px-3 py-1 text-sm font-bold text-white">
@@ -484,7 +484,7 @@ function ServePicker({ match, doubles, defaultSide, gameNo, onPick }: {
         <div className="mt-1 flex flex-wrap justify-center gap-2" role="radiogroup" aria-label="Đội giao">
           {(["a", "b"] as const).map((s) => (
             <button key={s} type="button" role="radio" aria-checked={side === s} onClick={() => { setSide(s); setServer(null); }}
-              className={`${btn} ${side === s ? "bg-black text-white" : "border border-slate-300 bg-white text-slate-800"}`}>{match[s]?.name ?? s}</button>
+               className={`${btn} ${side === s ? "bg-primary text-on-primary" : "border border-slate-300 bg-surface text-slate-800"}`}>{match[s]?.name ?? s}</button>
           ))}
         </div>
       </div>
@@ -494,7 +494,7 @@ function ServePicker({ match, doubles, defaultSide, gameNo, onPick }: {
           <div className="mt-1 flex flex-wrap justify-center gap-2" role="radiogroup" aria-label="Người giao">
             {([`${side}1`, `${side}2`] as Slot[]).map((s) => (
               <button key={s} type="button" role="radio" aria-checked={server === s} onClick={() => setServer(s)}
-                className={`${btn} ${server === s ? "bg-sky-700 text-white" : "border border-slate-300 bg-white text-slate-800"}`}>{label(s)}</button>
+                 className={`${btn} ${server === s ? "bg-sky-700 text-white" : "border border-slate-300 bg-surface text-slate-800"}`}>{label(s)}</button>
             ))}
           </div>
         </div>

@@ -203,41 +203,35 @@ export function TournamentHub({ tab }: { tab: HubTab }) {
     return `${hubHref(slug, id)}${qs ? `?${qs}` : ""}`;
   };
 
-  if (t.error) return <p role="alert" className="text-red-700">{t.error}</p>;
+  if (t.error) return <p role="alert" className="atlas-alert">{t.error}</p>;
   if (!t.data) return <CardSkeleton rows={4} />;
   const canManage = t.data.viewerRole === "admin" || t.data.viewerRole === "organizer";
-  const pill = (active: boolean) => `min-h-11 rounded-full px-4 text-sm font-semibold transition-colors cursor-pointer ${active ? "bg-black text-white" : "border border-slate-200 bg-white text-slate-700 hover:border-slate-400"}`;
+  const pill = "atlas-choice atlas-filter min-h-11 cursor-pointer rounded-full px-4 text-sm font-semibold transition-colors";
   const err = matches.error ?? groups.error ?? bracket.error;
 
   return (
     <div className="space-y-6">
-      <div className="theme-fixed flex items-center justify-between gap-4 rounded-lg bg-secondary px-5 py-3 text-white">
-        <p className="redline-kicker">Red Line · Sẵn sàng vào sân</p>
-        <span aria-hidden className="redline-checker h-4 w-16 shrink-0 text-white/50" />
-      </div>
-      <PageHeader eyebrow="Giải cầu lông Smash Team" title={t.data.name}
+      <PageHeader variant="atlas" eyebrow="Giải cầu lông Smash Team" title={t.data.name}
         desc={<span className="flex flex-wrap gap-x-4 gap-y-1">
           <span className="inline-flex items-center gap-1.5"><MapPin className="w-4 h-4" aria-hidden />{t.data.venue || "Chưa có địa điểm"}</span>
           <span className="inline-flex items-center gap-1.5"><CalendarClock className="w-4 h-4" aria-hidden />{fmtTime(t.data.starts_at)}</span>
         </span>}
         actions={<div className="flex flex-wrap gap-2">
-          <Link href={`/t/${slug}/tv`} target="_blank" rel="noopener"
-            className="flex items-center gap-2 min-h-11 px-4 rounded-full border border-slate-200 bg-white text-sm font-semibold text-slate-700 hover:border-slate-400">
+          <Link href={`/t/${slug}/tv`} target="_blank" rel="noopener" className="atlas-band-button">
             <MonitorPlay className="w-4 h-4" aria-hidden />Chiếu màn hình
           </Link>
           {canManage && (
-          <Link href={`/t/${slug}/admin`}
-            className="flex items-center gap-2 min-h-11 pl-5 pr-1.5 rounded-full bg-black text-white text-sm font-semibold hover:bg-black/85 transition-colors">
+          <Link href={`/t/${slug}/admin`} className="atlas-band-button" data-primary="true">
             Quản lý giải
-            <span className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center"><ArrowUpRight className="w-4 h-4" aria-hidden /></span>
+            <ArrowUpRight className="w-4 h-4" aria-hidden />
           </Link>
           )}
         </div>} />
 
-      <nav aria-label="Phần của giải" className="flex gap-1 overflow-x-auto rounded-lg border border-slate-200 bg-white p-1 w-fit max-w-full">
+      <nav aria-label="Phần của giải" className="atlas-tabs flex w-fit max-w-full gap-1 overflow-x-auto p-1">
         {TABS.map(({ id, label, icon: Icon }) => (
           <Link key={id} href={tabHref(id)} aria-current={tab === id ? "page" : undefined} scroll={false}
-            className={`flex min-h-11 items-center gap-2 whitespace-nowrap rounded-md border-b-2 px-4 text-sm font-bold transition-colors ${tab === id ? "border-primary bg-black text-white" : "border-transparent text-slate-600 hover:bg-slate-100 hover:text-black"}`}>
+            className="atlas-choice flex min-h-11 items-center gap-2 whitespace-nowrap rounded-md px-4 text-sm font-bold transition-colors">
             <Icon className="w-4 h-4" aria-hidden />{label}
           </Link>
         ))}
@@ -247,14 +241,14 @@ export function TournamentHub({ tab }: { tab: HubTab }) {
         <search className="block">
           <form role="search" onSubmit={(e) => e.preventDefault()} className="relative">
             <label htmlFor="player-q" className="sr-only">Tìm VĐV theo tên hoặc CLB</label>
-            <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" aria-hidden />
+            <Search className="atlas-muted pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2" aria-hidden />
             <input id="player-q" type="search" value={q} onChange={(e) => onType(e.target.value)} autoComplete="off" enterKeyHint="search"
               onFocus={() => setWarm(true)} onPointerEnter={() => setWarm(true)}
               placeholder="Tìm tên của bạn (vd: nguyen an, hoặc tên CLB / trường)"
               className={`${textInputClass} min-h-12 rounded-full pl-12 pr-12 text-base`} />
             {q && (
               <button type="button" onClick={clearSearch} aria-label="Xoá tìm kiếm"
-                className="absolute right-1.5 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-slate-500 hover:bg-slate-100 cursor-pointer">
+                className="atlas-choice absolute right-1.5 top-1/2 grid h-11 w-11 -translate-y-1/2 cursor-pointer place-items-center rounded-full">
                 <X className="h-5 w-5" aria-hidden />
               </button>
             )}
@@ -288,8 +282,8 @@ export function TournamentHub({ tab }: { tab: HubTab }) {
       {(mode === "browse" || tab === "bracket") && (
         <>
           {live.length > 0 && tab === "schedule" && (
-            <section aria-labelledby="live-h" className="rounded-3xl bg-black p-5 sm:p-6">
-              <h2 id="live-h" className="headline mb-4 flex items-center gap-2 text-xl text-white">
+            <section aria-labelledby="live-h" className="atlas-band theme-fixed rounded-3xl p-5 sm:p-6">
+              <h2 id="live-h" className="mb-4 flex items-center gap-2 text-lg font-bold text-white">
                 <span aria-hidden className="h-2.5 w-2.5 animate-pulse rounded-full bg-red-500" />Đang thi đấu
               </h2>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-live="polite">{live.map((m) => <MatchCard key={m.id} m={m} />)}</div>
@@ -301,16 +295,16 @@ export function TournamentHub({ tab }: { tab: HubTab }) {
 
           <div className="flex flex-wrap items-end gap-3">
             <div role="group" aria-label="Chọn nội dung" className="flex flex-wrap gap-2">
-              {tab !== "bracket" && <button type="button" aria-pressed={!cat} onClick={() => setParam("cat", "")} className={pill(!cat)}>Tất cả nội dung</button>}
+              {tab !== "bracket" && <button type="button" aria-pressed={!cat} onClick={() => setParam("cat", "")} className={pill}>Tất cả nội dung</button>}
               {cats.map((c) => {
                 const active = tab !== "bracket" ? c.id === cat?.id : c.id === focusCat?.id;
-                return <button key={c.id} type="button" aria-pressed={active} onClick={() => setParam("cat", c.code)} className={pill(active)}>{c.code} · {c.name}</button>;
+                return <button key={c.id} type="button" aria-pressed={active} onClick={() => setParam("cat", c.code)} className={pill}>{c.code} · {c.name}</button>;
               })}
             </div>
             {tab === "schedule" && (
               <div className="ml-auto flex flex-wrap gap-3">
                 {days.length > 1 && (
-                  <label className="flex items-center gap-2 text-sm font-bold text-slate-600">
+                  <label className="atlas-muted flex items-center gap-2 text-sm font-bold">
                     Ngày
                     <select value={day} onChange={(e) => setParam("day", e.target.value)} className={`${textInputClass} w-auto cursor-pointer`}>
                       <option value="">Tất cả</option>
@@ -319,7 +313,7 @@ export function TournamentHub({ tab }: { tab: HubTab }) {
                   </label>
                 )}
                 {scheduleView !== "court" && (
-                  <label className="flex items-center gap-2 text-sm font-bold text-slate-600">
+                  <label className="atlas-muted flex items-center gap-2 text-sm font-bold">
                     Sân
                     <select value={court} onChange={(e) => setParam("court", e.target.value)} className={`${textInputClass} w-auto cursor-pointer`}>
                       <option value="">Tất cả</option>
@@ -334,14 +328,14 @@ export function TournamentHub({ tab }: { tab: HubTab }) {
       )}
 
       {mode !== "picking" && (
-        <p className="flex items-center gap-1.5 text-xs text-slate-500" aria-live="polite">
+        <p className="atlas-muted flex items-center gap-1.5 text-xs" aria-live="polite">
           <RefreshCw className="w-3.5 h-3.5" aria-hidden />
-          {streaming ? <span className="font-semibold text-emerald-700">Trực tiếp</span> : "Tự cập nhật mỗi 10 giây"}{updatedAt && <> · lần cuối <span className="tabular">{clock.format(updatedAt)}</span></>}
+          {streaming ? <span className="atlas-live font-semibold">Trực tiếp</span> : "Tự cập nhật mỗi 10 giây"}{updatedAt && <> · lần cuối <span className="tabular">{clock.format(updatedAt)}</span></>}
           {(tab === "schedule" || mode === "picked") && <> · {mode === "picked" ? personMatches : shown.length} trận</>}
         </p>
       )}
 
-      {err && <p role="alert" className="text-red-700">{err}</p>}
+      {err && <p role="alert" className="atlas-alert">{err}</p>}
 
       {mode === "browse" && tab === "schedule" && (!matches.data ? <CardSkeleton rows={4} /> : (
         <section aria-label="Trận đấu">
@@ -354,7 +348,7 @@ export function TournamentHub({ tab }: { tab: HubTab }) {
       {mode === "browse" && tab === "groups" && (
         <section aria-label="Bảng đấu" className="space-y-6">
           {!groups.data ? <CardSkeleton rows={4} /> : !standings.length ? (
-            <EmptyState title="Chưa bốc thăm chia bảng" />
+            <div className="atlas-empty"><EmptyState title="Chưa bốc thăm chia bảng" /></div>
           ) : standings.map(({ category, groups: gs }) => (
             <div key={category.id} className="space-y-3">
               {!cat && standings.length > 0 && <h2 className="headline text-2xl">{category.code} · {category.name}</h2>}

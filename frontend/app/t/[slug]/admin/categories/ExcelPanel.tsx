@@ -190,13 +190,13 @@ export function ExcelPanel({ current }: { current: Category | undefined }) {
     return [...rows.entries()].sort(([a], [b]) => order(a) - order(b))
       .map(([code, r]) => ({ code, ...r, label: code ? r.label : "Chưa xác định nội dung" }));
   }, [p, t.categories]);
-  const btn = "inline-flex min-h-11 items-center gap-2 rounded-full border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 transition-colors hover:border-slate-400 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed";
+  const btn = "inline-flex min-h-11 items-center gap-2 rounded-full border border-slate-200 bg-surface px-4 text-sm font-bold text-slate-700 transition-colors hover:border-slate-400 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed";
 
   return (
-    <section aria-labelledby="excel-h" className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm sm:p-5">
+    <section aria-labelledby="excel-h" className="rounded-2xl border border-slate-100 bg-surface p-4 shadow-sm sm:p-5">
       <div className="flex flex-wrap items-center gap-3">
         <h2 id="excel-h" className="mr-auto flex items-center gap-2 font-bold text-slate-900">
-          <FileSpreadsheet className="h-5 w-5 text-emerald-600" aria-hidden />Excel
+          <FileSpreadsheet className="h-5 w-5 text-success" aria-hidden />Excel
           <span className="text-sm font-normal text-slate-500">nhập / xuất danh sách VĐV</span>
         </h2>
         <button type="button" className={btn} disabled={Boolean(working) || !t.categories.length}
@@ -291,7 +291,7 @@ export function ExcelPanel({ current }: { current: Category | undefined }) {
                 </details>
               )}
               {summary.length > 0 && (
-                <div className="mt-3 overflow-x-auto">
+                <div className="mt-3 overflow-x-auto rounded-xl">
                   <table className="w-full text-sm">
                     <caption className="sr-only">Phân loại theo nội dung</caption>
                     <thead>
@@ -344,7 +344,7 @@ export function ExcelPanel({ current }: { current: Category | undefined }) {
                 <ul className="mt-2 max-h-60 space-y-1 overflow-y-auto">
                   {p.flagged.map((f) => (
                     <li key={f.key}>
-                      <label className="flex min-h-11 cursor-pointer items-start gap-2 rounded-xl bg-white/70 p-2 text-sm text-slate-700">
+                       <label className="flex min-h-11 cursor-pointer items-start gap-2 rounded-xl bg-surface p-2 text-sm text-slate-700">
                         <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-red-600" checked={f.include}
                           onChange={() => loaded && setLoaded({ ...loaded, include: { ...loaded.include, [f.key]: !f.include } })} />
                         <span className="min-w-0">
@@ -363,7 +363,7 @@ export function ExcelPanel({ current }: { current: Category | undefined }) {
                 <p className="text-xs">Chỉ có tên thì không biết chắc là một người hay hai. Khác CLB → mặc định là <strong>người khác</strong> (tạo hồ sơ riêng). Nếu đúng là cùng một người thì chọn &quot;Cùng người&quot;.</p>
                 <ul className="mt-2 space-y-2">
                   {p.nameClashes.map((c) => (
-                    <li key={c.key} className="rounded-xl bg-white/70 p-2 text-sm text-slate-700">
+                     <li key={c.key} className="rounded-xl bg-surface p-2 text-sm text-slate-700">
                       <p><span className="font-semibold text-slate-900">{c.name}</span>{c.club ? ` · ${c.club}` : ""} <span className="text-xs text-slate-500">({c.sheet} · dòng {c.row} · {c.code})</span></p>
                       <p className="text-xs text-slate-500">Trùng tên với: {c.others.join("; ")}</p>
                       <div className="mt-1 flex flex-wrap gap-2" role="radiogroup" aria-label={`${c.name} dòng ${c.row}`}>

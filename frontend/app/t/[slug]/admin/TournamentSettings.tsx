@@ -90,7 +90,7 @@ export function DangerZone() {
   }
 
   return (
-    <section aria-labelledby="danger-h" className="rounded-2xl border-2 border-red-200 bg-white p-5 sm:p-6">
+    <section aria-labelledby="danger-h" className="rounded-2xl border-2 border-red-200 bg-surface p-5 sm:p-6">
       <h2 id="danger-h" className="flex items-center gap-2 text-lg font-bold text-red-700"><AlertTriangle className="h-5 w-5" aria-hidden />Vùng nguy hiểm</h2>
       <p className="mt-2 text-sm text-slate-600">
         <strong>Xoá giải</strong> cùng toàn bộ nội dung, đội, VĐV đăng ký, trận, biên bản, nhật ký và phân công trọng tài.

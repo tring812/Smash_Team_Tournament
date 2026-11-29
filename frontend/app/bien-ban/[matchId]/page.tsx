@@ -67,7 +67,7 @@ export default function ScoreSheetPage() {
         <div className="flex items-center gap-2 print:hidden">
           <StatusBadge status={match.status} called={Boolean(match.calledAt)} />
           <button type="button" onClick={() => window.print()}
-            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-black px-4 text-sm font-bold text-white hover:bg-black/85">
+            className="atlas-band-button" data-primary="true">
             <Printer className="h-4 w-4" aria-hidden />In / Tải PDF
           </button>
         </div>

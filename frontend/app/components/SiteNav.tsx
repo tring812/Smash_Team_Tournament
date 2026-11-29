@@ -5,13 +5,13 @@ import { usePathname } from "next/navigation";
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import {
-  CalendarClock, Check, ChevronDown, ClipboardList, Home, KeyRound, LogIn, LogOut, Plus, Settings2, UsersRound,
+  CalendarClock, Check, ChevronDown, ClipboardList, KeyRound, ListOrdered, LogOut, Plus, Settings2, UsersRound,
 } from "lucide-react";
 import { api, loginUrl } from "../lib/api";
-import { desktopNavHighlight, type DesktopNavItem } from "../lib/desktopNav";
+import { currentTournamentLookup, desktopNavHighlight, tournamentLookupHref, type DesktopNavItem } from "../lib/desktopNav";
 import { NAV_LIST_TTL_MS, navList, sortTournaments } from "../lib/tournamentOrder";
 import type { TournamentSummary, Viewer } from "../lib/types";
-import { RedLineBrand } from "./RedLineBrand";
+import { AtlasBrand } from "./AtlasBrand";
 
 const STATUS: Record<TournamentSummary["status"], { label: string; cls: string }> = {
   ongoing: { label: "Đang diễn ra", cls: "bg-red-50 text-red-700" },
@@ -20,6 +20,11 @@ const STATUS: Record<TournamentSummary["status"], { label: string; cls: string }
   completed: { label: "Đã kết thúc", cls: "bg-slate-100 text-slate-500" },
 };
 const dateFmt = new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
+const LOOKUPS = [
+  { item: "standings", label: "Tra cứu BXH", hint: "Chọn giải để xem bảng xếp hạng", Icon: ListOrdered },
+  { item: "schedule", label: "Tra cứu lịch đánh", hint: "Chọn giải để xem lịch đánh", Icon: CalendarClock },
+] as const;
+type Lookup = (typeof LOOKUPS)[number];
 
 /** "Ban tổ chức" → "BC"; "Nguyễn Văn An" → "NA". */
 function initials(name: string): string {
@@ -77,17 +82,16 @@ function useDesktopIndicator(item: DesktopNavItem | null) {
 
 /**
  * Điều hướng chính.
- * - Thanh trên (md+): logo · "Lịch thi đấu ▾" (chọn giải) · "Trọng tài" (chỉ tài khoản có nhiệm vụ trọng tài) · tài khoản.
- *   Máy tính rộng có thêm lối về trang chủ cạnh lịch thi đấu.
- *   Quản lý giải, tạo giải, tài khoản, giao diện nằm trong menu tài khoản.
- * - Điện thoại: thanh trên còn logo + tài khoản; Trang chủ / Lịch đấu / Trọng tài ở THANH TAB ĐÁY.
+ * - Máy tính: logo về trang chủ, hai nút tra cứu và tài khoản.
+ * - Điện thoại: logo + tài khoản ở trên, hai nút tra cứu ở thanh đáy.
+ * - Bàn trọng tài và quản lý giải nằm trong menu tài khoản của người có quyền.
  */
 function SiteNav() {
   const pathname = usePathname() ?? "/";
   const [viewer, setViewer] = useState<Viewer | null | undefined>(undefined);
   const [devLogin, setDevLogin] = useState(false);
   const [tournaments, setTournaments] = useState<TournamentSummary[] | null>(null);
-  const [desktopScheduleOpen, setDesktopScheduleOpen] = useState(false);
+  const [openLookup, setOpenLookup] = useState<{ item: DesktopNavItem; sheet: boolean; pathname: string } | null>(null);
   const [preview, setPreview] = useState<{ item: DesktopNavItem; pathname: string } | null>(null);
 
   // Mỗi lần chuyển trang: hỏi lại /me (đăng nhập / đăng xuất / bị khoá). Danh sách giải kèm vai trò người xem tải SONG SONG
@@ -133,76 +137,57 @@ function SiteNav() {
   }
 
   const isReferee = Boolean(viewer) && (tournaments ?? []).some((t) => t.is_referee);
-  const home = pathname === "/";
-  const currentSlug = pathname.match(/^\/t\/([^/]+)/)?.[1] ?? null;
-  const onSchedule = currentSlug !== null;
-  const onRef = pathname.startsWith("/ref");
+  const current = currentTournamentLookup(pathname);
+  const activeLookup = openLookup?.pathname === pathname ? openLookup : null;
   // Màn nhập điểm (/ref/<id>) cần toàn màn hình và tránh bấm nhầm → không có thanh tab đáy.
   const showTabBar = !/^\/ref\/[^/]+/.test(pathname);
 
-  const current = onSchedule ? "schedule" : onRef && isReferee ? "ref" : home ? "home" : null;
-  const highlight = desktopNavHighlight(pathname, current, desktopScheduleOpen, preview, isReferee);
+  const highlight = desktopNavHighlight(pathname, current?.item ?? null, activeLookup?.sheet === false ? activeLookup.item : null, preview);
   const { list: desktopList, indicator } = useDesktopIndicator(highlight);
   const itemProps = (item: DesktopNavItem) => ({
     "data-desktop-tab": item,
-    "data-current": item === current,
+    "data-current": item === current?.item,
     "data-highlighted": item === highlight,
     className: "site-nav-item flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-semibold transition-colors",
     onPointerEnter: (event: ReactPointerEvent<HTMLElement>) => {
       if (event.pointerType === "mouse") setPreview({ item, pathname });
     },
   });
+  const isLookupOpen = (item: DesktopNavItem, sheet: boolean) => activeLookup?.item === item && activeLookup.sheet === sheet;
+  const changeLookup = (item: DesktopNavItem, sheet: boolean, open: boolean) => {
+    setOpenLookup((state) => open ? { item, sheet, pathname }
+      : state?.item === item && state.sheet === sheet ? null : state);
+  };
 
   return (
     <>
-      <header className={`fixed inset-x-0 top-0 z-50 ${home ? "bg-secondary pt-safe" : "flex justify-center px-4 pt-[max(0.75rem,env(safe-area-inset-top))] sm:pt-[max(1rem,env(safe-area-inset-top))]"}`}>
-        {home && (
-          <p className="theme-fixed flex min-h-8 items-center justify-center gap-2 px-3 py-1 text-center text-[10px] font-bold uppercase tracking-[.12em] text-white">
-            <span aria-hidden className="size-1.5 shrink-0 bg-primary" /> Red Line · Giải cầu lông Smash Team
-          </p>
-        )}
-        <div className={home ? "border-b border-slate-200 bg-background/95 backdrop-blur-md" : "w-full max-w-[1232px]"}>
-        <nav aria-label="Điều hướng chính"
-          className={`flex w-full items-center justify-between gap-2 sm:gap-3 ${home
-            ? "mx-auto min-h-[4.25rem] max-w-[1200px] px-4 py-2 sm:px-6 lg:px-8"
-            : "rounded-xl border border-slate-200 bg-white/95 p-2 shadow-sm backdrop-blur-md sm:px-3"}`}>
-          <Link href="/" aria-label="Red Line — Trang chủ Smash Team" className="shrink-0 rounded-lg">
-            <RedLineBrand />
+      <header className="atlas-nav theme-fixed fixed inset-x-0 top-0 z-50 pt-safe">
+        <nav aria-label="Điều hướng chính" className="atlas-wrap flex min-h-[4.5rem] items-center justify-between gap-2 py-2 sm:gap-3">
+          <Link href="/" aria-label="Smash Team — Trang chủ" className="shrink-0">
+            <AtlasBrand />
           </Link>
 
           <ul ref={desktopList} onPointerLeave={() => setPreview(null)} className="site-nav-desktop relative isolate hidden items-center gap-0.5 md:flex">
             <li ref={indicator} aria-hidden className="site-nav-indicator pointer-events-none absolute inset-y-0 left-0 -z-10 rounded-lg bg-secondary opacity-0" />
-            <li className="hidden lg:block">
-              <Link href="/" aria-current={home ? "page" : undefined} {...itemProps("home")}>
-                Trang chủ
-              </Link>
-            </li>
-            {home && <li className="hidden xl:block"><Link href="/#features" {...itemProps("guide")}>Cách theo dõi</Link></li>}
-            {home && <li className="hidden xl:block"><Link href="/#faq" {...itemProps("faq")}>Hỏi đáp</Link></li>}
-            <li>
-              <SchedulePicker tournaments={tournaments} currentSlug={currentSlug} onOpenChange={setDesktopScheduleOpen}
-                trigger={(p) => {
-                  const { className, ...props } = itemProps("schedule");
-                  return <button {...p} {...props} type="button" className={`${className} cursor-pointer`}>
-                    <CalendarClock className="h-4 w-4" aria-hidden />
-                    Lịch thi đấu
-                    <ChevronDown aria-hidden className={`h-4 w-4 transition-transform ${p["aria-expanded"] ? "rotate-180" : ""}`} />
-                  </button>;
-                }} />
-            </li>
-            {isReferee && (
-              <li>
-                <Link href="/ref" aria-current={onRef ? "page" : undefined} {...itemProps("ref")}>
-                  <ClipboardList className="h-4 w-4" aria-hidden />
-                  Trọng tài
-                </Link>
+            {LOOKUPS.map((lookup) => (
+              <li key={lookup.item}>
+                <LookupPicker lookup={lookup} tournaments={tournaments} currentSlug={current?.item === lookup.item ? current.slug : null}
+                  open={isLookupOpen(lookup.item, false)} onOpenChange={(open) => changeLookup(lookup.item, false, open)}
+                  trigger={(p) => {
+                    const { className, ...props } = itemProps(lookup.item);
+                    return <button {...p} {...props} type="button" className={`${className} cursor-pointer`}>
+                      <lookup.Icon className="h-4 w-4" aria-hidden />
+                      {lookup.label}
+                      <ChevronDown aria-hidden className={`h-4 w-4 transition-transform ${p["aria-expanded"] ? "rotate-180" : ""}`} />
+                    </button>;
+                  }} />
               </li>
-            )}
+            ))}
           </ul>
 
           <div className="flex min-h-11 items-center justify-end gap-2">
             {viewer === undefined ? (
-              <span className="h-11 w-11 animate-pulse rounded-full bg-black/5 md:w-40" aria-hidden />
+              <span className="h-11 w-11 animate-pulse rounded-full bg-white/10 md:w-32" aria-hidden />
             ) : viewer ? (
               <AccountMenu viewer={viewer} tournaments={tournaments} isReferee={isReferee} onLogout={logout} />
             ) : (
@@ -210,51 +195,40 @@ function SiteNav() {
                 {devLogin && (
                   <>
                     <button type="button" onClick={() => loginDev("admin", "Admin Dev")}
-                      className="hidden min-h-11 cursor-pointer rounded-lg border border-amber-300 bg-amber-50 px-3 text-xs font-bold text-amber-800 sm:inline-flex sm:items-center">Dev: Admin</button>
+                      className="hidden min-h-11 cursor-pointer items-center rounded-lg border border-amber-300 bg-amber-50 px-3 text-xs font-bold text-amber-800 sm:inline-flex">Dev: Admin</button>
                     <button type="button" onClick={() => loginDev("user", "Trọng tài Dev")}
                       className="hidden min-h-11 cursor-pointer rounded-full border border-amber-300 bg-amber-50 px-3 text-xs font-bold text-amber-800 sm:block">Dev: Trọng tài</button>
                   </>
                 )}
                 {/* Khán giả không cần đăng nhập; giữ nút này tách khỏi các liên kết xem giải. */}
-                <Link href={loginUrl(pathname)}
-                  className="flex min-h-11 items-center gap-2 whitespace-nowrap rounded-md bg-secondary px-3 text-sm font-semibold text-white transition-colors hover:bg-primary-hover sm:px-4">
-                  <LogIn className="h-4 w-4" aria-hidden />
+                <Link href={loginUrl(pathname)} className="atlas-login">
+                  <span aria-hidden>↗</span>
                   Đăng nhập
                 </Link>
               </>
             )}
           </div>
         </nav>
-        </div>
       </header>
 
       {showTabBar && (
         <nav aria-label="Điều hướng nhanh" data-tabbar
-          className="fixed inset-x-0 bottom-0 z-50 border-t border-slate-200 bg-white/95 shadow-[0_-2px_16px_rgba(0,0,0,0.06)] backdrop-blur-md pb-safe md:hidden">
+          className="atlas-tabbar theme-fixed fixed inset-x-0 bottom-0 z-50 border-t shadow-[0_-2px_16px_rgba(0,0,0,0.06)] backdrop-blur-md pb-safe md:hidden">
           <ul className="mx-auto flex max-w-md">
-            <li className="flex-1">
-              <Link href="/" aria-current={pathname === "/" ? "page" : undefined} className={tabCls(pathname === "/")}>
-                <TabIcon active={pathname === "/"}><Home className="h-5 w-5" aria-hidden /></TabIcon>
-                Trang chủ
-              </Link>
-            </li>
-            <li className="flex-1">
-              <SchedulePicker tournaments={tournaments} currentSlug={currentSlug} sheet
-                trigger={(p) => (
-                  <button {...p} type="button" className={`${tabCls(onSchedule || p["aria-expanded"])} w-full cursor-pointer`}>
-                    <TabIcon active={onSchedule || p["aria-expanded"]}><CalendarClock className="h-5 w-5" aria-hidden /></TabIcon>
-                    Lịch đấu
-                  </button>
-                )} />
-            </li>
-            {isReferee && (
-              <li className="flex-1">
-                <Link href="/ref" aria-current={onRef ? "page" : undefined} className={tabCls(onRef)}>
-                  <TabIcon active={onRef}><ClipboardList className="h-5 w-5" aria-hidden /></TabIcon>
-                  Trọng tài
-                </Link>
+            {LOOKUPS.map((lookup) => (
+              <li key={lookup.item} className="flex-1">
+                <LookupPicker lookup={lookup} tournaments={tournaments} currentSlug={current?.item === lookup.item ? current.slug : null} sheet
+                  open={isLookupOpen(lookup.item, true)} onOpenChange={(open) => changeLookup(lookup.item, true, open)}
+                  trigger={(p) => {
+                    const here = current?.item === lookup.item;
+                    const active = here || p["aria-expanded"];
+                    return <button {...p} type="button" aria-current={here ? "page" : undefined} className={`${tabCls(active)} w-full cursor-pointer`}>
+                      <TabIcon active={active}><lookup.Icon className="h-5 w-5" aria-hidden /></TabIcon>
+                      {lookup.label}
+                    </button>;
+                  }} />
               </li>
-            )}
+            ))}
           </ul>
         </nav>
       )}
@@ -263,7 +237,7 @@ function SiteNav() {
 }
 
 const tabCls = (active: boolean) =>
-  `flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors ${active ? "text-primary" : "text-slate-500 hover:text-black"}`;
+  `flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors ${active ? "text-primary" : "text-slate-500 hover:text-white"}`;
 
 function TabIcon({ active, children }: { active: boolean; children: ReactNode }) {
   return <span className={`grid h-8 w-14 place-items-center rounded-full transition-colors ${active ? "bg-red-50" : ""}`}>{children}</span>;
@@ -272,31 +246,28 @@ function TabIcon({ active, children }: { active: boolean; children: ReactNode })
 type TriggerProps = { "aria-expanded": boolean; "aria-controls": string; onClick: () => void; ref: RefObject<HTMLButtonElement | null> };
 
 /**
- * "Lịch thi đấu": bấm để chọn giải cần xem (khỏi phải cuộn trang chủ tìm giải).
+ * Chọn giải và mở đúng mục lịch đánh hoặc bảng xếp hạng.
  * Máy tính: bảng thả xuống dưới nút. Điện thoại (`sheet`): bảng trượt lên ngay trên thanh tab đáy.
  */
-function SchedulePicker({ tournaments, currentSlug, sheet = false, trigger, onOpenChange }: {
+function LookupPicker({ lookup, tournaments, currentSlug, sheet = false, trigger, open, onOpenChange }: {
+  lookup: Lookup;
   tournaments: TournamentSummary[] | null;
   currentSlug: string | null;
   sheet?: boolean;
   trigger: (p: TriggerProps) => ReactNode;
-  onOpenChange?: (open: boolean) => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
   const id = useId();
   const btnRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const inside = useMemo(() => [btnRef, panelRef], []);
-  const change = useCallback((next: boolean) => {
-    setOpen(next);
-    onOpenChange?.(next);
-  }, [onOpenChange]);
-  const close = useCallback(() => change(false), [change]);
+  const close = useCallback(() => onOpenChange(false), [onOpenChange]);
   useDismiss(open, close, inside, btnRef);
 
   const list = (
     <>
-      <p className="px-3 pb-2 pt-1 text-xs font-bold uppercase tracking-widest text-slate-500">Chọn giải để xem lịch</p>
+      <p className="px-3 pb-2 pt-1 text-xs font-bold uppercase tracking-widest text-slate-500">{lookup.hint}</p>
       {tournaments === null ? (
         <div className="space-y-2 p-1" aria-hidden>
           {[0, 1].map((i) => <div key={i} className="h-14 animate-pulse rounded-2xl bg-slate-100" />)}
@@ -310,8 +281,8 @@ function SchedulePicker({ tournaments, currentSlug, sheet = false, trigger, onOp
             const s = STATUS[t.status];
             return (
               <li key={t.id}>
-                <Link href={`/t/${t.slug}`} onClick={close} aria-current={cur ? "page" : undefined}
-                  className={`flex min-h-14 items-center gap-3 rounded-2xl px-3 py-2.5 transition-colors ${cur ? "bg-slate-100" : "hover:bg-slate-50"}`}>
+                <Link href={tournamentLookupHref(t.slug, lookup.item)} onClick={close} aria-current={cur ? "page" : undefined}
+                   className={`atlas-lookup-option flex min-h-14 items-center gap-3 px-3 py-2.5 transition-colors ${cur ? "bg-slate-100" : "hover:bg-slate-50"}`}>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold text-slate-900">{t.name}</span>
                     <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
@@ -334,10 +305,10 @@ function SchedulePicker({ tournaments, currentSlug, sheet = false, trigger, onOp
 
   return (
     <div className={sheet ? "" : "relative"}>
-      {trigger({ "aria-expanded": open, "aria-controls": id, onClick: () => change(!open), ref: btnRef })}
+      {trigger({ "aria-expanded": open, "aria-controls": id, onClick: () => onOpenChange(!open), ref: btnRef })}
       {open && !sheet && (
-        <div ref={panelRef} id={id} role="region" aria-label="Chọn giải"
-          className="absolute left-1/2 top-[calc(100%+12px)] w-[360px] -translate-x-1/2 animate-fade-up rounded-3xl border border-black/5 bg-white p-2 shadow-[0_12px_40px_rgba(0,0,0,0.14)]">
+        <div ref={panelRef} id={id} role="region" aria-label={lookup.hint}
+           className="absolute left-1/2 top-[calc(100%+12px)] w-[360px] -translate-x-1/2 animate-fade-up rounded-3xl border border-line bg-surface p-2 shadow-2xl">
           {list}
         </div>
       )}
@@ -345,8 +316,8 @@ function SchedulePicker({ tournaments, currentSlug, sheet = false, trigger, onOp
       {open && sheet && createPortal(
         <div className="md:hidden">
           <div aria-hidden className="fixed inset-x-0 top-0 bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] z-40 bg-black/40" />
-          <div ref={panelRef} id={id} role="region" aria-label="Chọn giải"
-            className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] z-40 animate-fade-up rounded-t-3xl border-t border-black/5 bg-white p-3 shadow-[0_-12px_40px_rgba(0,0,0,0.18)]">
+          <div ref={panelRef} id={id} role="region" aria-label={lookup.hint}
+             className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] z-40 animate-fade-up rounded-t-3xl border-t border-line bg-surface p-3 shadow-2xl">
             {list}
           </div>
         </div>,
@@ -375,21 +346,21 @@ function AccountMenu({ viewer, tournaments, isReferee, onLogout }: {
   const managed = (tournaments ?? []).filter((t) => isAdmin || t.my_role === "organizer");
   // Tài khoản chưa được phân công gì thì không gọi là "Trọng tài".
   const roleLabel = isAdmin ? "Quản trị viên" : managed.length ? "Ban tổ chức" : isReferee ? "Trọng tài" : "Chưa được phân công";
-  const item = "flex min-h-11 items-center gap-3 rounded-2xl px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-black";
+  const item = "atlas-account-option flex min-h-11 items-center gap-3 px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-white";
 
   return (
     <div ref={wrapRef} className="relative">
       <button ref={buttonRef} type="button" aria-expanded={open} aria-controls={panelId}
         aria-label={`Tài khoản: ${viewer.full_name}`} onClick={() => setOpen((o) => !o)}
-        className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-full p-1 transition-colors md:pr-3 ${open ? "bg-slate-100" : "hover:bg-slate-50"}`}>
-        <span aria-hidden className="grid h-9 w-9 place-items-center rounded-full bg-black text-xs font-bold text-white">{initials(viewer.full_name)}</span>
+        className="atlas-account-trigger flex min-h-11 cursor-pointer items-center gap-2 rounded-full p-1 transition-colors md:pr-3">
+        <span aria-hidden className="atlas-account-avatar grid h-9 w-9 place-items-center rounded-full text-xs font-bold">{initials(viewer.full_name)}</span>
         <span className="hidden max-w-40 truncate text-sm font-semibold md:inline">{viewer.full_name}</span>
-        <ChevronDown aria-hidden className={`hidden h-4 w-4 text-slate-500 transition-transform md:block ${open ? "rotate-180" : ""}`} />
+        <ChevronDown aria-hidden className={`atlas-meta hidden h-4 w-4 transition-transform md:block ${open ? "rotate-180" : ""}`} />
       </button>
 
       {open && (
         <div id={panelId}
-          className="absolute right-0 top-[calc(100%+10px)] w-[min(20rem,calc(100vw-2rem))] origin-top-right animate-fade-up rounded-3xl border border-black/5 bg-white p-2 shadow-[0_12px_40px_rgba(0,0,0,0.14)]">
+           className="absolute right-0 top-[calc(100%+10px)] w-[min(20rem,calc(100vw-2rem))] origin-top-right animate-fade-up rounded-3xl border border-line bg-surface p-2 text-slate-900 shadow-2xl">
           <div className="flex items-center gap-3 px-3 py-3">
             <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-black text-sm font-bold text-white">{initials(viewer.full_name)}</span>
             <div className="min-w-0">
@@ -417,7 +388,7 @@ function AccountMenu({ viewer, tournaments, isReferee, onLogout }: {
                 </ul>
               )}
               {isAdmin && (
-                <Link href="/new" onClick={close} className="flex min-h-11 items-center gap-3 rounded-2xl px-3 text-sm font-semibold text-primary hover:bg-red-50">
+                 <Link href="/new" onClick={close} className="atlas-account-option flex min-h-11 items-center gap-3 px-3 text-sm font-semibold text-primary hover:bg-red-50">
                   <Plus className="h-4 w-4" aria-hidden /> Tạo giải mới
                 </Link>
               )}
@@ -425,6 +396,11 @@ function AccountMenu({ viewer, tournaments, isReferee, onLogout }: {
           )}
 
           <div className="mt-2 border-t border-slate-100 pt-2">
+            {isReferee && (
+              <Link href="/ref" onClick={close} className={item}>
+                <ClipboardList className="h-4 w-4" aria-hidden /> Bàn trọng tài
+              </Link>
+            )}
             <Link href="/accounts" onClick={close} className={item}>
               {isAdmin ? <UsersRound className="h-4 w-4" aria-hidden /> : <KeyRound className="h-4 w-4" aria-hidden />}
               {isAdmin ? "Quản lý tài khoản" : "Đổi mật khẩu"}
@@ -433,7 +409,7 @@ function AccountMenu({ viewer, tournaments, isReferee, onLogout }: {
 
           <div className="mt-1 border-t border-slate-100 pt-1">
             <button type="button" onClick={onLogout}
-              className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-2xl px-3 text-sm font-semibold text-red-600 hover:bg-red-50">
+               className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-2xl px-3 text-sm font-semibold text-primary hover:bg-red-50">
               <LogOut className="h-4 w-4" aria-hidden /> Đăng xuất
             </button>
           </div>

@@ -37,7 +37,7 @@ export default function NewTournamentPage() {
 
   return (
     <div className="mx-auto max-w-xl space-y-6">
-      <PageHeader eyebrow="Quản trị viên" title="Tạo giải mới" desc="Người tạo tự động trở thành Ban tổ chức của giải." />
+      <PageHeader variant="atlas" eyebrow="Quản trị viên" title="Tạo giải mới" desc="Người tạo tự động trở thành Ban tổ chức của giải." />
       <Card title="Thông tin giải">
         <form onSubmit={submit} className="grid gap-4">
           <Field label="Tên giải" required minLength={3} maxLength={200} value={form.name} onChange={set("name")} placeholder="Smash Team IV – Mùa giải 2026" />

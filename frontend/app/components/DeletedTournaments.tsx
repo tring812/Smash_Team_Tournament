@@ -43,7 +43,7 @@ export function DeletedTournaments({ onRestored }: { onRestored?: () => void }) 
   }
 
   return (
-    <section aria-labelledby="trash-h" className="rounded-2xl border border-slate-200 bg-white p-5">
+    <section aria-labelledby="trash-h" className="rounded-2xl border border-slate-200 bg-surface p-5">
       <h2 id="trash-h" className="flex items-center gap-2 font-bold text-slate-900"><Trash2 className="h-5 w-5 text-slate-500" aria-hidden />Giải đã xoá</h2>
       <p className="mt-1 text-sm text-slate-500">Khôi phục được trong 7 ngày kể từ lúc xoá; quá hạn máy chủ xoá hẳn.</p>
       {notice && <div className="mt-3"><Notice kind={notice.kind}>{notice.text}</Notice></div>}
