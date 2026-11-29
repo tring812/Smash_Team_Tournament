@@ -265,7 +265,8 @@ Nhận cột theo **nghĩa** (không phân biệt hoa thường/dấu/thứ tự
 
 Bỏ qua: `Dấu thời gian`, `STT`, `Ghi chú`, `Trạng thái`. Quy tắc:
 - Chỉ nhận nội dung **chưa bốc thăm** (đã bốc thăm → 1 lỗi gộp cho cả nhóm dòng); nội dung đôi bắt buộc đồng đội; nội dung đơn phải để trống cột đồng đội (trừ ô chọn nhiều nội dung — khi đó đồng đội chỉ dùng cho nội dung đôi).
-- MSSV/SĐT sai định dạng → lỗi dòng. SĐT `+84 901 234 567`, `0901-234-567`, `901234567` (Excel mất số 0) đều thành `0901234567`; MSSV bỏ khoảng trắng/gạch, viết hoa.
+- **Dòng lỗi — BTC quyết định từng dòng** (không tự bỏ qua): lỗi có cách xử lý an toàn có nút **Bỏ qua / Vẫn nhập** (mặc định Bỏ qua, có nút bỏ qua / nhập tất cả): MSSV / SĐT sai định dạng → nhập không có MSSV / SĐT; nội dung đơn có ghi đồng đội → bỏ đồng đội; tên CLB quá 120 ký tự → cắt bớt; không rõ nội dung (tên không khớp, hoặc nhiều hạng mà thiếu cột hạng) → BTC chọn nội dung (còn nhận đăng ký) cho dòng. Lỗi chặn (thiếu họ tên, thiếu đồng đội nội dung đôi, nội dung đã bốc thăm, trùng ở tab khác, tên quá dài) → phải sửa file. Máy chủ vẫn kiểm tra lại mọi dòng.
+- MSSV/SĐT sai định dạng → lỗi dòng (cho qua được, xem trên). SĐT `+84 901 234 567`, `0901-234-567`, `901234567` (Excel mất số 0) đều thành `0901234567`; MSSV bỏ khoảng trắng/gạch, viết hoa.
 - **Người đã đăng ký** nội dung đó trên hệ thống (theo MSSV → SĐT → tên) → bỏ qua. Sửa dòng lỗi rồi nhập lại **cả file** vẫn an toàn.
 - **Trùng trong file chỉ xét trong cùng một tab**: dòng lặp lại người ở dòng trước của cùng tab → bỏ qua. Người có ở **tab khác** mà hai tab cùng vào một nội dung (vd tab "ĐƠN NAM A" và "ĐƠN NAM B" gộp vào "Đơn nam" vì giải chưa chia hạng) → **báo lỗi** chỉ rõ tab + dòng, không âm thầm bỏ qua; tạo nội dung theo hạng hoặc bỏ chọn một tab.
 - **Chia bảng theo file**: dùng khi đã chia bảng sẵn (lễ bốc thăm trực tiếp). Chỉ áp dụng khi **mọi** dòng của nội dung có cột Bảng, nội dung **chưa có đội nào** trước đó và mỗi bảng ≥ 2 đội — nếu không, vẫn nhập đội nhưng KHÔNG chia bảng (báo lỗi rõ lý do), BTC bốc thăm như thường. Số bảng của nội dung đổi theo file; bốc thăm phụ (phá hoà) vẫn ngẫu nhiên.
@@ -298,6 +299,7 @@ Giải **mở rộng** nên **không dùng ELO / hạt giống**:
 - **Tách đội cùng CLB** ra các bảng khác nhau (ràng buộc mềm): CLB đông hơn số bảng thì chia đều; tên CLB so không phân biệt hoa thường/khoảng trắng; đội không CLB không bị ràng buộc.
 - Mỗi đội nhận một **số thăm phụ** (hoán vị 1..n) lưu trong DB.
 - Sinh lịch **vòng tròn** (circle method) cho từng bảng; mỗi bảng ≥ 2 đội.
+- **Chia bảng tay** (khung dưới danh sách đội): đã bốc thăm ở nơi khác → BTC xếp từng đội vào bảng (chọn đội cho bảng, hoặc chọn bảng cho đội chưa xếp; thêm / bỏ bảng trống; cảnh báo đội cùng CLB chung bảng) rồi **Lưu bảng & tạo lịch** (`POST /categories/:id/draw { groups }`, như chia bảng theo file). Mọi đội đang thi đấu phải có bảng, mỗi bảng ≥ 2 đội, bảng trống bị bỏ; số bảng của nội dung đổi theo; bốc thăm phụ vẫn ngẫu nhiên. Có khi chưa bốc thăm, hoặc đã bốc thăm mà chưa trận vòng bảng nào bắt đầu (= bốc lại, hỏi xác nhận; lịch vòng bảng tạo lại).
 - **Bốc thăm lại**: chỉ khi chưa trận vòng bảng nào bắt đầu. Kết quả mới **luôn khác lần trước** (so ai chung bảng với ai, thử lại tối đa 50 lần); nếu chỉ tồn tại một cách chia (vd 1 bảng) thì báo giữ nguyên.
 
 ### 7.2 Bảng xếp hạng vòng bảng
