@@ -10,6 +10,7 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
 - **Truất quyền theo VĐV** trong trang Vận động viên: BTC chọn một nội dung hoặc toàn giải, xem các đội bị ảnh hưởng và ghi lý do riêng trong nhật ký. Thêm `POST /athletes/:id/disqualify`.
 
 ### Fixed
+- **Xếp lịch vòng bảng và loại trực tiếp không còn trùng nhau:** khi xếp lịch một giai đoạn, bộ xếp lịch giữ lại các trận đã xếp ở giai đoạn còn lại và các trận chưa gọi đang giữ lịch làm ràng buộc theo khung giờ, sân và VĐV.
 - **Giải đã xoá không còn nhập điểm được**: sau khi xoá (mềm) một giải, trọng tài / BTC / quản trị viên vẫn bắt đầu trận, bấm điểm và lưu tỉ số được, và giải bị chuyển sang "Đang diễn ra" dù đã xoá (lỗi từ bản lưu điểm nhanh hơn). Nay mọi thao tác nhập điểm trên giải đã xoá bị từ chối (`403`), như các thao tác khác — chỉ khôi phục được giải.
 - **Tắt / deploy backend không còn treo 10s**: khi có màn hình đang theo dõi trực tiếp (SSE), máy chủ chờ tới hạn rồi thoát lỗi (mã 1) và bỏ qua đóng kết nối DB. Nay đóng các luồng trực tiếp trước rồi mới tắt; màn hình tự kết nối lại sau 5s.
 - Không cho thay VĐV của đội đã thi đấu, kể cả khi kết quả cũ đang ở trạng thái huỷ chờ khôi phục. Không mở lại trận dẫn vào nếu trận vòng sau đã được gọi vào sân.

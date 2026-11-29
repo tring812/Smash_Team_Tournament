@@ -163,3 +163,98 @@ describe('giải mở rộng (PGlite)', { skip: hasPglite ? false : 'chưa cài 
     assert.ok(f2.a && f2.b);
   });
 });
+
+describe('xếp lịch giữa vòng bảng và loại trực tiếp (PGlite)', { skip: hasPglite ? false : 'chưa cài @electric-sql/pglite' }, () => {
+  /** @type {any} */ let pool;
+
+  before(async () => {
+    // eslint-disable-next-line global-require
+    pool = require('../src/db').createPool('pglite:memory');
+    for (const f of fs.readdirSync(path.join(__dirname, '..', 'migrations')).sort()) {
+      await pool.query(fs.readFileSync(path.join(__dirname, '..', 'migrations', f), 'utf8'));
+    }
+    await pool.query('INSERT INTO users (id, full_name, role) VALUES ($1, $2, $3)', [ADMIN.id, ADMIN.full_name, ADMIN.role]);
+  });
+  after(async () => { await pool?.end(); });
+
+  /** Kiểm tra mọi cặp trận đã xếp không trùng sân cùng khung giờ và không trùng VĐV trong ±slotMinutes. */
+  function assertNoScheduleOverlap(matches, slotMinutes) {
+    const slotMs = slotMinutes * 60_000;
+    const scheduled = matches.filter((m) => m.scheduledAt && !['cancelled', 'bye'].includes(m.status));
+    const namesOf = (m) => [m.a, m.b].filter(Boolean).flatMap((side) => side.players.map((p) => p.athleteId ?? p.name));
+    for (let i = 0; i < scheduled.length; i += 1) {
+      for (let j = i + 1; j < scheduled.length; j += 1) {
+        const x = scheduled[i];
+        const y = scheduled[j];
+        const diff = Math.abs(new Date(x.scheduledAt).getTime() - new Date(y.scheduledAt).getTime());
+        if (diff >= slotMs) continue;
+        assert.notEqual(x.court, y.court, `Trùng sân ${x.court} lúc ${x.scheduledAt} giữa ${x.stage} và ${y.stage}`);
+        const px = new Set(namesOf(x));
+        for (const p of namesOf(y)) {
+          assert.ok(!px.has(p), `VĐV ${p} trùng lịch lúc ${x.scheduledAt} và ${y.scheduledAt}`);
+        }
+      }
+    }
+  }
+
+  test('không trùng sân, giờ và VĐV khi một nội dung đã sang nhánh còn nội dung khác đang vòng bảng', async () => {
+    const t = await svc.createTournament(pool, ADMIN, {
+      slug: 'cross-stage', name: 'Giải Chéo Giai Đoạn', startsAt: future(7), courts: 1, slotMinutes: 20,
+    });
+    const ms = await categorySvc.createCategory(pool, ADMIN, t.id, {
+      code: 'MS', name: 'Đơn nam', isDoubles: false, groupCount: 1, advancePerGroup: 2,
+    });
+    const xd = await categorySvc.createCategory(pool, ADMIN, t.id, {
+      code: 'XD', name: 'Đơn mở rộng', isDoubles: false, groupCount: 1, advancePerGroup: 2,
+    });
+    await entrySvc.addEntries(pool, ADMIN, ms.id, [
+      { player1Name: 'VĐV Chung' }, { player1Name: 'Nam 2' }, { player1Name: 'Nam 3' },
+    ]);
+    await entrySvc.addEntries(pool, ADMIN, xd.id, [
+      { player1Name: 'VĐV Chung' }, { player1Name: 'Mở 2' }, { player1Name: 'Mở 3' },
+    ]);
+    await svc.drawGroups(pool, ADMIN, ms.id);
+    await svc.drawGroups(pool, ADMIN, xd.id);
+
+    // Hoàn tất vòng bảng MS và tạo nhánh; XD vẫn đang ở vòng bảng.
+    for (const m of await matchSvc.listMatches(pool, t.id, { categoryId: ms.id })) {
+      const started = await beginMatch(pool, ADMIN, ADMIN, m);
+      await matchSvc.recordScore(pool, ADMIN, m.id, { action: 'finish', version: started.version, games: win('a') });
+    }
+    await svc.generateKnockout(pool, ADMIN, ms.id);
+
+    const sameStart = future(10);
+    // 1) Xếp nhánh trước rồi xếp vòng bảng cùng giờ bắt đầu trên giải 1 sân.
+    await svc.scheduleTournament(pool, ADMIN, t.id, { stage: 'knockout', startAt: sameStart });
+    await svc.scheduleTournament(pool, ADMIN, t.id, { stage: 'group', startAt: sameStart });
+    assertNoScheduleOverlap(await matchSvc.listMatches(pool, t.id), 20);
+
+    // 2) Xếp lại theo chiều ngược lại (vòng bảng trước rồi nhánh cùng giờ) trên giải 2 sân cũng không trùng sân hay VĐV Chung.
+    const t2 = await svc.createTournament(pool, ADMIN, {
+      slug: 'cross-stage-2', name: 'Giải 2 Sân', startsAt: future(7), courts: 2, slotMinutes: 20,
+    });
+    const c1 = await categorySvc.createCategory(pool, ADMIN, t2.id, {
+      code: 'C1', name: 'Nội dung 1', isDoubles: false, groupCount: 1, advancePerGroup: 2,
+    });
+    const c2 = await categorySvc.createCategory(pool, ADMIN, t2.id, {
+      code: 'C2', name: 'Nội dung 2', isDoubles: false, groupCount: 1, advancePerGroup: 2,
+    });
+    await entrySvc.addEntries(pool, ADMIN, c1.id, [
+      { player1Name: 'VĐV Chung' }, { player1Name: 'A2' }, { player1Name: 'A3' },
+    ]);
+    await entrySvc.addEntries(pool, ADMIN, c2.id, [
+      { player1Name: 'VĐV Chung' }, { player1Name: 'B2' }, { player1Name: 'B3' },
+    ]);
+    await svc.drawGroups(pool, ADMIN, c1.id);
+    await svc.drawGroups(pool, ADMIN, c2.id);
+    for (const m of await matchSvc.listMatches(pool, t2.id, { categoryId: c1.id })) {
+      const started = await beginMatch(pool, ADMIN, ADMIN, m);
+      await matchSvc.recordScore(pool, ADMIN, m.id, { action: 'finish', version: started.version, games: win('a') });
+    }
+    await svc.generateKnockout(pool, ADMIN, c1.id);
+
+    await svc.scheduleTournament(pool, ADMIN, t2.id, { stage: 'group', startAt: sameStart });
+    await svc.scheduleTournament(pool, ADMIN, t2.id, { stage: 'knockout', startAt: sameStart });
+    assertNoScheduleOverlap(await matchSvc.listMatches(pool, t2.id), 20);
+  });
+});

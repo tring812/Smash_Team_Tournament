@@ -332,6 +332,7 @@ Bộ xếp lịch tham lam, tất định:
 - Khi xếp cả nhánh, chung kết và tranh hạng Ba–Tư cùng phụ thuộc vào hai trận bán kết, kể cả khi chưa biết các đội.
 - Không nhận giờ bắt đầu trong quá khứ; sân và VĐV đang có trận diễn ra bị chặn ở khung đầu.
 - Chỉ xếp/xếp lại trận chưa có điểm **và chưa được gọi vào sân**; trận đã gọi / đang đánh giữ nguyên, sân và VĐV của chúng bị chặn ở khung đầu.
+- Khi xếp một giai đoạn (vòng bảng hoặc loại trực tiếp), mọi trận đã xếp lịch của giai đoạn còn lại và các trận chưa gọi đang giữ lịch vẫn được giữ làm ràng buộc theo khung giờ, sân và VĐV.
 
 ### 7.6 Tính điểm
 - Luật gồm: điểm thắng game (21 / 15 / 11 hoặc tuỳ chỉnh 5–50), trần (30 / 21 / 15, tuỳ chỉnh tới 60; thắng cách 2 điểm cho tới trần), số game: 1 game, thắng 2/3 hoặc thắng 3/5.

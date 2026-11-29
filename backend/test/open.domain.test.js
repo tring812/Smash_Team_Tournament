@@ -114,4 +114,38 @@ describe('scheduleMatches (nhánh & trận đang đánh)', () => {
     assert.equal(b.court, 2);
     assert.equal(a.slot, 1);
   });
+
+  test('lịch cố định ở giai đoạn khác chặn sân, VĐV và giữ đủ khung khi đầu giờ kín sân', () => {
+    const fixed = [
+      { startsAt: start, endsAt: new Date(start.getTime() + 30 * 60_000), court: 1, participants: ['x'] },
+      { startsAt: new Date(start.getTime() + 30 * 60_000), endsAt: new Date(start.getTime() + 60 * 60_000), court: 1, participants: ['y'] },
+      { startsAt: new Date(start.getTime() + 60 * 60_000), endsAt: new Date(start.getTime() + 90 * 60_000), court: 1, participants: ['y'] },
+      { startsAt: new Date(start.getTime() + 90 * 60_000), endsAt: new Date(start.getTime() + 120 * 60_000), court: 1, participants: ['y'] },
+      { startsAt: new Date(start.getTime() + 120 * 60_000), endsAt: new Date(start.getTime() + 150 * 60_000), court: 1, participants: ['y'] },
+    ];
+    // 1 sân bị kín từ khung 0..4 → trận mới phải xếp ở khung 5 mà không bị rớt do maxSlots.
+    const singleCourt = scheduleMatches([{ id: 'm1', participants: ['x'], priority: 1 }], {
+      courts: 1, startAt: start, slotMinutes: 30, fixed,
+    });
+    assert.equal(singleCourt.length, 1);
+    assert.equal(singleCourt[0].slot, 5);
+    assert.equal(singleCourt[0].court, 1);
+
+    // 2 sân: khung 0 sân 1 bận + 'x' bận → trận chứa 'x' không thể sang sân 2 ở khung 0;
+    // trận không chứa 'x' vẫn nhận sân 2 khung 0, còn 'x' sang khung 2 (tránh khung 1 nếu còn lựa chọn nghỉ).
+    const twoCourts = scheduleMatches([
+      { id: 'm1', participants: ['x', 'a'], priority: 1 },
+      { id: 'm2', participants: ['b', 'c'], priority: 2 },
+    ], {
+      courts: 2,
+      startAt: start,
+      slotMinutes: 30,
+      fixed: [{ startsAt: start, endsAt: new Date(start.getTime() + 30 * 60_000), court: 1, participants: ['x'] }],
+    });
+    const m1 = twoCourts.find((s) => s.id === 'm1');
+    const m2 = twoCourts.find((s) => s.id === 'm2');
+    assert.equal(m2.slot, 0);
+    assert.equal(m2.court, 2);
+    assert.ok(m1.slot >= 1);
+  });
 });
