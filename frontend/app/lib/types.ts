@@ -141,6 +141,7 @@ export interface Match {
   version: number;
   updatedAt: string;
   referee: { id: string; name: string } | null;
+  courtReferee?: { id: string; name: string } | null;
   a: Side | null;
   b: Side | null;
   winner: "a" | "b" | null;
@@ -231,7 +232,7 @@ export interface TournamentEvent {
     | "category_create" | "category_update" | "category_delete"
     | "call_match" | "uncall_match" | "move_match" | "court_referee" | "athlete_update" | "rules_update"
     | "referee_create" | "referee_update" | "referee_remove"
-    | "rally_fix_server" | "rally_undo" | "score_confirm" | "start_match" | "score_correct";
+    | "rally_fix_server" | "rally_undo" | "score_confirm" | "start_match" | "score_correct" | "assign_referee";
   details: Record<string, unknown>;
   created_at: string;
   actor: string;

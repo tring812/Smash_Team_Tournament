@@ -1,4 +1,4 @@
-import type { TournamentSummary } from "./types";
+import type { TournamentSummary, Viewer } from "./types";
 
 export const STATUS_RANK: Record<TournamentSummary["status"], number> = { ongoing: 0, published: 1, draft: 2, completed: 3 };
 
@@ -34,3 +34,16 @@ export const NAV_LIST_TTL_MS = 30_000;
 export const navList = { at: 0, viewer: null as string | null };
 /** Vừa tạo / sửa giải → lần chuyển trang kế tiếp tải lại danh sách giải của thanh điều hướng ngay. */
 export function invalidateNavTournaments() { navList.at = 0; }
+
+/**
+ * Điểm đến mặc định sau khi đăng nhập thành công:
+ * giữ nguyên `nextPath` nếu trỏ tới trang cụ thể; nếu tài khoản chỉ là trọng tài (không phải admin / BTC)
+ * và `nextPath` là trang chủ `/`, đưa thẳng tới `/ref` để chọn trận chấm điểm ngay.
+ */
+export function postLoginTarget(nextPath: string, user: Viewer | null, tournaments: readonly TournamentSummary[] | null): string {
+  if (nextPath && nextPath !== "/") return nextPath;
+  if (!user || !tournaments) return nextPath || "/";
+  const isAdminOrOrganizer = user.role === "admin" || tournaments.some((t) => t.my_role === "organizer");
+  if (!isAdminOrOrganizer && tournaments.some((t) => t.is_referee)) return "/ref";
+  return nextPath || "/";
+}

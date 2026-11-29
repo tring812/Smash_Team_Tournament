@@ -39,7 +39,7 @@ export const ACTION_LABEL: Record<TournamentEvent["action"], string> = {
   call_match: "Gọi vào sân", uncall_match: "Rút trận", move_match: "Dời trận", court_referee: "Trọng tài sân", athlete_update: "Sửa hồ sơ VĐV", rules_update: "Luật điểm theo vòng",
   referee_create: "Tạo TK trọng tài", referee_update: "Sửa TK trọng tài", referee_remove: "Gỡ trọng tài",
   rally_fix_server: "Sửa người giao", rally_undo: "Hoàn tác pha cầu", score_confirm: "Xác nhận kết quả",
-  start_match: "Bắt đầu trận", score_correct: "Sửa kết quả",
+  start_match: "Bắt đầu trận", score_correct: "Sửa kết quả", assign_referee: "Phân công trọng tài",
 };
 
 /** Tóm tắt 1 dòng nhật ký để hiển thị. */
@@ -68,6 +68,7 @@ export function describeEvent(ev: TournamentEvent): string {
     }
     case "uncall_match": return `Rút khỏi sân ${d.court}, về hàng chờ`;
     case "move_match": return `Sân ${d.from?.court ?? "—"} · ${d.from?.at ? fmtTime(String(d.from.at)) : "chưa xếp"} → Sân ${d.to?.court ?? "—"} · ${d.to?.at ? fmtTime(String(d.to.at)) : "chưa xếp"}`;
+    case "assign_referee": return d.referee ? `Giao trận cho trọng tài ${d.referee}` : "Bỏ phân công trọng tài trận";
     case "court_referee": return `Sân ${d.court}: ${d.referee ?? "bỏ trọng tài"}`;
     case "athlete_update": return `${d.before && d.before !== d.name ? `${d.before} → ` : ""}${d.name}: ${(d.fields as string[] | undefined)?.map((f) => ({ fullName: "họ tên", studentId: "MSSV", phone: "SĐT", email: "email", club: "CLB" } as Record<string, string>)[f] ?? f).join(", ") ?? ""}`;
     case "rules_update": {

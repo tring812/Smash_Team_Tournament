@@ -4,7 +4,8 @@ import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff, LogIn } from "lucide-react";
 import { api, ApiError, safeNext } from "../lib/api";
-import type { Viewer } from "../lib/types";
+import { invalidateNavTournaments, postLoginTarget } from "../lib/tournamentOrder";
+import type { TournamentSummary, Viewer } from "../lib/types";
 import { CardSkeleton, Notice, textInputClass } from "../components/ui";
 import { AtlasBrand } from "../components/AtlasBrand";
 
@@ -29,18 +30,39 @@ function LoginInner() {
   useEffect(() => {
     const ctl = new AbortController();
     api<{ user: Viewer | null; devLogin?: boolean }>("/me", { signal: ctl.signal })
-      .then((r) => { if (r.user) router.replace(next); else setDevLogin(Boolean(r.devLogin)); })
+      .then(async (r) => {
+        if (!r.user) { setDevLogin(Boolean(r.devLogin)); return; }
+        let target = next;
+        if (next === "/" && r.user.role !== "admin") {
+          try { target = postLoginTarget(next, r.user, await api<TournamentSummary[]>("/tournaments", { signal: ctl.signal })); } catch { target = next; }
+        }
+        if (!ctl.signal.aborted) router.replace(target);
+      })
       .catch(() => {});
     return () => ctl.abort();
   }, [next, router]);
+
+  async function redirectAfterLogin(user: Viewer | null) {
+    invalidateNavTournaments();
+    let target = next;
+    if (next === "/" && user && user.role !== "admin") {
+      try {
+        const ts = await api<TournamentSummary[]>("/tournaments");
+        target = postLoginTarget(next, user, ts);
+      } catch {
+        target = next;
+      }
+    }
+    window.location.assign(target); // tải lại toàn trang để thanh điều hướng đọc phiên mới
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      await api("/auth/login", { method: "POST", body: { username: username.trim(), password } });
-      window.location.assign(next); // tải lại toàn trang để thanh điều hướng đọc phiên mới
+      const r = await api<{ user: Viewer }>("/auth/login", { method: "POST", body: { username: username.trim(), password } });
+      await redirectAfterLogin(r.user);
     } catch (err) {
       setError(err instanceof ApiError && err.status === 429 ? "Thử quá nhiều lần, vui lòng đợi vài phút." : err instanceof Error ? err.message : "Có lỗi xảy ra");
       setBusy(false);
@@ -48,8 +70,14 @@ function LoginInner() {
   }
 
   async function dev(role: "admin" | "user", name: string) {
-    await api("/auth/dev-login", { method: "POST", body: { role, name } });
-    window.location.assign(next);
+    setBusy(true);
+    try {
+      const r = await api<{ user: Viewer }>("/auth/dev-login", { method: "POST", body: { role, name } });
+      await redirectAfterLogin(r.user);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Có lỗi xảy ra");
+      setBusy(false);
+    }
   }
 
   return (

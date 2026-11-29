@@ -180,22 +180,33 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       </aside>
 
       <main id="main" inert={open && !desktop} className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <header className="atlas-band theme-fixed z-30 flex shrink-0 items-center justify-between gap-3 rounded-b-2xl border-b border-white/15 px-4 pt-safe lg:px-8"
-          style={{ height: "calc(4.5rem + env(safe-area-inset-top, 0px))" }}>
-          <div className="flex items-center gap-2.5 min-w-0">
+        <header className="atlas-band theme-fixed z-30 flex h-[calc(3.75rem+env(safe-area-inset-top,0px))] shrink-0 items-center justify-between gap-2.5 border-b border-white/15 px-3 pt-safe lg:h-[calc(4.5rem+env(safe-area-inset-top,0px))] lg:rounded-b-2xl lg:px-8">
+          <div className="flex items-center gap-2 min-w-0">
             <button ref={menuButton} type="button" onClick={() => setOpen(true)} aria-label="Mở menu quản trị" aria-expanded={open} aria-controls="admin-sidebar"
               className="lg:hidden text-white hover:bg-white/10 rounded-xl min-h-11 min-w-11 flex items-center justify-center cursor-pointer">
               <Menu className="w-6 h-6" aria-hidden />
             </button>
-            <div className="min-w-0"><p className="atlas-tag truncate">Điều hành giải / {current?.name ?? "Quản trị"}</p><p className="mt-1 truncate text-sm font-bold text-white">{t.name}</p></div>
+            <div className="min-w-0"><p className="atlas-tag truncate">Điều hành / {current?.name ?? "Quản trị"}</p><p className="mt-0.5 truncate text-sm font-bold text-white">{t.name}</p></div>
           </div>
           <div className="flex shrink-0 items-center gap-2"><Link href={`/t/${slug}`} title="Xem trang công khai" aria-label="Xem trang công khai" className="grid min-h-11 min-w-11 place-items-center rounded-full border border-white/25 text-white hover:bg-white/10"><Eye className="h-4 w-4" aria-hidden /></Link><span className={`hidden sm:inline-flex rounded-md px-3 py-1.5 text-xs font-bold ${t.status === "ongoing" ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-600"}`}>
             {{ draft: "Nháp", published: "Đã công bố", ongoing: "Đang diễn ra", completed: "Đã kết thúc" }[t.status]}
           </span></div>
         </header>
 
+        <nav aria-label="Chuyển nhanh mục quản trị" className="no-scrollbar theme-fixed flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-white/10 bg-[#101116] px-3 py-2 lg:hidden">
+          {navGroups.flatMap((g) => g.items).map(({ name, href, icon: Icon }) => {
+            const active = pathname === href;
+            return (
+              <Link key={href} href={href} aria-current={active ? "page" : undefined}
+                className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-bold transition-colors ${active ? "bg-primary text-on-primary" : "border border-white/15 bg-surface text-slate-200 hover:bg-white/10"}`}>
+                <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />{name}
+              </Link>
+            );
+          })}
+        </nav>
+
         {/* relative: phần tử absolute bên trong (sr-only…) bám vào vùng cuộn này — nếu không chúng thoát ra, kéo dài cả trang và sidebar trôi mất khi cuộn */}
-        <div ref={content} className="relative flex-1 overflow-y-auto p-4 sm:p-6 lg:p-7">
+        <div ref={content} className="relative flex-1 overflow-y-auto p-3 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] sm:p-6 lg:p-7">
           <div className="mx-auto max-w-[1440px] space-y-5">
             {msg && <div className="sticky top-0 z-20" aria-live="polite"><Notice kind={msg.kind}>{msg.text}</Notice></div>}
             <AdminContext.Provider value={ctx}>{children}</AdminContext.Provider>

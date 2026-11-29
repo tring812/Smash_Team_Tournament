@@ -135,9 +135,10 @@ async function lockScorable(c, matchId, viewer, opts = {}) {
   const role = !viewer || m.tournament_deleted_at ? null : viewer.role === 'admin' ? 'admin' : m.viewer_role ?? null;
   if (!role) throw forbidden();
   if (role === 'referee') {
-    // Trọng tài hiệu lực: gán riêng cho trận, nếu không thì trọng tài phụ trách sân của trận.
+    // Trọng tài chỉ được nhập điểm trận đã được BTC phân công cho mình (gán riêng cho trận, hoặc phụ trách sân của trận).
     const assigned = m.referee_user_id ?? (m.court ? m.court_referee_id : null) ?? null;
-    if (assigned && assigned !== viewer.id) throw forbidden('Trận này đã phân công cho trọng tài khác');
+    if (!assigned) throw forbidden('Trận này chưa được BTC phân công trọng tài');
+    if (assigned !== viewer.id) throw forbidden('Trận này đã phân công cho trọng tài khác');
   }
   if (m.tournament_status === 'completed') throw conflict('TOURNAMENT_CLOSED', 'Giải đã kết thúc');
   if (m.tournament_status === 'draft' && role === 'referee') throw forbidden('Giải chưa công bố');
@@ -383,6 +384,20 @@ async function reopenMatch(pool, viewer, matchId) {
 }
 
 /**
+ * Kiểm tra người được chọn là trọng tài/BTC còn hoạt động của giải; trả về họ tên để ghi nhật ký.
+ * @param {Queryable} c @param {string} tid @param {string} userId
+ */
+async function requireStaffName(c, tid, userId) {
+  const { rows } = await c.query(
+    `SELECT u.full_name FROM tournament_staff s JOIN users u ON u.id = s.user_id
+      WHERE s.tournament_id = $1 AND s.user_id = $2 AND u.disabled_at IS NULL`,
+    [tid, userId],
+  );
+  if (!rows[0]) throw unprocessable('Người này chưa là trọng tài/BTC của giải (hoặc tài khoản đã bị khoá)');
+  return rows[0].full_name;
+}
+
+/**
  * Phân công trọng tài cho trận (null = bỏ phân công).
  * @param {Pool} pool @param {Viewer} viewer @param {string} matchId @param {string|null} refereeUserId
  */
@@ -391,12 +406,10 @@ async function assignReferee(pool, viewer, matchId, refereeUserId) {
     const m = (await c.query('SELECT * FROM matches WHERE id = $1 FOR UPDATE', [matchId])).rows[0];
     if (!m) throw notFound('Không tìm thấy trận');
     await requireOrganizer(c, m.tournament_id, viewer);
-    if (refereeUserId) {
-      const r = await c.query(
-        `SELECT 1 FROM tournament_staff WHERE tournament_id = $1 AND user_id = $2`, [m.tournament_id, refereeUserId],
-      );
-      if (!r.rows[0]) throw unprocessable('Người này chưa là trọng tài/BTC của giải');
+    if (FINAL_STATUSES.has(m.status) || m.status === 'cancelled') {
+      throw conflict('MATCH_CLOSED', 'Không thể phân công trọng tài cho trận đã kết thúc hoặc đã huỷ');
     }
+    const name = refereeUserId ? await requireStaffName(c, m.tournament_id, refereeUserId) : null;
     const { rows } = await c.query(
       `UPDATE matches SET referee_user_id = $2, version = version + 1, updated_at = now() WHERE id = $1 RETURNING *`,
       [matchId, refereeUserId],
@@ -405,6 +418,7 @@ async function assignReferee(pool, viewer, matchId, refereeUserId) {
       `INSERT INTO match_score_events (match_id, actor_user_id, action, games) VALUES ($1, $2, 'assign_referee', $3::jsonb)`,
       [matchId, viewer.id, JSON.stringify(m.games)],
     );
+    await logEvent(c, m.tournament_id, m.category_id, viewer.id, 'assign_referee', { matchId, referee: name });
     return rows[0];
   });
 }
@@ -420,6 +434,7 @@ const matchSelectFrom = (source) => `
   SELECT m.id, m.tournament_id, m.category_id, cat.code AS category_code, cat.name AS category_name,
          m.stage, g.name AS group_name, m.round, m.position, m.is_third_place, m.status, m.games, m.court, m.scheduled_at, m.called_at,
          m.version, m.updated_at, m.referee_user_id, ru.full_name AS referee_name,
+         cr.user_id AS court_referee_id, cru.full_name AS court_referee_name,
          m.entry_a_id, m.entry_b_id, m.winner_entry_id,
          ea.player1_name AS a_p1, ea.player2_name AS a_p2, ea.club AS a_club, ea.disqualified_at IS NOT NULL AS a_dq,
          eb.player1_name AS b_p1, eb.player2_name AS b_p2, eb.club AS b_club, eb.disqualified_at IS NOT NULL AS b_dq,
@@ -433,7 +448,9 @@ const matchSelectFrom = (source) => `
     LEFT JOIN groups g ON g.id = m.group_id
     LEFT JOIN entries ea ON ea.id = m.entry_a_id
     LEFT JOIN entries eb ON eb.id = m.entry_b_id
-    LEFT JOIN users ru ON ru.id = m.referee_user_id`;
+    LEFT JOIN users ru ON ru.id = m.referee_user_id
+    LEFT JOIN court_referees cr ON cr.tournament_id = m.tournament_id AND cr.court = m.court
+    LEFT JOIN users cru ON cru.id = cr.user_id`;
 const MATCH_SELECT = matchSelectFrom('matches');
 
 /** Định dạng trận cho client. */
@@ -462,6 +479,7 @@ function presentMatch(r) {
     version: r.version,
     updatedAt: r.updated_at,
     referee: r.referee_user_id ? { id: r.referee_user_id, name: r.referee_name } : null,
+    courtReferee: r.court_referee_id ? { id: r.court_referee_id, name: r.court_referee_name } : null,
     a: r.entry_a_id ? {
       id: r.entry_a_id, name: label(r.a_p1, r.a_p2), club: r.a_club, disqualified: Boolean(r.a_dq),
       players: playersOfEntry(r.a_p1, r.a_p1_aid, r.a_p2, r.a_p2_aid),
@@ -519,19 +537,27 @@ async function getBracket(db, categoryId) {
 }
 
 /**
- * Trận mà trọng tài có thể nhập điểm: được phân công, hoặc chưa phân công trong giải mình làm trọng tài.
+ * Trận mà trọng tài có thể nhập điểm: chỉ các trận đã được BTC phân công cho mình
+ * (gán riêng cho trận hoặc phụ trách sân của trận). BTC/admin vẫn thấy trận chưa phân công.
  * @param {Queryable} db @param {Viewer} viewer
  */
 async function refereeQueue(db, viewer) {
   const { rows } = await db.query(
     `${MATCH_SELECT}
       JOIN tournaments t ON t.id = m.tournament_id
-      LEFT JOIN court_referees cr ON cr.tournament_id = m.tournament_id AND cr.court = m.court
      WHERE t.status IN ('published', 'ongoing') AND t.deleted_at IS NULL
        AND m.status IN ('scheduled', 'live', 'pending')
        AND m.entry_a_id IS NOT NULL AND m.entry_b_id IS NOT NULL
-       AND (COALESCE(m.referee_user_id, cr.user_id) = $1 OR (COALESCE(m.referee_user_id, cr.user_id) IS NULL AND (
-             $2::boolean OR EXISTS (SELECT 1 FROM tournament_staff s WHERE s.tournament_id = m.tournament_id AND s.user_id = $1))))
+       AND (
+         COALESCE(m.referee_user_id, cr.user_id) = $1
+         OR (
+           COALESCE(m.referee_user_id, cr.user_id) IS NULL
+           AND ($2::boolean OR EXISTS (
+             SELECT 1 FROM tournament_staff s
+              WHERE s.tournament_id = m.tournament_id AND s.user_id = $1 AND s.role = 'organizer'
+           ))
+         )
+       )
      -- Trận ở sân mình phụ trách và đang đánh / đã gọi lên đầu.
      ORDER BY (m.status = 'live' OR m.called_at IS NOT NULL) DESC, (cr.user_id = $1) DESC NULLS LAST,
               m.scheduled_at NULLS LAST, m.court
@@ -543,5 +569,5 @@ async function refereeQueue(db, viewer) {
 
 module.exports = {
   MATCH_SELECT, matchSelectFrom, presentMatch, getMatch, listMatches, getBracket, refereeQueue,
-  startMatch, recordScore, correctResult, reopenMatch, assignReferee, lockScorable, advanceWinner, settleDisqualifiedMatch,
+  startMatch, recordScore, correctResult, reopenMatch, assignReferee, requireStaffName, lockScorable, advanceWinner, settleDisqualifiedMatch,
 };

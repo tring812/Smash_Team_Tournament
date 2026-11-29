@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowUpRight, CalendarClock, CircleHelp, ListOrdered, MapPin, Plus, Smartphone, Trophy } from "lucide-react";
+import { ArrowUpRight, CalendarClock, CircleHelp, ClipboardList, ListOrdered, MapPin, Plus, Smartphone, Trophy } from "lucide-react";
 import { api } from "./lib/api";
 import type { TournamentSummary } from "./lib/types";
 import { homeTournamentView, sortTournaments, type TournamentFilter } from "./lib/tournamentOrder";
@@ -74,11 +74,26 @@ export default function HomePage() {
   const { featured, visible, showDraft } = homeTournamentView(items ?? [], filter);
   const filters = FILTERS.filter((key) => key !== "draft" || showDraft);
   const featuredHref = featured ? `/t/${featured.slug}` : "#tournaments";
+  const isReferee = Boolean(items?.some((t) => t.is_referee));
 
   return (
     <>
       <section aria-labelledby="hero-title" className="atlas-hero atlas-glow">
         <div className="atlas-wrap">
+          {isReferee && (
+            <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-primary/50 bg-surface/95 p-4 shadow-lg sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p className="atlas-tag mb-1">[ Quyền Trọng tài ]</p>
+                <p className="text-sm font-bold text-white sm:text-base">Bạn đang đăng nhập với vai trò Trọng tài</p>
+                <p className="mt-0.5 text-xs text-slate-300">Mở danh sách trận được phân công hoặc trận vừa gọi vào sân để bắt đầu chấm điểm.</p>
+              </div>
+              <Link href="/ref" className="atlas-band-button w-full shrink-0 justify-center sm:w-auto" data-primary="true">
+                <ClipboardList className="size-4 shrink-0" aria-hidden />
+                Vào Bàn trọng tài
+                <ArrowUpRight className="size-4 shrink-0" aria-hidden />
+              </Link>
+            </div>
+          )}
           <div className="atlas-intro">
             <p className="atlas-tag">{featured ? "[ Giải nổi bật ]" : "[ Giải cầu lông ]"}</p>
             <h1 id="hero-title" className="atlas-tournament-name">{featured?.name ?? "Giải cầu lông Smash Team"}</h1>
