@@ -299,6 +299,7 @@ Giải **mở rộng** nên **không dùng ELO / hạt giống**:
 - **Tách đội cùng CLB** ra các bảng khác nhau (ràng buộc mềm): CLB đông hơn số bảng thì chia đều; tên CLB so không phân biệt hoa thường/khoảng trắng; đội không CLB không bị ràng buộc.
 - Mỗi đội nhận một **số thăm phụ** (hoán vị 1..n) lưu trong DB.
 - Sinh lịch **vòng tròn** (circle method) cho từng bảng; mỗi bảng ≥ 2 đội.
+- **Chia bảng tay** (khung dưới danh sách đội): đã bốc thăm ở nơi khác → BTC xếp từng đội vào bảng (chọn đội cho bảng, hoặc chọn bảng cho đội chưa xếp; thêm / bỏ bảng trống; cảnh báo đội cùng CLB chung bảng) rồi **Lưu bảng & tạo lịch** (`POST /categories/:id/draw { groups }`, như chia bảng theo file). Mọi đội đang thi đấu phải có bảng, mỗi bảng ≥ 2 đội, bảng trống bị bỏ; số bảng của nội dung đổi theo; bốc thăm phụ vẫn ngẫu nhiên. Có khi chưa bốc thăm, hoặc đã bốc thăm mà chưa trận vòng bảng nào bắt đầu (= bốc lại, hỏi xác nhận; lịch vòng bảng tạo lại).
 - **Bốc thăm lại**: chỉ khi chưa trận vòng bảng nào bắt đầu. Kết quả mới **luôn khác lần trước** (so ai chung bảng với ai, thử lại tối đa 50 lần); nếu chỉ tồn tại một cách chia (vd 1 bảng) thì báo giữ nguyên.
 
 ### 7.2 Bảng xếp hạng vòng bảng
