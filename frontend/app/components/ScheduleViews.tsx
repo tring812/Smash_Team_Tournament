@@ -18,10 +18,10 @@ export const SCHEDULE_VIEWS: { id: ScheduleView; label: string; icon: ComponentT
 /** Bộ chọn kiểu xem lịch dạng viên thuốc. */
 export function ScheduleViewToggle({ view, onChange }: { view: ScheduleView; onChange: (v: ScheduleView) => void }) {
   return (
-    <div role="group" aria-label="Kiểu hiển thị lịch thi đấu" className="flex flex-wrap gap-1 rounded-3xl bg-slate-100 p-1 sm:rounded-full">
+    <div role="group" aria-label="Kiểu hiển thị lịch thi đấu" className="atlas-toggle flex flex-wrap gap-1 p-1">
       {SCHEDULE_VIEWS.map(({ id, label, icon: Icon }) => (
         <button key={id} type="button" aria-pressed={view === id} onClick={() => onChange(id)}
-          className={`flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-bold transition-colors cursor-pointer ${view === id ? "bg-black text-white shadow" : "text-slate-600 hover:text-black"}`}>
+          className="atlas-choice flex min-h-11 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-bold transition-colors">
           <Icon className="w-4 h-4" aria-hidden />{label}
         </button>
       ))}
@@ -51,7 +51,7 @@ function Unscheduled({ matches }: { matches: Match[] }) {
   if (!list.length) return null;
   return (
     <section className="mt-8">
-      <h3 className="mb-3 text-sm font-bold uppercase tracking-wide text-slate-500">Chưa xếp lịch ({list.length})</h3>
+      <h3 className="atlas-muted mb-3 text-sm font-bold uppercase tracking-wide">Chưa xếp lịch ({list.length})</h3>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{list.map((m) => <MatchCard key={m.id} m={m} />)}</div>
     </section>
   );
@@ -60,15 +60,15 @@ function Unscheduled({ matches }: { matches: Match[] }) {
 /** Theo giờ: mỗi khung giờ một hàng thẻ trận. */
 export function TimeView({ matches }: { matches: Match[] }) {
   const slots = groupBySlot(matches);
-  if (!matches.length) return <EmptyState icon={<CalendarClock className="w-10 h-10" />} title="Chưa có trận nào" />;
+  if (!matches.length) return <div className="atlas-empty"><EmptyState icon={<CalendarClock className="w-10 h-10" />} title="Chưa có trận nào" /></div>;
   return (
     <>
       <ol className="space-y-8">
         {slots.map(([time, ms]) => (
           <li key={time}>
             <h3 className="mb-3 flex items-center gap-3">
-              <span className="tabular rounded-full bg-black px-3 py-1 text-sm font-bold text-white">{fmtTime(time)}</span>
-              <span className="h-px flex-1 bg-slate-200" aria-hidden />
+              <span className="atlas-filter tabular rounded-full border px-3 py-1 text-sm font-bold">{fmtTime(time)}</span>
+              <span className="h-px flex-1 bg-(--atlas-line)" aria-hidden />
             </h3>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {[...ms].sort((a, b) => (a.court ?? 99) - (b.court ?? 99)).map((m) => <MatchCard key={m.id} m={m} />)}
@@ -86,7 +86,7 @@ export function CourtView({ matches, courts }: { matches: Match[]; courts: numbe
   const slots = groupBySlot(matches);
   const maxCourt = Math.max(courts, ...matches.map((m) => m.court ?? 0));
   const cols = Array.from({ length: maxCourt }, (_, i) => i + 1);
-  if (!slots.length) return <EmptyState icon={<LayoutGrid className="w-10 h-10" />} title="Chưa có trận nào được xếp sân" />;
+  if (!slots.length) return <div className="atlas-empty"><EmptyState icon={<LayoutGrid className="w-10 h-10" />} title="Chưa có trận nào được xếp sân" /></div>;
   return (
     <>
       <div className="-mx-4 overflow-x-auto px-4 pb-2" tabIndex={0} role="region" aria-label="Lịch theo sân, cuộn ngang để xem các sân">
@@ -94,9 +94,9 @@ export function CourtView({ matches, courts }: { matches: Match[]; courts: numbe
           <caption className="sr-only">Lịch thi đấu theo sân và khung giờ</caption>
           <thead>
             <tr>
-              <th scope="col" className="w-20 text-left text-xs font-bold uppercase text-slate-500">Giờ</th>
+              <th scope="col" className="atlas-muted w-20 text-left text-xs font-bold uppercase">Giờ</th>
               {cols.map((c) => (
-                <th key={c} scope="col" className="min-w-56 rounded-xl bg-black px-3 py-2 text-left text-white">
+                <th key={c} scope="col" className="atlas-filter min-w-56 rounded-xl border px-3 py-2 text-left">
                   <span className="inline-flex items-center gap-1.5"><MapPin className="w-4 h-4 text-red-500" aria-hidden />Sân {c}</span>
                 </th>
               ))}
@@ -105,15 +105,15 @@ export function CourtView({ matches, courts }: { matches: Match[]; courts: numbe
           <tbody>
             {slots.map(([time, ms]) => (
               <tr key={time}>
-                <th scope="row" className="tabular align-top pt-3 text-left font-bold text-slate-900">
+                <th scope="row" className="tabular align-top pt-3 text-left font-bold">
                   {vnTime.format(new Date(time))}
-                  <span className="block text-[11px] font-normal text-slate-400">{dayKey(time).slice(5).split("-").reverse().join("/")}</span>
+                  <span className="atlas-muted block text-[11px] font-normal">{dayKey(time).slice(5).split("-").reverse().join("/")}</span>
                 </th>
                 {cols.map((c) => {
                   const m = ms.find((x) => x.court === c);
                   return (
                     <td key={c} className="align-top">
-                      {m ? <MatchCard m={m} /> : <div className="h-full min-h-20 rounded-2xl border border-dashed border-slate-200" aria-label="Sân trống" />}
+                      {m ? <MatchCard m={m} /> : <div className="h-full min-h-20 rounded-2xl border border-dashed border-(--atlas-control-line)" aria-label="Sân trống" />}
                     </td>
                   );
                 })}
@@ -132,7 +132,7 @@ function Team({ m, side }: { m: Match; side: "a" | "b" }) {
   const won = m.winner === side;
   return (
     <span className={`inline-flex items-center gap-1.5 ${won ? "font-bold text-slate-900" : s ? "text-slate-700" : "italic text-slate-400"}`}>
-      {won && <Check className="w-4 h-4 text-red-600" aria-label="Thắng" />}
+      {won && <Check className="w-4 h-4 text-primary" aria-label="Thắng" />}
       {s?.name ?? "Chờ đội thắng"}{s?.disqualified && <DqBadge />}
     </span>
   );
@@ -140,7 +140,7 @@ function Team({ m, side }: { m: Match; side: "a" | "b" }) {
 
 /** Dạng bảng: mọi trận (vòng bảng + loại trực tiếp); màn hẹp chuyển sang thẻ. */
 export function AllMatchesTable({ matches }: { matches: Match[] }) {
-  if (!matches.length) return <EmptyState icon={<Table2 className="w-10 h-10" />} title="Chưa có trận nào" />;
+  if (!matches.length) return <div className="atlas-empty"><EmptyState icon={<Table2 className="w-10 h-10" />} title="Chưa có trận nào" /></div>;
   // Trận chưa xếp lịch xuống cuối. So chuỗi ISO bằng < / > (localeCompare xếp ký tự đặc biệt trước chữ số).
   const rows = [...matches].sort((a, b) => {
     if (!a.scheduledAt || !b.scheduledAt) return Number(!a.scheduledAt) - Number(!b.scheduledAt);
@@ -148,7 +148,7 @@ export function AllMatchesTable({ matches }: { matches: Match[] }) {
   });
   return (
     <>
-      <div className="hidden overflow-x-auto rounded-2xl border border-slate-100 bg-white shadow-sm md:block">
+      <div className="hidden overflow-x-auto rounded-2xl border border-slate-100 bg-surface shadow-sm md:block">
         <table className="w-full text-sm">
           <caption className="sr-only">Toàn bộ trận đấu: giờ, sân, nội dung, đội, tỉ số, trạng thái</caption>
           <thead className="whitespace-nowrap bg-slate-50 text-left text-xs font-bold uppercase tracking-wide text-slate-500">
@@ -166,7 +166,7 @@ export function AllMatchesTable({ matches }: { matches: Match[] }) {
             {rows.map((m) => (
               <tr key={m.id} className={`border-t border-slate-100 ${m.status === "live" ? "bg-red-50/60" : ""}`}>
                 <td className="tabular whitespace-nowrap px-4 py-3 font-semibold text-slate-900">{m.scheduledAt ? fmtTime(m.scheduledAt) : "—"}</td>
-                <td className="whitespace-nowrap py-3 pr-3">{m.court ? <span className="inline-flex items-center whitespace-nowrap rounded-full bg-slate-900 px-2.5 py-0.5 text-xs font-bold text-white">Sân {m.court}</span> : <span className="text-slate-400">—</span>}</td>
+                <td className="whitespace-nowrap py-3 pr-3">{m.court ? <span className="inline-flex items-center whitespace-nowrap rounded-full bg-surface-2 px-2.5 py-0.5 text-xs font-bold text-fg">Sân {m.court}</span> : <span className="text-slate-400">—</span>}</td>
                 <td className="py-3 pr-3 text-xs text-slate-500">{matchTitle(m)}</td>
                 <td className="py-3 pr-3"><Team m={m} side="a" /></td>
                 <td className="tabular py-3 pr-3 text-center font-semibold">{scoreLine(m) || "—"}</td>
@@ -179,7 +179,7 @@ export function AllMatchesTable({ matches }: { matches: Match[] }) {
       </div>
       <ol className="space-y-3 md:hidden">
         {rows.map((m) => (
-          <li key={m.id} className={`rounded-2xl border bg-white p-4 shadow-sm ${m.status === "live" ? "border-red-300 ring-2 ring-red-100" : "border-slate-100"}`}>
+          <li key={m.id} className={`rounded-2xl border bg-surface p-4 shadow-sm ${m.status === "live" ? "border-red-300 ring-2 ring-red-100" : "border-slate-100"}`}>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
               <span>{matchTitle(m)}</span>
               <StatusBadge status={m.status} called={Boolean(m.calledAt)} />

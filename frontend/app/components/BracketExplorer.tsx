@@ -36,12 +36,12 @@ const sideName = (s: Side | null, fallback: string) => s?.name ?? fallback;
 export function BracketViewToggle({ view, onChange }: { view: BracketView; onChange: (v: BracketView) => void }) {
   const opt = (v: BracketView, label: string, Icon: typeof GitBranch) => (
     <button type="button" aria-pressed={view === v} onClick={() => onChange(v)}
-      className={`flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-bold transition-colors cursor-pointer ${view === v ? "bg-black text-white shadow" : "text-slate-600 hover:text-black"}`}>
+      className="atlas-choice flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-sm font-bold transition-colors">
       <Icon className="w-4 h-4" aria-hidden />{label}
     </button>
   );
   return (
-    <div role="group" aria-label="Kiểu hiển thị cây thi đấu" className="flex gap-1 rounded-full bg-slate-100 p-1">
+    <div role="group" aria-label="Kiểu hiển thị cây thi đấu" className="atlas-toggle flex gap-1 p-1">
       {opt("tree", "Dạng cây", GitBranch)}
       {opt("table", "Dạng bảng", Table2)}
     </div>
@@ -50,7 +50,7 @@ export function BracketViewToggle({ view, onChange }: { view: BracketView; onCha
 
 export function BracketExplorer({ bracket, view }: { bracket: Bracket; view: BracketView }) {
   if (!bracket.rounds.length) {
-    return <EmptyState icon={<GitBranch className="w-10 h-10" />} title="Chưa có cây thi đấu" desc="Cây loại trực tiếp sẽ xuất hiện khi Ban tổ chức tạo nhánh sau vòng bảng." />;
+    return <div className="atlas-empty"><EmptyState icon={<GitBranch className="w-10 h-10" />} title="Chưa có cây thi đấu" desc="Cây loại trực tiếp sẽ xuất hiện khi Ban tổ chức tạo nhánh sau vòng bảng." /></div>;
   }
   return (
     <div className="space-y-4">
@@ -64,7 +64,7 @@ function ThirdPlace({ match }: { match: Match }) {
   const winner = match.winner ? match[match.winner] : null;
   const loser = match.winner ? match[match.winner === "a" ? "b" : "a"] : null;
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-4" aria-label="Tranh hạng Ba–Tư">
+    <section className="rounded-2xl border border-slate-200 bg-surface p-4" aria-label="Tranh hạng Ba–Tư">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 font-bold text-slate-900"><Medal className="h-5 w-5 text-primary" aria-hidden />Tranh hạng Ba–Tư</h3>
         <StatusBadge status={match.status} called={Boolean(match.calledAt)} />
@@ -119,17 +119,17 @@ function Tree({ bracket }: { bracket: Bracket }) {
     <div className="-mx-4 overflow-x-auto px-4 pb-4" tabIndex={0} role="region" aria-label="Cây thi đấu loại trực tiếp, cuộn ngang để xem hết các vòng">
       <div className="relative" style={{ width, height: height + HEAD }}>
         {rounds.map((r, ri) => (
-          <h3 key={r.round} className="headline absolute text-lg text-slate-900" style={{ left: colX(ri), top: 0, width: W }}>
-            <span className="text-primary">/</span> {r.label}
+          <h3 key={r.round} className="headline absolute text-lg" style={{ left: colX(ri), top: 0, width: W }}>
+            <span className="atlas-alert">/</span> {r.label}
           </h3>
         ))}
-        <h3 className="headline absolute text-lg text-slate-900" style={{ left: colX(rounds.length), top: 0, width: W }}>
-          <span className="text-primary">/</span> Vô địch
+        <h3 className="headline absolute text-lg" style={{ left: colX(rounds.length), top: 0, width: W }}>
+          <span className="atlas-alert">/</span> Vô địch
         </h3>
 
         <svg className="pointer-events-none absolute left-0" style={{ top: HEAD }} width={width} height={height} aria-hidden>
-          {paths.filter((p) => !p.won).map((p, k) => <path key={`n${k}`} d={p.d} fill="none" stroke="#cbd5e1" strokeWidth={2} />)}
-          {paths.filter((p) => p.won).map((p, k) => <path key={`w${k}`} d={p.d} fill="none" stroke="#dc2626" strokeWidth={3} />)}
+          {paths.filter((p) => !p.won).map((p, k) => <path key={`n${k}`} d={p.d} fill="none" stroke="var(--color-slate-400)" strokeWidth={2} />)}
+          {paths.filter((p) => p.won).map((p, k) => <path key={`w${k}`} d={p.d} fill="none" stroke="var(--color-primary)" strokeWidth={3} />)}
         </svg>
 
         <ol>
@@ -140,7 +140,7 @@ function Tree({ bracket }: { bracket: Bracket }) {
             </li>
           )))}
           <li className="absolute" style={{ left: colX(rounds.length), top: HEAD + top(rounds.length - 1, 0), width: W, height: H }}>
-            <div className={`flex h-full items-center gap-3 rounded-2xl p-4 ${champion ? "bg-black text-white" : "border-2 border-dashed border-slate-200 bg-white text-slate-400"}`}>
+            <div className={`flex h-full items-center gap-3 rounded-2xl p-4 ${champion ? "atlas-band" : "border-2 border-dashed border-slate-200 bg-surface text-slate-400"}`}>
               <Trophy className={`w-8 h-8 shrink-0 ${champion ? "text-red-500" : ""}`} aria-hidden />
               <div className="min-w-0">
                 <p className="text-xs font-bold uppercase tracking-wider">{champion ? "Nhà vô địch" : "Chưa xác định"}</p>
@@ -164,7 +164,7 @@ function TreeCard({ m, no, roundLabel, tbdA, tbdB }: { m: Match; no?: number; ro
     return (
       <div className={`flex items-center justify-between gap-2 rounded-lg px-2 py-1 ${won ? "bg-red-50 font-bold text-slate-900" : "text-slate-700"}`}>
         <span className="flex min-w-0 items-center gap-1.5">
-          {won ? <Check className="w-3.5 h-3.5 shrink-0 text-red-600" aria-label="Thắng" /> : <span className="w-3.5 shrink-0" aria-hidden />}
+          {won ? <Check className="w-3.5 h-3.5 shrink-0 text-primary" aria-label="Thắng" /> : <span className="w-3.5 shrink-0" aria-hidden />}
           <span className={`truncate ${s ? "" : "italic text-slate-400"}`}>{sideName(s, bye ? "—" : tbd)}</span>
           {s?.disqualified && <DqBadge />}
         </span>
@@ -179,11 +179,11 @@ function TreeCard({ m, no, roundLabel, tbdA, tbdB }: { m: Match; no?: number; ro
     : `${roundLabel}, trận ${no}: ${sideName(m.a, tbdA)} gặp ${sideName(m.b, tbdB)}. ${m.court ? `Sân ${m.court}. ` : ""}${m.scheduledAt ? `${fmtTime(m.scheduledAt)}. ` : ""}${m.games.length ? `Tỉ số ${scoreLine(m)}.` : ""}`;
   return (
     <article aria-label={label}
-      className={`flex h-full flex-col justify-between rounded-2xl border bg-white p-2 shadow-sm ${live ? "border-red-400 ring-2 ring-red-100" : "border-slate-200"} ${bye ? "opacity-60" : ""}`}>
+      className={`flex h-full flex-col justify-between rounded-2xl border bg-surface p-2 shadow-sm ${live ? "border-red-400 ring-2 ring-red-100" : "border-slate-200"} ${bye ? "opacity-60" : ""}`}>
       <div className="flex items-center justify-between gap-2 px-1 text-[11px] text-slate-500">
         <span className="flex min-w-0 items-center gap-1.5 truncate">
           {!bye && <span className="font-bold text-slate-900">Trận {no}</span>}
-          {m.court ? <span className="inline-flex items-center gap-0.5 rounded-full bg-slate-900 px-1.5 py-px font-bold text-white"><MapPin className="w-3 h-3" aria-hidden />Sân {m.court}</span> : null}
+          {m.court ? <span className="inline-flex items-center gap-0.5 rounded-full bg-surface-2 px-1.5 py-px font-bold text-fg"><MapPin className="w-3 h-3" aria-hidden />Sân {m.court}</span> : null}
           {m.scheduledAt && <span className="tabular truncate">{fmtTime(m.scheduledAt)}</span>}
         </span>
         <StatusBadge status={m.status} called={Boolean(m.calledAt)} />
@@ -203,7 +203,7 @@ function TableView({ bracket }: { bracket: Bracket }) {
     const won = m.winner === side;
     return (
       <span className={`inline-flex items-center gap-1.5 ${won ? "font-bold text-slate-900" : s ? "text-slate-700" : "italic text-slate-400"}`}>
-        {won && <Check className="w-4 h-4 text-red-600" aria-label="Thắng" />}
+        {won && <Check className="w-4 h-4 text-primary" aria-label="Thắng" />}
         {sideName(s, tbd)}{s?.disqualified && <DqBadge />}
       </span>
     );
@@ -212,7 +212,7 @@ function TableView({ bracket }: { bracket: Bracket }) {
   return (
     <>
       {/* Màn hình rộng: bảng */}
-      <div className="hidden overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm md:block">
+      <div className="hidden overflow-hidden rounded-2xl border border-slate-100 bg-surface shadow-sm md:block">
         <table className="w-full text-sm">
           <caption className="sr-only">Các trận loại trực tiếp: sân, giờ, tỉ số</caption>
           <thead className="bg-slate-50 text-left text-xs font-bold uppercase tracking-wide text-slate-500">
@@ -235,7 +235,7 @@ function TableView({ bracket }: { bracket: Bracket }) {
                 <td className="py-3 pr-3">{team(m, "a", feeder(ri, i, "a"))}</td>
                 <td className="tabular py-3 pr-3 text-center font-semibold">{scoreLine(m) || "—"}</td>
                 <td className="py-3 pr-3">{team(m, "b", feeder(ri, i, "b"))}</td>
-                <td className="py-3 pr-3">{m.court ? <span className="rounded-full bg-slate-900 px-2.5 py-0.5 text-xs font-bold text-white">Sân {m.court}</span> : <span className="text-slate-400">—</span>}</td>
+                <td className="py-3 pr-3">{m.court ? <span className="rounded-full bg-surface-2 px-2.5 py-0.5 text-xs font-bold text-fg">Sân {m.court}</span> : <span className="text-slate-400">—</span>}</td>
                 <td className="tabular py-3 pr-3 text-slate-600">{m.scheduledAt ? fmtTime(m.scheduledAt) : "—"}</td>
                 <td className="py-3 pr-4"><StatusBadge status={m.status} called={Boolean(m.calledAt)} /></td>
               </tr>
@@ -247,7 +247,7 @@ function TableView({ bracket }: { bracket: Bracket }) {
       {/* Màn hình hẹp: thẻ (không cuộn ngang) */}
       <ol className="space-y-3 md:hidden">
         {rows.map(({ r, m, ri, i }) => (
-          <li key={m.id} className={`rounded-2xl border bg-white p-4 shadow-sm ${m.status === "live" ? "border-red-300 ring-2 ring-red-100" : "border-slate-100"}`}>
+          <li key={m.id} className={`rounded-2xl border bg-surface p-4 shadow-sm ${m.status === "live" ? "border-red-300 ring-2 ring-red-100" : "border-slate-100"}`}>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
               <span><strong className="text-slate-900">Trận {no.get(m.id)}</strong> · {r.label}</span>
               <StatusBadge status={m.status} called={Boolean(m.calledAt)} />

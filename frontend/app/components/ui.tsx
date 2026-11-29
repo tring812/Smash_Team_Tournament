@@ -3,13 +3,13 @@
 import { memo, useEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 import { X } from "lucide-react";
 
-/* Bộ UI Red Line dùng chung: thẻ viền mảnh, nút góc gọn, tiêu đề thể thao. */
+/* Thẻ, biểu mẫu và banner dùng chung bảng màu Atlas. */
 
 export function Card({ children, className = "", title, actions, id }: {
   children: ReactNode; className?: string; title?: string; actions?: ReactNode; id?: string;
 }) {
   return (
-    <section id={id} className={`redline-card bg-white rounded-xl border border-slate-200 shadow-sm ${title ? "p-5 sm:p-6" : ""} ${className}`}>
+    <section id={id} className={`atlas-card bg-surface rounded-xl border border-slate-200 shadow-sm ${title ? "p-5 sm:p-6" : ""} ${className}`}>
       {title && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 className="headline text-2xl text-slate-900">{title}</h2>
@@ -21,13 +21,16 @@ export function Card({ children, className = "", title, actions, id }: {
   );
 }
 
-export function PageHeader({ title, desc, actions, eyebrow }: { title: string; desc?: ReactNode; actions?: ReactNode; eyebrow?: string }) {
+export function PageHeader({ title, desc, actions, eyebrow, variant = "plain" }: {
+  title: string; desc?: ReactNode; actions?: ReactNode; eyebrow?: string; variant?: "plain" | "atlas";
+}) {
+  const atlas = variant === "atlas";
   return (
-    <div className="redline-page-header flex flex-wrap items-end justify-between gap-4 py-2">
-      <div className="min-w-0">
-        {eyebrow && <p className="redline-kicker mb-2 text-primary">{eyebrow}</p>}
-        <h1 className="headline break-words text-4xl text-slate-900 sm:text-5xl">{title}</h1>
-        {desc && <p className="text-slate-500 mt-1">{desc}</p>}
+    <div className={`flex flex-wrap items-end justify-between gap-4 ${atlas ? "atlas-page-banner atlas-band theme-fixed" : "atlas-page-header py-2"}`}>
+      <div className="min-w-0 max-w-full">
+        {eyebrow && <p className={`atlas-tag ${atlas ? "mb-3" : "mb-2"}`}>{eyebrow}</p>}
+        <h1 className={atlas ? "atlas-display-title text-balance" : "headline break-words text-4xl text-slate-900 sm:text-5xl"}>{title}</h1>
+        {desc && <p className={atlas ? "atlas-band-note mt-3 text-sm leading-6" : "mt-1 text-slate-500"}>{desc}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -36,11 +39,11 @@ export function PageHeader({ title, desc, actions, eyebrow }: { title: string; d
 
 type BtnVariant = "black" | "primary" | "ghost" | "danger" | "outline";
 const BTN: Record<BtnVariant, string> = {
-  black: "bg-black text-white hover:bg-black/85",
-  primary: "bg-primary text-white hover:bg-primary-hover",
+  black: "border border-line bg-surface-2 text-fg hover:border-primary",
+  primary: "bg-primary text-on-primary hover:bg-primary-hover",
   ghost: "bg-slate-100 text-slate-700 hover:bg-slate-200",
-  danger: "bg-white text-red-700 border border-red-200 hover:bg-red-50",
-  outline: "bg-white text-slate-800 border border-slate-200 hover:border-slate-400",
+  danger: "bg-surface text-red-700 border border-red-200 hover:bg-red-50",
+  outline: "bg-surface text-slate-800 border border-slate-200 hover:border-slate-400",
 };
 
 /** Nút thao tác có vùng chạm tối thiểu 44px. */
@@ -55,9 +58,9 @@ export function Button({ variant = "black", loading = false, className = "", chi
 }
 
 export function StatCard({ icon, label, value, tone = "slate" }: { icon: ReactNode; label: string; value: ReactNode; tone?: "red" | "slate" | "green" | "amber" }) {
-  const tones = { red: "bg-red-100 text-red-700", slate: "bg-slate-900 text-white", green: "bg-emerald-100 text-emerald-700", amber: "bg-amber-100 text-amber-700" };
+  const tones = { red: "bg-red-100 text-red-700", slate: "bg-surface-2 text-fg", green: "bg-emerald-100 text-emerald-700", amber: "bg-amber-100 text-amber-700" };
   return (
-    <div className="redline-card bg-white rounded-xl p-5 shadow-sm border border-slate-200 flex items-center gap-4 hover:shadow-md transition-shadow">
+    <div className="atlas-card bg-surface rounded-xl p-5 shadow-sm border border-slate-200 flex items-center gap-4 hover:shadow-md transition-shadow">
       <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${tones[tone]}`} aria-hidden>{icon}</div>
       <div className="min-w-0">
         <p className="text-sm font-medium text-slate-500">{label}</p>
@@ -70,7 +73,7 @@ export function StatCard({ icon, label, value, tone = "slate" }: { icon: ReactNo
 export function EmptyState({ icon, title, desc, action }: { icon?: ReactNode; title: string; desc?: string; action?: ReactNode }) {
   return (
     <div className="text-center py-10 px-6">
-      {icon && <div className="flex justify-center mb-3 text-slate-300" aria-hidden>{icon}</div>}
+      {icon && <div className="flex justify-center mb-3 text-slate-400" aria-hidden>{icon}</div>}
       <p className="font-bold text-slate-700">{title}</p>
       {desc && <p className="text-sm text-slate-500 mt-1">{desc}</p>}
       {action && <div className="mt-4 flex justify-center">{action}</div>}
@@ -111,7 +114,7 @@ function ModalBase({ open, onClose, title, children, maxWidth = "max-w-md" }: {
   return (
     <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" onClick={onClose}>
       <div ref={box} role="dialog" aria-modal="true" aria-label={title}
-        className={`w-full ${maxWidth} bg-white rounded-xl border-t-4 border-primary shadow-2xl p-6 max-h-[90vh] overflow-y-auto animate-fade-up`}
+        className={`w-full ${maxWidth} bg-surface rounded-xl border border-line border-t-4 border-t-primary shadow-2xl p-6 max-h-[90vh] overflow-y-auto animate-fade-up`}
         onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-bold">{title}</h3>
@@ -128,7 +131,7 @@ function ModalBase({ open, onClose, title, children, maxWidth = "max-w-md" }: {
 export const Modal = memo(ModalBase);
 
 export const textInputClass =
-  "w-full min-h-11 px-4 py-2.5 rounded-lg border border-slate-300 bg-slate-50 focus:border-primary focus:ring-2 focus:ring-primary/15 outline-none transition-all text-slate-900";
+  "atlas-field w-full min-h-11 px-4 py-2.5 rounded-lg border focus:ring-2 focus:ring-primary/35 outline-none transition-all";
 
 export function Field({ label, hint, ...p }: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }) {
   return (

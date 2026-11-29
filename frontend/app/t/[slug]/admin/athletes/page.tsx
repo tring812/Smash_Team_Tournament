@@ -62,7 +62,7 @@ export default function AthletesPage() {
             <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
             <label htmlFor="ath-q" className="sr-only">Tìm VĐV</label>
             <input id="ath-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tên, MSSV, SĐT, CLB…" autoComplete="off"
-              className="min-h-11 w-full rounded-xl bg-slate-100 pl-11 pr-4 text-sm outline-none focus:ring-2 focus:ring-black/10" />
+              className="atlas-field min-h-11 w-full rounded-xl border pl-11 pr-4 text-sm outline-none focus:ring-2 focus:ring-primary/35" />
           </div>
         }>
         {list.error && <Notice kind="error">{list.error}</Notice>}
@@ -70,7 +70,7 @@ export default function AthletesPage() {
           <EmptyState icon={<UserRound className="h-10 w-10" />} title={q ? "Không tìm thấy" : "Chưa có VĐV"} desc={q ? undefined : "VĐV được tạo khi nhập danh sách ở Nội dung & VĐV."} />
         ) : (
           <>
-            <div className="-mx-5 hidden overflow-x-auto sm:-mx-6 md:block">
+            <div className="hidden overflow-x-auto rounded-xl md:block">
               <table className="w-full text-sm">
                 <caption className="sr-only">Vận động viên: họ tên, MSSV, SĐT, CLB, nội dung</caption>
                 <thead className="bg-slate-50 text-left text-xs font-bold uppercase tracking-wide text-slate-500">

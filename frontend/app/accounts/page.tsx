@@ -87,7 +87,7 @@ export default function AccountsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Hệ thống" title="Tài khoản"
+      <PageHeader variant="atlas" eyebrow="Hệ thống" title="Tài khoản"
         desc={viewer.role === "admin" ? "Tạo tài khoản cho Ban tổ chức và trọng tài, đặt lại mật khẩu, khoá tài khoản." : "Đổi mật khẩu của bạn."}
         actions={viewer.role === "admin" && (
           <Button variant="primary" onClick={() => setDraft({ username: "", fullName: "", role: "user", password: tempPassword(), refereeOf: [] })}>
@@ -106,13 +106,13 @@ export default function AccountsPage() {
               <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
               <label htmlFor="acc-q" className="sr-only">Tìm tài khoản</label>
               <input id="acc-q" value={q} onChange={(e) => setQ(e.target.value)} maxLength={60} placeholder="Tên hoặc tên đăng nhập…"
-                className="min-h-11 w-full rounded-xl bg-slate-100 pl-11 pr-4 text-sm outline-none focus:ring-2 focus:ring-black/10" />
+                className="atlas-field min-h-11 w-full rounded-xl border pl-11 pr-4 text-sm outline-none focus:ring-2 focus:ring-primary/35" />
             </div>
             <Button type="submit">Tìm</Button>
           </form>
           {list.error && <Notice kind="error">{list.error}</Notice>}
           {!list.data ? <CardSkeleton /> : list.data.length === 0 ? <EmptyState icon={<Users className="w-10 h-10" />} title="Không có tài khoản nào" /> : (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto rounded-xl">
               <table className="w-full text-sm">
                 <caption className="sr-only">Tài khoản: tên, tên đăng nhập, vai trò, trạng thái, lần đăng nhập cuối</caption>
                 <thead className="text-left text-xs font-bold uppercase tracking-wide text-slate-500">
@@ -190,7 +190,7 @@ export default function AccountsPage() {
                       return (
                         <li key={x.id}>
                           <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 hover:bg-slate-50">
-                            <input type="checkbox" checked={on} className="h-4 w-4 accent-black"
+                            <input type="checkbox" checked={on} className="h-4 w-4 accent-primary"
                               onChange={() => setDraft({ ...draft, refereeOf: on ? (draft.refereeOf ?? []).filter((v) => v !== x.id) : [...(draft.refereeOf ?? []), x.id] })} />
                             <span className="min-w-0 truncate">{x.name}</span>
                           </label>

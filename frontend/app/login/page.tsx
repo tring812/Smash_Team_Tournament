@@ -6,7 +6,7 @@ import { Eye, EyeOff, LogIn } from "lucide-react";
 import { api, ApiError, safeNext } from "../lib/api";
 import type { Viewer } from "../lib/types";
 import { CardSkeleton, Notice, textInputClass } from "../components/ui";
-import { RedLineBrand } from "../components/RedLineBrand";
+import { AtlasBrand } from "../components/AtlasBrand";
 
 /**
  * Đăng nhập bằng tài khoản của web giải (do quản trị viên cấp). Không có đăng ký công khai:
@@ -53,15 +53,18 @@ function LoginInner() {
   }
 
   return (
-    <div className="mx-auto grid max-w-4xl overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm md:grid-cols-2">
-      <aside className="theme-fixed redline-panel flex flex-col justify-between gap-8 p-6 text-white sm:p-10">
-        <RedLineBrand />
-        <div><p className="redline-kicker mb-5 text-neutral-300">Sẵn sàng vào sân</p><h2 className="headline text-5xl leading-none sm:text-6xl">Điểm khởi đầu.<br /><span className="text-red-500">Của mọi trận đấu.</span></h2><p className="mt-5 text-sm leading-7 text-neutral-300">Không gian điều hành dành cho Ban tổ chức và trọng tài. Cùng giữ nhịp giải đấu, từ lúc nhận sân đến điểm cuối cùng.</p></div>
-        <span aria-hidden className="redline-checker h-5 w-28 text-white/50" />
+    <div className="atlas-login-panel mx-auto grid max-w-4xl overflow-hidden shadow-sm md:grid-cols-2">
+      <aside className="atlas-band theme-fixed flex flex-col justify-between gap-6 p-6 sm:p-10">
+        <AtlasBrand />
+        <div>
+          <p className="atlas-tag mb-3">Sẵn sàng vào sân</p>
+          <h2 className="atlas-display-title text-balance">Điều hành giải đấu</h2>
+          <p className="atlas-band-note mt-4 text-sm leading-7">Không gian làm việc của Ban tổ chức và trọng tài, từ lúc nhận sân đến điểm cuối cùng.</p>
+        </div>
       </aside>
       <div className="p-6 sm:p-10">
-        <p className="redline-kicker mb-4 text-primary">Ban tổ chức · Trọng tài</p>
-        <h1 className="headline text-3xl text-slate-900">Đăng nhập</h1>
+        <p className="atlas-tag mb-4">Ban tổ chức · Trọng tài</p>
+        <h1 className="text-3xl font-bold tracking-tight text-slate-900">Đăng nhập</h1>
         <p className="mt-1 text-sm text-slate-500">Dành cho Ban tổ chức và trọng tài. Khán giả xem lịch, bảng đấu không cần đăng nhập.</p>
 
         <form onSubmit={submit} className="mt-6 space-y-4" noValidate>
@@ -77,13 +80,13 @@ function LoginInner() {
               <input className={`${textInputClass} pr-12`} type={show ? "text" : "password"} value={password}
                 onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
               <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                className="absolute inset-y-0 right-0 grid w-11 place-items-center text-slate-500 hover:text-black cursor-pointer">
+                 className="absolute inset-y-0 right-0 grid w-11 place-items-center text-slate-500 hover:text-primary cursor-pointer">
                 {show ? <EyeOff className="w-4 h-4" aria-hidden /> : <Eye className="w-4 h-4" aria-hidden />}
               </button>
             </span>
           </label>
           <button type="submit" disabled={busy || !username.trim() || !password}
-            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm font-bold text-white transition-colors hover:bg-primary-hover disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed">
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm font-bold text-on-primary transition-colors hover:bg-primary-hover disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed">
             <LogIn className="w-4 h-4" aria-hidden />{busy ? "Đang đăng nhập…" : "Đăng nhập"}
           </button>
           <p className="text-center text-xs text-slate-500">Quên mật khẩu? Liên hệ quản trị viên để đặt lại.</p>

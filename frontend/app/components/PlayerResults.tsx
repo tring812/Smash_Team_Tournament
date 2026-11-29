@@ -44,7 +44,7 @@ function MatchRow({ m, personKey }: { m: Match; personKey: string }) {
             </span>
           )}
           {(done || m.status === "live") && (
-            <Link href={`/bien-ban/${m.id}`} className="font-semibold text-slate-700 underline underline-offset-2 hover:text-black">Biên bản</Link>
+            <Link href={`/bien-ban/${m.id}`} className="font-semibold text-slate-700 underline underline-offset-2 hover:text-primary">Biên bản</Link>
           )}
         </span>
       </span>
@@ -59,7 +59,7 @@ function AppearanceBlock({ a, personKey }: { a: Appearance; personKey: string })
       <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h4 className="text-sm font-bold text-slate-900">
           {a.category.name}
-          <span className="ml-1.5 rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-500 ring-1 ring-slate-200">{a.category.code}</span>
+          <span className="ml-1.5 rounded-full bg-surface px-2 py-0.5 text-xs font-semibold text-slate-500 ring-1 ring-slate-200">{a.category.code}</span>
         </h4>
         {a.group && (
           <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600">
@@ -85,7 +85,7 @@ function PersonOption({ p, onPick }: { p: Person; onPick: () => void }) {
   return (
     <li>
       <button type="button" onClick={onPick}
-        className="flex w-full min-h-12 cursor-pointer items-center gap-3 rounded-xl bg-white px-3 py-2 text-left ring-1 ring-amber-200 transition-colors hover:ring-amber-500 focus-visible:ring-2 focus-visible:ring-amber-600">
+        className="flex w-full min-h-12 cursor-pointer items-center gap-3 rounded-xl bg-surface px-3 py-2 text-left ring-1 ring-amber-200 transition-colors hover:ring-amber-500 focus-visible:ring-2 focus-visible:ring-amber-600">
         <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-amber-100 text-xs font-bold text-amber-900">{initials(p.name)}</span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-bold text-slate-900">{p.name}</span>
@@ -143,7 +143,7 @@ export function PlayerProfile({ p, standings, highlight, onClear }: {
   const next = nextMatch(p);
   const total = p.appearances.reduce((n, a) => n + a.matches.length, 0);
   return (
-    <section aria-label={`Hồ sơ VĐV ${p.name}`} className="overflow-hidden rounded-2xl bg-white shadow-md ring-2 ring-amber-500">
+    <section aria-label={`Hồ sơ VĐV ${p.name}`} className="overflow-hidden rounded-2xl bg-surface shadow-md ring-2 ring-amber-500">
       <header className="flex flex-wrap items-center gap-3 border-b border-slate-100 p-3 sm:p-4">
         <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-amber-500 text-sm font-bold text-black">{initials(p.name)}</span>
         <div className="min-w-0 flex-1">
@@ -154,7 +154,7 @@ export function PlayerProfile({ p, standings, highlight, onClear }: {
           </p>
         </div>
         {next && (
-          <div className="shrink-0 rounded-xl bg-slate-900 px-3 py-1.5 text-right text-white">
+          <div className="shrink-0 rounded-xl bg-surface-2 px-3 py-1.5 text-right text-fg">
             <span className="block text-[11px] font-semibold uppercase tracking-wide text-white/70">{next.status === "live" ? "Đang đánh" : "Trận tới"}</span>
             <span className="tabular block text-base font-bold">{timeOf(next)}</span>
             <span className="block text-xs text-white/70">{next.court ? `Sân ${next.court}` : "Chưa xếp sân"} · {next.category.code}</span>

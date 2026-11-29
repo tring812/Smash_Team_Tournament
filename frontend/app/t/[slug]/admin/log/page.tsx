@@ -25,7 +25,7 @@ export default function LogPage() {
             {events.data.map((ev) => (
               <li key={ev.id} className="flex flex-wrap items-start gap-x-4 gap-y-1 px-5 py-4 text-sm">
                 <span className="tabular w-28 shrink-0 text-slate-500">{fmtTime(ev.created_at)}</span>
-                <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${TONE[ev.action] ?? "bg-slate-900 text-white"}`}>{ACTION_LABEL[ev.action]}</span>
+                <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${TONE[ev.action] ?? "bg-surface-2 text-fg"}`}>{ACTION_LABEL[ev.action]}</span>
                 {ev.category_code && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-bold">{ev.category_code}</span>}
                 <span className="min-w-0 flex-1 text-slate-700">{describeEvent(ev)}</span>
                 <span className="text-slate-400">— {ev.actor}</span>
