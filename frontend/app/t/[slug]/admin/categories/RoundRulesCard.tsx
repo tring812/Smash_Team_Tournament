@@ -94,7 +94,7 @@ export function RoundRulesCard({ cat, matches }: { cat: Category; matches: Match
     }
   }
 
-  const sel = "min-h-11 w-full rounded-xl bg-slate-100 px-3 text-sm outline-none focus:ring-2 focus:ring-black/10 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60";
+  const sel = "atlas-field min-h-11 w-full cursor-pointer rounded-xl border px-3 text-sm outline-none focus:ring-2 focus:ring-primary/35 disabled:cursor-not-allowed disabled:opacity-60";
   return (
     <Card title={`Luật điểm theo vòng — ${cat.code}`}>
       <p className="-mt-2 mb-4 text-sm text-slate-500">

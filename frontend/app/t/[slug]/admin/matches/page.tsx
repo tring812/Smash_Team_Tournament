@@ -62,10 +62,10 @@ export default function MatchesPage() {
       <NoRefereeHint staff={staff.data} slug={t.slug} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-1 rounded-full bg-slate-100 p-1" role="group" aria-label="Lọc theo trạng thái">
+        <div className="atlas-filter-bar flex flex-wrap gap-1 bg-slate-100 p-1" role="group" aria-label="Lọc theo trạng thái">
           {FILTERS.map((f) => (
             <button key={f.id} type="button" aria-pressed={status === f.id} onClick={() => setStatus(f.id)}
-              className={`min-h-11 rounded-full px-4 text-sm font-bold transition-colors cursor-pointer ${status === f.id ? "bg-black text-white" : "text-slate-600 hover:text-black"}`}>
+              className="atlas-choice min-h-11 cursor-pointer rounded-full px-4 text-sm font-bold transition-colors">
               {f.label}
             </button>
           ))}
@@ -83,7 +83,7 @@ export default function MatchesPage() {
         {!matches.data ? <div className="p-5"><CardSkeleton /></div> : rows.length === 0 ? (
           <EmptyState icon={<Swords className="w-10 h-10" />} title="Không có trận nào" desc="Thử bộ lọc khác, hoặc bốc thăm để tạo trận." />
         ) : (
-          <div className="overflow-x-auto">
+            <div className="overflow-x-auto rounded-xl">
             <table className="w-full text-sm">
               <caption className="sr-only">Danh sách trận</caption>
               <thead className="bg-slate-50 text-left text-xs font-bold uppercase tracking-wide text-slate-500">

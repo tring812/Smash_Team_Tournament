@@ -89,7 +89,7 @@ export default function CourtsPage() {
       {board.error && <p role="alert" className="text-red-700">{board.error}</p>}
       {!b ? <CardSkeleton rows={4} /> : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3">
+          <div className="atlas-filter-bar flex flex-wrap items-center justify-between gap-3 border border-slate-200 bg-surface p-3">
             <div role="group" aria-label="Lọc sân theo trạng thái" className="flex flex-wrap gap-1">
               {([{ id: "all", label: "Tất cả" }, { id: "free", label: "Sân trống" }, { id: "live", label: "Đang đánh" }, { id: "called", label: "Đã gọi" }] as const).map(({ id, label }) => {
                 const count = id === "all" ? b.courts.length : b.courts.filter((c) => courtState(c.current) === id).length;
@@ -106,7 +106,7 @@ export default function CourtsPage() {
               const state = !m ? "free" : m.status === "live" ? "live" : "called";
               return (
                 <article key={c.court} aria-labelledby={`court-${c.court}`}
-                  className={`flex min-w-0 flex-col rounded-xl border border-t-[3px] bg-white p-4 shadow-sm ${state === "live" ? "border-slate-200 border-t-primary" : state === "called" ? "border-slate-200 border-t-amber-500" : "border-slate-200 border-t-emerald-600"}`}>
+                  className={`flex min-w-0 flex-col rounded-xl border border-t-[3px] bg-surface p-4 shadow-sm ${state === "live" ? "border-slate-200 border-t-primary" : state === "called" ? "border-slate-200 border-t-amber-500" : "border-slate-200 border-t-emerald-600"}`}>
                   <header className="mb-3 flex items-center justify-between gap-2">
                     <h2 id={`court-${c.court}`} className="headline flex items-center gap-2 text-2xl">
                       <MapPin className="h-5 w-5 text-primary" aria-hidden />Sân {c.court}

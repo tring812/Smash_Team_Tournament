@@ -1,39 +1,59 @@
 @import "tailwindcss";
 
-/* Red Line: đỏ tín hiệu, đen than, trắng; đường kẻ và ca-rô gợi vạch xuất phát.
-   Vùng thao tác giữ nền sáng; các vùng tối được đánh dấu .theme-fixed. */
+/* Bảng màu Atlas cố định. Các mức slate thấp dùng cho bề mặt và viền, mức cao dùng cho chữ. */
 @theme {
-  --color-primary: #dc2626;
-  --color-primary-hover: #b91c1c;
-  --color-secondary: #0a0a0a;
-  --color-background: #f5f4f1;
-  --color-foreground: #0a0a0a;
+  --color-primary: #ff6975;
+  --color-primary-hover: #ff8c96;
+  --color-secondary: #0c0d10;
+  --color-background: #0c0d10;
+  --color-foreground: #faf9f7;
 
-  /* Token ngữ nghĩa dùng chung (trang trọng tài, MatchViews…). */
-  --color-bg: #f5f4f1;
-  --color-surface: #ffffff;
-  --color-surface-2: #efeeeb;
-  --color-fg: #0a0a0a;
-  --color-muted: #626262;
-  --color-line: #d4d3cf;
-  --color-line-soft: #efeeeb;
-  --color-on-primary: #ffffff;
-  --color-accent: #b91c1c;
-  --color-live: #dc2626;
-  --color-success: #047857;
-  --color-warn: #b45309;
+  --color-bg: #0c0d10;
+  --color-surface: #18191e;
+  --color-surface-2: #24252c;
+  --color-fg: #faf9f7;
+  --color-muted: #bcb7c0;
+  --color-line: #443941;
+  --color-line-soft: #302b33;
+  --color-on-primary: #180507;
+  --color-accent: #ff6975;
+  --color-live: #ff6975;
+  --color-success: #79e2b1;
+  --color-warn: #ffd18b;
 
-  /* Trung tính thay cho xanh slate trên toàn bộ bảng, biểu mẫu và menu. */
-  --color-slate-50: #fafaf9;
-  --color-slate-100: #efeeeb;
-  --color-slate-200: #deddd9;
-  --color-slate-300: #c9c8c3;
-  --color-slate-400: #a3a39e;
-  --color-slate-500: #686863;
-  --color-slate-600: #53534f;
-  --color-slate-700: #3b3b38;
-  --color-slate-800: #262624;
-  --color-slate-900: #171716;
+  --color-slate-50: #202127;
+  --color-slate-100: #2b2931;
+  --color-slate-200: #423841;
+  --color-slate-300: #62515b;
+  --color-slate-400: #9d98a4;
+  --color-slate-500: #bcb7c0;
+  --color-slate-600: #ccc6cf;
+  --color-slate-700: #e1dce4;
+  --color-slate-800: #eee9ee;
+  --color-slate-900: #faf9f7;
+
+  /* Mỗi trạng thái có cặp màu nền/chữ riêng; luôn đi kèm nhãn. */
+  --color-red-50: #321a23;
+  --color-red-100: #47212c;
+  --color-red-200: #69333e;
+  --color-red-300: #c26170;
+  --color-red-700: #ffa0ac;
+  --color-red-800: #ffbac3;
+  --color-amber-50: #2e2318;
+  --color-amber-100: #3c2b1b;
+  --color-amber-200: #675030;
+  --color-amber-300: #967143;
+  --color-amber-700: #ffd18b;
+  --color-amber-800: #ffdfa8;
+  --color-amber-900: #ffebc9;
+  --color-emerald-50: #152b23;
+  --color-emerald-100: #1d382c;
+  --color-emerald-200: #365f4c;
+  --color-emerald-700: #8be6b8;
+  --color-emerald-800: #b2f3ce;
+  --color-sky-50: #152630;
+  --color-sky-200: #365d73;
+  --color-sky-800: #aadcf9;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-barlow), var(--font-inter), sans-serif;
 
@@ -45,30 +65,28 @@
 }
 
 :root {
-  --background: #f5f4f1;
-  --foreground: #0a0a0a;
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 body {
-  background-color: var(--background);
-  color: var(--foreground);
+  background-color: var(--color-background);
+  color: var(--color-foreground);
 }
 
-/* Đặt ngoài lớp tiện ích Tailwind để góc vuông áp dụng cả cho rounded-full và bán kính tuỳ chỉnh. */
-:where(body, body *),
-:where(body, body *)::before,
-:where(body, body *)::after { border-radius: 0; }
+/* Nút nhỏ bo tròn hết; khung và thẻ dùng bán kính riêng. */
+:where(
+  button, [role="button"], input:is([type="button"], [type="submit"], [type="reset"]),
+  a.rounded-full, a.atlas-choice, .atlas-account-avatar, .atlas-tabbar button > span
+) { border-radius: var(--atlas-button-radius); }
 
-::selection { background: #dc2626; color: #fff; }
+:where(.atlas-sidebar a, .atlas-lookup-option, .atlas-account-option) { border-radius: var(--atlas-control-radius); }
+
+::selection { background: var(--color-primary); color: var(--color-on-primary); }
 
 /* Chi tiết nhận diện chỉ trang trí, không dùng thay nhãn trạng thái. */
 .redline-checker {
   background-image: conic-gradient(currentColor 25%, transparent 0 50%, currentColor 0 75%, transparent 0);
   background-size: 16px 16px;
-}
-.redline-panel {
-  background: radial-gradient(ellipse at 90% 100%, #60201b 0, transparent 55%), #111110;
 }
 .redline-kicker {
   display: flex;
@@ -83,19 +101,19 @@ body {
   content: "";
   width: 1.5rem;
   height: 3px;
-  background: #dc2626;
+  background: var(--color-primary);
   flex-shrink: 0;
 }
-.redline-card { border-top: 3px solid #171716; }
-.redline-card:hover { border-top-color: #dc2626; }
-.redline-page-header { border-left: 4px solid #dc2626; padding-left: 1.25rem; }
-.redline-table thead { background: #efeeeb; }
-.redline-table tbody tr:hover { background-color: #fafaf9; }
-.redline-score { border-top: 4px solid #171716; }
-.redline-score[data-serving="true"] { border-color: #dc2626; box-shadow: inset 0 0 0 1px #dc2626; }
-.redline-score:not(:disabled):hover { background: #fafaf9; }
+.atlas-card { border-top: 3px solid var(--color-line); }
+.atlas-card:hover { border-top-color: var(--color-primary); }
+.atlas-page-header { border-left: 3px solid var(--color-primary); border-radius: var(--atlas-control-radius); padding-left: 1.25rem; }
+.atlas-table thead { background: var(--color-slate-100); }
+.atlas-table tbody tr:hover { background-color: var(--color-surface-2); }
+.atlas-score { border-top: 4px solid var(--color-line); border-radius: var(--atlas-control-radius); }
+.atlas-score[data-serving="true"] { border-color: var(--color-primary); box-shadow: inset 0 0 0 1px var(--color-primary); }
+.atlas-score:not(:disabled):hover { background: var(--color-surface-2); }
 
-/* Bố cục Athlonix dùng chữ đứng, giữ font và bảng màu Red Line của ứng dụng. */
+/* Kiểu chữ đứng, gọn cho số liệu tổng quan quản trị. */
 .athlonix-title {
   font-family: var(--font-display);
   font-weight: 800;
@@ -103,13 +121,6 @@ body {
   line-height: 1.04;
   letter-spacing: -0.018em;
 }
-.athlonix-hero-title { font-size: clamp(3rem, 8vw, 6.75rem); }
-.athlonix-section-title { font-size: clamp(2.25rem, 5vw, 4rem); }
-.athlonix-court { background: linear-gradient(135deg, #171716 0%, #451a18 60%, #a8221e 120%); }
-.athlonix-featured { background: linear-gradient(135deg, #1b1b1b 35%, #3d1a18 100%); }
-.athlonix-cta { background: radial-gradient(ellipse at 50% 0%, #541a18, #0a0a0a 72%); }
-.athlonix-wordmark { font-size: clamp(3rem, 16vw, 14rem); line-height: .9; }
-.athlonix-admin-banner { background: radial-gradient(ellipse at 100% 0%, #55201c, transparent 68%), #121211; }
 
 /* Nền chỉ trượt khi có phép đo; trước khi chạy JavaScript, mục đang chọn vẫn có nền riêng. */
 .site-nav-item { color: var(--color-slate-700); }
@@ -128,15 +139,15 @@ body {
 .redline-court-art { filter: drop-shadow(0 24px 36px #0008); }
 
 /* Khu điều hành ưu tiên mật độ thông tin thay vì tiêu đề lớn kiểu trang giới thiệu. */
-.admin-workspace .redline-page-header { padding-left: 1rem; }
-.admin-workspace .redline-page-header h1 { font-size: clamp(1.75rem, 3vw, 2.5rem); line-height: 1.1; }
-.admin-workspace .redline-page-header p { font-size: 0.8125rem; line-height: 1.6; }
-.admin-workspace .redline-page-header .redline-kicker { font-size: 0.625rem; }
-.admin-workspace .redline-card { border-top-width: 1px; }
-.admin-workspace .redline-card h2 { font-family: var(--font-sans); font-size: 0.9375rem; font-style: normal; text-transform: none; letter-spacing: -0.015em; }
+.admin-workspace .atlas-page-header { padding-left: 1rem; }
+.admin-workspace .atlas-page-header h1 { font-size: clamp(1.75rem, 3vw, 2.5rem); line-height: 1.1; }
+.admin-workspace .atlas-page-header p { font-size: 0.8125rem; line-height: 1.6; }
+.admin-workspace .atlas-page-header .atlas-tag { font-size: 0.625rem; }
+.admin-workspace .atlas-card { border-top-width: 1px; }
+.admin-workspace .atlas-card h2 { font-size: 0.9375rem; letter-spacing: -0.015em; }
 .admin-workspace summary::-webkit-details-marker { display: none; }
 
-:focus-visible { outline: 3px solid #dc2626; outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
@@ -163,31 +174,21 @@ body {
   size-adjust: 76.49%;
 }
 
-/* Tiêu đề kiểu thể thao (hero, tên vòng đấu): Barlow Condensed nghiêng, in hoa. */
+/* Kiểu chữ Atlas cho tiêu đề, kể cả bảng và nhánh đấu. */
 .headline {
-  font-family: var(--font-display);
-  font-style: italic;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.01em;
+  font-family: var(--font-sans);
+  font-weight: 700;
+  letter-spacing: -.035em;
 }
 
 ::-webkit-scrollbar { width: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #fca5a5; border-radius: 0; }
+::-webkit-scrollbar-thumb { background: #fca5a5; border-radius: var(--atlas-button-radius); }
 ::-webkit-scrollbar-thumb:hover { background: #dc2626; }
 
 /* iOS safe area (giống web CLB) */
 .pt-safe { padding-top: env(safe-area-inset-top, 0px); }
 .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
-
-/* Giao diện chỉ có bản SÁNG (đã bỏ chế độ Tối). `.theme-fixed` đánh dấu vùng nền tối cố ý
-   (sidebar quản trị, chân trang, banner, màn hình TV). */
-
-/* Chữ phụ `text-slate-400` (2,6:1 trên nền trắng) không đạt WCAG AA → dùng slate-500 (≈4,7:1).
-   Vùng nền tối cố định (sidebar, chân trang, TV) giữ slate-400 vì ở đó nó đã đủ tương phản. */
-.text-slate-400 { color: var(--color-slate-500); }
-:is(.theme-fixed.text-slate-400, .theme-fixed .text-slate-400) { color: var(--color-slate-400); }
 
 /* Thanh tab đáy trên điện thoại (SiteNav) che phần cuối trang → chừa chỗ bằng đúng chiều cao thanh. */
 @media (max-width: 767.98px) {

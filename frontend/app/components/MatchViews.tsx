@@ -6,7 +6,7 @@ import { DqBadge, EmptyState } from "./ui";
 /* Huy hiệu trạng thái luôn có chữ, không chỉ dựa vào màu. */
 const STATUS: Record<MatchStatus, { label: string; cls: string }> = {
   pending: { label: "Chờ xếp", cls: "bg-slate-100 text-slate-600" },
-  scheduled: { label: "Sắp đánh", cls: "bg-slate-900 text-white" },
+  scheduled: { label: "Sắp đánh", cls: "bg-surface-2 text-fg" },
   live: { label: "Đang đánh", cls: "bg-red-600 text-white" },
   finished: { label: "Kết thúc", cls: "bg-emerald-50 text-emerald-700" },
   walkover: { label: "Bỏ cuộc", cls: "bg-amber-50 text-amber-800" },
@@ -48,7 +48,7 @@ export function MatchCard({ m, compact = false }: { m: Match; compact?: boolean 
   };
   return (
     <article aria-label={`${matchTitle(m)}: ${m.a?.name ?? "?"} gặp ${m.b?.name ?? "?"}`}
-      className={`redline-card bg-white rounded-xl border p-4 shadow-sm transition-shadow hover:shadow-md ${m.status === "live" ? "border-red-300 border-t-primary ring-2 ring-red-100" : m.calledAt ? "border-amber-300 border-t-amber-500 ring-2 ring-amber-100" : "border-slate-200"} ${m.status === "cancelled" ? "opacity-60" : ""}`}>
+      className={`atlas-card bg-surface rounded-xl border p-4 shadow-sm transition-shadow hover:shadow-md ${m.status === "live" ? "border-red-300 border-t-primary ring-2 ring-red-100" : m.calledAt ? "border-amber-300 border-t-amber-500 ring-2 ring-amber-100" : "border-slate-200"} ${m.status === "cancelled" ? "opacity-60" : ""}`}>
       {!compact && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
             <span className="font-bold uppercase tracking-wide">{matchTitle(m)}</span>
@@ -57,7 +57,7 @@ export function MatchCard({ m, compact = false }: { m: Match; compact?: boolean 
             <span className="tabular">{fmtTime(m.scheduledAt)}</span>
             <StatusBadge status={m.status} called={Boolean(m.calledAt)} />
             {["live", "finished"].includes(m.status) && (
-              <Link href={`/bien-ban/${m.id}`} className="inline-flex min-h-6 items-center font-semibold text-slate-700 underline underline-offset-2 hover:text-black"
+              <Link href={`/bien-ban/${m.id}`} className="inline-flex min-h-6 items-center font-semibold text-slate-700 underline underline-offset-2 hover:text-primary"
                 aria-label={`Xem biên bản trận ${m.a?.name ?? "?"} gặp ${m.b?.name ?? "?"}`}>Biên bản</Link>
             )}
           </span>
@@ -74,13 +74,13 @@ export function StandingsTables({ groups, highlight, single = false }: { groups:
   return (
     <div className={`grid gap-4 ${single ? "" : "md:grid-cols-2"}`}>
       {groups.map((g) => (
-        <section key={g.groupId} id={`g-${g.groupId}`} className="scroll-mt-28 overflow-hidden bg-white rounded-xl border border-slate-200 shadow-sm">
+        <section key={g.groupId} id={`g-${g.groupId}`} className="scroll-mt-28 overflow-hidden bg-surface rounded-xl border border-slate-200 shadow-sm">
           <h3 className="theme-fixed flex items-center justify-between border-l-4 border-primary bg-black px-4 py-3 text-white">
             <span className="headline text-xl">Bảng <span className="text-red-500">{g.name}</span></span>
             {g.complete && <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-bold">Đã xong</span>}
           </h3>
           <div className="overflow-x-auto">
-            <table className="redline-table w-full text-sm">
+            <table className="atlas-table w-full text-sm">
               <caption className="sr-only">Bảng xếp hạng bảng {g.name}</caption>
               <thead className="text-xs text-slate-500">
                 <tr>

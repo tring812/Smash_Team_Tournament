@@ -40,13 +40,13 @@ export default function TvPage() {
     return { courts: Array.from({ length: n }, (_, i) => ({ court: i + 1, m: onCourt(i + 1) })), upcoming: waiting.slice(0, 8) };
   }, [matches.data, t.data?.courts, patch]);
 
-  if (t.error) return <div className="grid min-h-dvh place-items-center bg-neutral-950 text-xl text-white"><p role="alert">{t.error}</p></div>;
+  if (t.error) return <main id="main" className="atlas-screen theme-fixed grid min-h-dvh place-items-center p-6 text-xl"><p role="alert">{t.error}</p></main>;
   const cols = courts.length <= 2 ? "lg:grid-cols-2" : courts.length <= 4 ? "lg:grid-cols-2" : courts.length <= 6 ? "lg:grid-cols-3" : "lg:grid-cols-4";
 
   return (
-    <div className="theme-fixed min-h-dvh bg-neutral-950 text-white" style={{ colorScheme: "dark" }}>
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b-4 border-red-600 px-6 py-4">
-        <div className="min-w-0 flex-1"><p className="redline-kicker mb-2 text-neutral-400">Red Line · Smash Team</p><h1 className="headline truncate text-3xl lg:text-5xl">{t.data?.name ?? "…"}</h1></div>
+    <div className="atlas-screen theme-fixed min-h-dvh" style={{ colorScheme: "dark" }}>
+      <header className="atlas-band flex flex-wrap items-center justify-between gap-4 rounded-b-2xl border-b border-white/15 px-6 py-4">
+        <div className="min-w-0 flex-1"><p className="atlas-tag mb-2">Smash Team · Màn hình thi đấu</p><h1 className="atlas-display-title">{t.data?.name ?? "…"}</h1></div>
         <div className="flex flex-wrap items-center gap-4">
           <span className={`flex items-center gap-2 text-sm font-semibold ${live ? "text-emerald-400" : "text-neutral-400"}`}>
             <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${live ? "animate-pulse bg-emerald-400" : "bg-neutral-500"}`} />
@@ -60,7 +60,7 @@ export default function TvPage() {
         </div>
       </header>
 
-      <main className={`grid gap-4 p-4 sm:grid-cols-2 ${cols}`} aria-live="polite">
+      <main id="main" className={`grid gap-4 p-4 sm:grid-cols-2 ${cols}`} aria-live="polite">
         {courts.map(({ court, m }) => {
           const called = Boolean(m && m.status !== "live");
           const last = m?.games[m.games.length - 1];
@@ -95,7 +95,7 @@ export default function TvPage() {
       </main>
 
       {upcoming.length > 0 && (
-        <footer className="border-t border-white/10 px-6 py-4">
+        <footer className="rounded-t-2xl border-t border-white/10 px-6 py-4">
           <h2 className="mb-2 text-sm font-bold uppercase tracking-widest text-neutral-400">Trận sắp tới</h2>
           <ol className="grid gap-x-8 gap-y-2 text-lg md:grid-cols-2">
             {upcoming.map((m) => (

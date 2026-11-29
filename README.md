@@ -327,7 +327,7 @@ cd backend && TEST_PG_HOST=localhost TEST_PG_PORT=5433 TEST_PG_DB=tournament_tes
 
 `TEST_PG_DB` phải chứa chữ `test` (DB bị xoá sạch). Frontend: `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`. CI (`.github/workflows/ci.yml`) chạy các bước trên cho cả hai phía cùng `npm audit`.
 
-Chạy `npm test` từ thư mục `frontend` để kiểm tra quy tắc ghi điểm / xác nhận kết quả, thành phần Red Line, thống kê admin, cơ chế tải dữ liệu và tương thích API bảng đấu. Lệnh tự tìm các bài kiểm thử bằng `node --test`, dùng TypeScript đã cài và không thêm thư viện.
+Chạy `npm test` từ thư mục `frontend` để kiểm tra quy tắc ghi điểm / xác nhận kết quả, thành phần giao diện Atlas, thống kê admin, cơ chế tải dữ liệu và tương thích API bảng đấu. Lệnh tự tìm các bài kiểm thử bằng `node --test`, dùng TypeScript đã cài và không thêm thư viện.
 
 <sub>[↑ Back to contents](#contents)</sub>
 

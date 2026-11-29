@@ -64,7 +64,7 @@ function Block({ match, block, index, latest, score, pending, autoScroll, print,
   const name = (s: Slot) => (doubles ? slotName(match, s) : match[s[0] as "a" | "b"]?.name ?? s);
 
   return (
-    <section aria-label={`Biên bản game ${block.game}`} className={`rounded-2xl border border-slate-200 bg-white ${print ? "break-inside-avoid" : ""}`}>
+    <section aria-label={`Biên bản game ${block.game}`} className={`rounded-2xl border border-slate-200 bg-surface print:rounded-none ${print ? "break-inside-avoid" : ""}`}>
       <h4 className="flex items-center gap-2 border-b border-slate-100 px-3 py-1.5 text-sm font-bold text-slate-900">
         G{block.game}{score ? <span className="tabular">· {score[0]}–{score[1]}</span> : null}
         {set && <span className="font-semibold text-emerald-700">· {match[set.winner]?.name ?? (set.winner === "a" ? "Đội 1" : "Đội 2")} thắng game</span>}
@@ -73,13 +73,13 @@ function Block({ match, block, index, latest, score, pending, autoScroll, print,
         <table className="border-separate border-spacing-0 text-sm tabular">
           <thead>
             <tr className="h-5 text-[11px] text-slate-500">
-              <th className="sticky left-0 z-10 w-24 min-w-24 bg-white" aria-hidden />
+              <th className="sticky left-0 z-10 w-24 min-w-24 bg-surface" aria-hidden />
               <th className={cell} aria-hidden />
               {block.cols.map((c) => (
                 <th key={c.seq} scope="col" className={`${cell} px-0.5 font-normal ${c.interval ? "border-r-2 border-dashed border-slate-400" : ""}`}>
                   {pending.has(c.seq) ? <span title="Chưa lưu — sẽ gửi khi có mạng">⏳</span>
                     : c.kind === "override" ? <span title={`BTC sửa tay tỉ số: ${c.score[0]}–${c.score[1]}`} className="text-amber-700">✎</span>
-                    : c.fixed ? <span title="Đã sửa người giao" className="text-sky-700">✎</span>
+                    : c.fixed ? <span title="Đã sửa người giao" className="text-sky-800">✎</span>
                     : c.interval ? <span className="whitespace-nowrap text-[10px]">{deciding ? "Đổi sân" : "Nghỉ"}</span> : null}
                 </th>
               ))}
@@ -97,7 +97,7 @@ function Block({ match, block, index, latest, score, pending, autoScroll, print,
               const wonSet = set?.winner === side;
               return (
                 <tr key={slot} className={teamEdge ? "[&>*]:border-b-2 [&>*]:border-b-slate-800" : "[&>*]:border-b [&>*]:border-b-slate-100"}>
-                  <th scope="row" className="sticky left-0 z-10 w-24 min-w-24 max-w-24 bg-white pl-2 pr-1 text-left font-medium text-slate-800">
+                  <th scope="row" className="sticky left-0 z-10 w-24 min-w-24 max-w-24 bg-surface pl-2 pr-1 text-left font-medium text-slate-800">
                     {/* Tên dài: cắt phía đầu, giữ phần tên cuối ("…Chí Cường"). */}
                     <span className="block truncate text-xs" style={{ direction: "rtl", textAlign: "left" }} title={name(slot)}>
                       <bdi>{name(slot)}</bdi>

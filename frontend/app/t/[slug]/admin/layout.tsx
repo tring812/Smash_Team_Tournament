@@ -9,12 +9,11 @@ import {
 import { api, loginUrl } from "../../../lib/api";
 import type { Tournament } from "../../../lib/types";
 import { Notice } from "../../../components/ui";
-import { RedLineBrand } from "../../../components/RedLineBrand";
+import { AtlasBrand } from "../../../components/AtlasBrand";
 import { AdminContext, type ActFn, type AdminCtx } from "./AdminContext";
 
 /**
- * Khung quản trị Red Line:
- * sidebar đen cố định bên trái (ngăn kéo trên mobile), thanh tiêu đề trắng, chỉ cột nội dung được cuộn.
+ * Khung quản trị Atlas: vùng thao tác cuộn độc lập với thanh tiêu đề và thanh bên.
  */
 export default function AdminLayout({ children }: { children: ReactNode }) {
   const { slug } = useParams<{ slug: string }>();
@@ -134,17 +133,17 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const sideLink = `min-h-11 flex items-center gap-3 border-l-2 border-transparent px-3 py-2.5 rounded-r-lg text-sm transition-colors ${collapsed ? "lg:justify-center lg:px-2" : ""}`;
   const labelClass = collapsed ? "lg:hidden" : "";
   return (
-    <div className="admin-workspace relative h-dvh bg-background flex overflow-hidden">
+    <div className="atlas-canvas admin-workspace relative flex h-dvh overflow-hidden">
       {open && <div className="fixed inset-0 bg-black/60 z-40 lg:hidden backdrop-blur-sm" onClick={() => setOpen(false)} aria-hidden />}
 
       <aside ref={sidebar} id="admin-sidebar" inert={!desktop && !open} aria-label="Menu quản trị" role={!desktop && open ? "dialog" : undefined} aria-modal={!desktop && open ? true : undefined}
-        className={`theme-fixed fixed lg:static inset-y-0 left-0 w-72 ${collapsed ? "lg:w-20" : "lg:w-64"} shrink-0 bg-secondary text-slate-300 z-50 transform ${open ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0 transition-[transform,width] duration-200 flex flex-col border-r border-white/10`}>
+        className={`atlas-sidebar theme-fixed fixed lg:static inset-y-0 left-0 w-72 ${collapsed ? "lg:w-20" : "lg:w-64"} shrink-0 text-slate-600 z-50 transform ${open ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0 transition-[transform,width] duration-200 flex flex-col border-r border-white/10`}>
         <div className={`flex min-h-20 items-center justify-between gap-2 border-t-4 border-t-primary border-b border-b-white/10 px-5 py-4 pt-safe ${collapsed ? "lg:justify-center lg:px-2" : ""}`}>
           <div className="flex items-center gap-3 min-w-0">
-            <RedLineBrand compact />
+            <AtlasBrand compact />
             <div className={`min-w-0 ${labelClass}`}>
-              <span className="headline text-2xl text-white block leading-tight">Red Line <span className="text-red-500">/ BTC</span></span>
-              <span className="block truncate text-[10px] text-red-300 uppercase tracking-wider font-bold">{t.name}</span>
+              <span className="block text-lg font-semibold leading-tight tracking-tight text-white">Smash Team</span>
+              <span className="atlas-tag block">Ban tổ chức</span>
             </div>
           </div>
           <button type="button" className="lg:hidden rounded-lg text-slate-400 hover:text-white hover:bg-white/10 min-h-11 min-w-11 flex items-center justify-center cursor-pointer"
@@ -160,7 +159,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             const active = pathname === href;
             return (
               <li key={href}><Link href={href} aria-label={name} title={collapsed ? name : undefined} aria-current={active ? "page" : undefined} onClick={() => setOpen(false)}
-                className={`${sideLink} font-medium ${active ? "border-l-primary bg-white/10 text-white font-bold" : "text-slate-300 hover:bg-white/5 hover:text-white"}`}>
+                className={`${sideLink} font-medium ${active ? "border-l-primary bg-white/10 text-white font-bold" : "text-slate-600 hover:bg-white/5 hover:text-white"}`}>
                 <Icon className={`w-5 h-5 shrink-0 ${active ? "text-red-400" : "text-slate-400"}`} aria-hidden />
                 <span className={labelClass}>{name}</span>
                 {active && <ChevronRight className={`ml-auto h-3.5 w-3.5 text-red-400 ${labelClass}`} aria-hidden />}
@@ -171,7 +170,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
         <div className="shrink-0 border-t border-white/10 p-3 pb-safe">
           <div className={`grid grid-cols-2 gap-1 ${collapsed ? "lg:grid-cols-1" : ""}`}>
-            {[{ href: `/t/${slug}`, name: "Trang công khai", icon: Eye }, { href: `/t/${slug}/groups`, name: "Bảng đấu", icon: CalendarDays }, { href: "/accounts", name: "Tài khoản", icon: UserCog }, { href: "/", name: "Trang chủ", icon: Home }].map(({ href, name, icon: Icon }) => <Link key={href} href={href} aria-label={name} title={name} className={`flex min-h-11 items-center gap-2 rounded-lg px-2 text-xs font-medium text-slate-300 hover:bg-white/5 hover:text-white ${collapsed ? "lg:justify-center" : ""}`}><Icon className="h-4 w-4 shrink-0" aria-hidden /><span className={labelClass}>{name}</span></Link>)}
+            {[{ href: `/t/${slug}`, name: "Trang công khai", icon: Eye }, { href: `/t/${slug}/groups`, name: "Bảng đấu", icon: CalendarDays }, { href: "/accounts", name: "Tài khoản", icon: UserCog }, { href: "/", name: "Trang chủ", icon: Home }].map(({ href, name, icon: Icon }) => <Link key={href} href={href} aria-label={name} title={name} className={`flex min-h-11 items-center gap-2 rounded-lg px-2 text-xs font-medium text-slate-600 hover:bg-white/5 hover:text-white ${collapsed ? "lg:justify-center" : ""}`}><Icon className="h-4 w-4 shrink-0" aria-hidden /><span className={labelClass}>{name}</span></Link>)}
           </div>
           <div className={`mt-2 flex items-center gap-1 border-t border-white/10 pt-2 ${collapsed ? "lg:flex-col" : ""}`}>
             <button type="button" onClick={logout} aria-label="Đăng xuất" title="Đăng xuất" className={`flex min-h-11 min-w-11 flex-1 cursor-pointer items-center gap-2 rounded-lg px-2 text-xs font-semibold text-red-400 hover:bg-red-500/10 ${collapsed ? "lg:justify-center" : ""}`}><LogOut className="h-4 w-4 shrink-0" aria-hidden /><span className={labelClass}>Đăng xuất</span></button>
@@ -181,17 +180,16 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       </aside>
 
       <main id="main" inert={open && !desktop} className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <header className="bg-white border-b-2 border-slate-200 flex items-center gap-3 px-4 lg:px-8 justify-between shrink-0 z-30 pt-safe"
+        <header className="atlas-band theme-fixed z-30 flex shrink-0 items-center justify-between gap-3 rounded-b-2xl border-b border-white/15 px-4 pt-safe lg:px-8"
           style={{ height: "calc(4.5rem + env(safe-area-inset-top, 0px))" }}>
           <div className="flex items-center gap-2.5 min-w-0">
             <button ref={menuButton} type="button" onClick={() => setOpen(true)} aria-label="Mở menu quản trị" aria-expanded={open} aria-controls="admin-sidebar"
-              className="lg:hidden text-slate-700 hover:bg-slate-100 rounded-xl min-h-11 min-w-11 flex items-center justify-center cursor-pointer">
+              className="lg:hidden text-white hover:bg-white/10 rounded-xl min-h-11 min-w-11 flex items-center justify-center cursor-pointer">
               <Menu className="w-6 h-6" aria-hidden />
             </button>
-            <span aria-hidden className="h-6 w-1 shrink-0 -skew-x-12 bg-primary" />
-            <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Điều hành giải <span className="text-primary">/ {current?.name ?? "Quản trị"}</span></p><p className="mt-1 truncate text-sm font-bold text-secondary">{t.name}</p></div>
+            <div className="min-w-0"><p className="atlas-tag truncate">Điều hành giải / {current?.name ?? "Quản trị"}</p><p className="mt-1 truncate text-sm font-bold text-white">{t.name}</p></div>
           </div>
-          <div className="flex shrink-0 items-center gap-2"><Link href={`/t/${slug}`} title="Xem trang công khai" aria-label="Xem trang công khai" className="grid min-h-11 min-w-11 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100"><Eye className="h-4 w-4" aria-hidden /></Link><span className={`hidden sm:inline-flex rounded-md px-3 py-1.5 text-xs font-bold ${t.status === "ongoing" ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-600"}`}>
+          <div className="flex shrink-0 items-center gap-2"><Link href={`/t/${slug}`} title="Xem trang công khai" aria-label="Xem trang công khai" className="grid min-h-11 min-w-11 place-items-center rounded-full border border-white/25 text-white hover:bg-white/10"><Eye className="h-4 w-4" aria-hidden /></Link><span className={`hidden sm:inline-flex rounded-md px-3 py-1.5 text-xs font-bold ${t.status === "ongoing" ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-600"}`}>
             {{ draft: "Nháp", published: "Đã công bố", ongoing: "Đang diễn ra", completed: "Đã kết thúc" }[t.status]}
           </span></div>
         </header>
@@ -209,5 +207,5 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 }
 
 function Centered({ children }: { children: ReactNode }) {
-  return <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-background p-6 text-center">{children}</div>;
+  return <main id="main" className="atlas-canvas flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center">{children}</main>;
 }
