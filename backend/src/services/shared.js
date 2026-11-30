@@ -6,6 +6,9 @@
  */
 
 const { roundRobin } = require('../domain/draw');
+const { roundLabel } = require('../domain/bracket');
+const { effectiveRules } = require('../domain/roundRules');
+const { notFound, unprocessable } = require('../errors');
 
 /** @typedef {import('./tournamentService').Queryable} Queryable */
 
@@ -56,4 +59,138 @@ function entryCode(catCode, groupName, position) {
   return groupName && position ? `${catCode}-${groupName}${position}` : null;
 }
 
-module.exports = { STARTED_SQL, DISQUALIFIABLE_ENTRY_SQL, insertRoundRobin, playersOfEntry, entryPlayers, entryCode };
+/** @param {Queryable} db @param {string} categoryId */
+async function loadCategory(db, categoryId, lock = false) {
+  const { rows } = await db.query(
+    `SELECT * FROM categories WHERE id = $1 ${lock ? 'FOR UPDATE' : ''}`,
+    [categoryId],
+  );
+  if (!rows[0]) throw notFound('Không tìm thấy nội dung thi đấu');
+  return rows[0];
+}
+
+/**
+ * Xoá hồ sơ VĐV không còn ở đội nào (sau khi xoá đội / nội dung) — không giữ MSSV/SĐT không còn dùng.
+ * @param {Queryable} c @param {string} tid
+ */
+async function pruneAthletes(c, tid) {
+  await c.query(
+    `DELETE FROM athletes a WHERE a.tournament_id = $1
+       AND NOT EXISTS (SELECT 1 FROM entries e WHERE a.id IN (e.player1_athlete_id, e.player2_athlete_id))`, [tid],
+  );
+}
+
+/**
+ * Dọn phân công sân và trận chưa kết thúc khi gỡ nhân sự / trọng tài khỏi giải.
+ * @param {Queryable} c @param {string} tid @param {string} userId @param {string} actorId
+ */
+async function clearStaffAssignments(c, tid, userId, actorId) {
+  await c.query('DELETE FROM court_referees WHERE tournament_id = $1 AND user_id = $2', [tid, userId]);
+  const { rows: unassigned } = await c.query(
+    `UPDATE matches SET referee_user_id = NULL, version = version + 1, updated_at = now()
+      WHERE tournament_id = $1 AND referee_user_id = $2 AND status IN ('pending', 'scheduled', 'live')
+      RETURNING id, games`, [tid, userId],
+  );
+  for (const m of unassigned) {
+    await c.query(
+      `INSERT INTO match_score_events (match_id, actor_user_id, action, games) VALUES ($1, $2, 'assign_referee', $3::jsonb)`,
+      [m.id, actorId, JSON.stringify(m.games)],
+    );
+  }
+  return unassigned.length;
+}
+
+/** Kiểm tra người dùng là trọng tài/BTC đang hoạt động của giải và trả họ tên. */
+async function requireStaffName(c, tid, userId) {
+  const { rows } = await c.query(
+    `SELECT u.full_name FROM tournament_staff s JOIN users u ON u.id = s.user_id
+      WHERE s.tournament_id = $1 AND s.user_id = $2 AND u.disabled_at IS NULL`,
+    [tid, userId],
+  );
+  if (!rows[0]) throw unprocessable('Người này chưa là trọng tài/BTC của giải (hoặc tài khoản đã bị khoá)');
+  return rows[0].full_name;
+}
+
+/**
+ * SELECT trận đầy đủ cho `presentMatch`, đọc từ `source` — bảng `matches` hoặc CTE `upd` có cùng cột.
+ * @param {'matches'|'upd'} source
+ */
+const matchSelectFrom = (source) => `
+  SELECT m.id, m.tournament_id, m.category_id, cat.code AS category_code, cat.name AS category_name,
+         m.stage, g.name AS group_name, m.round, m.position, m.is_third_place, m.status, m.games, m.court, m.scheduled_at, m.called_at,
+         m.slot_id, m.planned_court, m.slot_minutes,
+         m.version, m.updated_at, m.referee_user_id, ru.full_name AS referee_name,
+         cr.user_id AS court_referee_id, cru.full_name AS court_referee_name,
+         m.entry_a_id, m.entry_b_id, m.winner_entry_id,
+         ga.name AS a_group, gma.position AS a_pos, gb.name AS b_group, gmb.position AS b_pos,
+         ea.player1_name AS a_p1, ea.player2_name AS a_p2, ea.club AS a_club, ea.disqualified_at IS NOT NULL AS a_dq,
+         eb.player1_name AS b_p1, eb.player2_name AS b_p2, eb.club AS b_club, eb.disqualified_at IS NOT NULL AS b_dq,
+         ea.player1_athlete_id AS a_p1_aid, ea.player2_athlete_id AS a_p2_aid,
+         eb.player1_athlete_id AS b_p1_aid, eb.player2_athlete_id AS b_p2_aid,
+         cat.points_to_win, cat.max_points, cat.games_to_win, cat.round_rules, mt.status AS tournament_status,
+         (SELECT max(k.round) FROM matches k WHERE k.category_id = m.category_id AND k.stage = 'knockout') AS ko_rounds
+    FROM ${source} m
+    JOIN categories cat ON cat.id = m.category_id
+    JOIN tournaments mt ON mt.id = m.tournament_id
+    LEFT JOIN groups g ON g.id = m.group_id
+    LEFT JOIN entries ea ON ea.id = m.entry_a_id
+    LEFT JOIN entries eb ON eb.id = m.entry_b_id
+    LEFT JOIN group_members gma ON gma.entry_id = m.entry_a_id
+    LEFT JOIN groups ga ON ga.id = gma.group_id
+    LEFT JOIN group_members gmb ON gmb.entry_id = m.entry_b_id
+    LEFT JOIN groups gb ON gb.id = gmb.group_id
+    LEFT JOIN users ru ON ru.id = m.referee_user_id
+    LEFT JOIN court_referees cr ON cr.tournament_id = m.tournament_id AND cr.court = m.court
+    LEFT JOIN users cru ON cru.id = cr.user_id`;
+const MATCH_SELECT = matchSelectFrom('matches');
+
+/** Định dạng trận cho client. */
+function presentMatch(r) {
+  const label = (p1, p2) => (p1 ? (p2 ? `${p1} / ${p2}` : p1) : null);
+  return {
+    id: r.id,
+    tournamentId: r.tournament_id,
+    // Giải đã kết thúc ('completed') → Bàn điểm khoá nhập điểm.
+    tournamentStatus: r.tournament_status,
+    category: { id: r.category_id, code: r.category_code, name: r.category_name },
+    stage: r.stage,
+    groupName: r.group_name,
+    round: r.round,
+    isThirdPlace: Boolean(r.is_third_place),
+    roundLabel: r.is_third_place ? 'Tranh hạng Ba–Tư' : r.stage === 'knockout' ? roundLabel(r.round, r.ko_rounds) : `Lượt ${r.round}`,
+    position: r.position,
+    status: r.status,
+    games: r.games,
+    court: r.court,
+    scheduledAt: r.scheduled_at,
+    // Ô trên lưới lịch sân: khung + sân dự kiến (trận đã gọi sang sân khác vẫn giữ ô cũ).
+    slotId: r.slot_id ?? null,
+    plannedCourt: r.called_at ? r.planned_court ?? r.court : r.court,
+    slotMinutes: r.slot_minutes ?? null,
+    // Đã gọi vào sân nhưng chưa có điểm (status vẫn pending/scheduled).
+    calledAt: ['pending', 'scheduled'].includes(r.status) ? r.called_at ?? null : null,
+    // Lúc trận được gọi vào sân (giữ cả khi đang đánh) → BTC biết sân đã chiếm bao lâu.
+    courtSince: r.called_at ?? null,
+    version: r.version,
+    updatedAt: r.updated_at,
+    referee: r.referee_user_id ? { id: r.referee_user_id, name: r.referee_name } : null,
+    courtReferee: r.court_referee_id ? { id: r.court_referee_id, name: r.court_referee_name } : null,
+    a: r.entry_a_id ? {
+      id: r.entry_a_id, name: label(r.a_p1, r.a_p2), club: r.a_club, disqualified: Boolean(r.a_dq),
+      code: entryCode(r.category_code, r.a_group, r.a_pos),
+      players: playersOfEntry(r.a_p1, r.a_p1_aid, r.a_p2, r.a_p2_aid),
+    } : null,
+    b: r.entry_b_id ? {
+      id: r.entry_b_id, name: label(r.b_p1, r.b_p2), club: r.b_club, disqualified: Boolean(r.b_dq),
+      code: entryCode(r.category_code, r.b_group, r.b_pos),
+      players: playersOfEntry(r.b_p1, r.b_p1_aid, r.b_p2, r.b_p2_aid),
+    } : null,
+    winner: r.winner_entry_id ? (r.winner_entry_id === r.entry_a_id ? 'a' : 'b') : null,
+    rules: effectiveRules(r, r.stage, r.round, r.ko_rounds, r.is_third_place),
+  };
+}
+
+module.exports = {
+  STARTED_SQL, DISQUALIFIABLE_ENTRY_SQL, insertRoundRobin, playersOfEntry, entryPlayers, entryCode,
+  loadCategory, pruneAthletes, clearStaffAssignments, requireStaffName, matchSelectFrom, MATCH_SELECT, presentMatch,
+};
