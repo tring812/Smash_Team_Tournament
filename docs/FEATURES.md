@@ -198,7 +198,7 @@ Trường bị khoá hiện mờ kèm lý do; server kiểm tra lại (lỗi 409
 - **Bốc thăm** chia bảng (xem [7.1](#71-bốc-thăm-ngẫu-nhiên)) — hỏi xác nhận trước khi bốc (số đội, số bảng; sau khi bốc không thêm / xoá đội được) — và **Bốc thăm lại** (xác nhận trong hộp thoại; cảnh báo số trận vòng bảng đã xếp giờ / sân sẽ mất lịch).
 - **Đổi bảng**: đổi chỗ 2 đội ở 2 bảng khác nhau; lịch vòng tròn của 2 bảng đó được tạo lại. Chỉ khi 2 bảng chưa có trận bắt đầu.
 - **Huỷ truất quyền** theo đội khi còn được phép. Quyết định truất quyền mới được thực hiện theo VĐV ở trang **Vận động viên** — xem [7.4](#74-truất-quyền-thi-đấu).
-- **Tạo nhánh loại trực tiếp** khi mọi bảng đã đánh xong.
+- **Tạo nhánh loại trực tiếp** khi mọi bảng đã đánh xong — tự xếp theo thứ hạng bảng, hoặc **Nhánh thủ công** (xem [7.3](#73-nhánh-loại-trực-tiếp)).
 - Bật **Tranh hạng Ba–Tư** trong cài đặt nội dung trước khi tạo nhánh (mặc định tắt). Không thay đổi cách chia bảng hay số đội đi tiếp.
 - Cột **Thăm**: số bốc thăm phụ của đội (dùng phá hoà cuối cùng ở bảng xếp hạng).
 
@@ -313,6 +313,7 @@ Thua một trận vòng bảng không loại đội khỏi các trận còn lạ
 ### 7.3 Nhánh loại trực tiếp
 - Nhất bảng gặp nhì bảng khác; 2 đội cùng bảng nằm ở 2 nửa nhánh; thứ tự hạt giống chuẩn 1-8-4-5-2-7-3-6.
 - Số đội không phải luỹ thừa 2 → **miễn đấu (bye)** cho hạt giống cao, tự đi tiếp.
+- **Nhánh thủ công** (nút *Nhánh thủ công* cạnh *Tạo nhánh loại trực tiếp*): khi đã bốc thăm / sắp cặp ở nơi khác, BTC chọn vòng đầu (chung kết, bán kết, tứ kết… tối đa 32 trận) và chọn đội cho từng trận; ô **Miễn đấu** = đội còn lại đi thẳng vòng sau. Thắng trận 1 gặp thắng trận 2, trận 3 gặp trận 4… Danh sách đội lấy từ bảng xếp hạng (★ = đội đi tiếp theo bảng; có thể chọn đội khác nếu cần). Cũng chỉ khi mọi bảng đã đánh xong; mỗi đội tối đa 1 lần, không nhận đội bị truất quyền hay đội ngoài nội dung (`422`). Nội dung bật **Tranh hạng Ba–Tư** → tự tạo trận tranh 3–4 như cách tự động; cần đủ hai trận bán kết có đối thủ (`409 THIRD_PLACE_NEEDS_SEMIFINALS`). Nhật ký `knockout_create` ghi `manual: true`.
 - Đội thắng tự vào trận vòng sau; đội thua dừng ở nhánh tranh chức vô địch. Nhà vô địch hiển thị ngay khi chung kết có kết quả.
 - Nếu bật **Tranh hạng Ba–Tư**, nhánh cần đủ hai bán kết có đối thủ (ít nhất 4 đội vào nhánh). Khi tạo nhánh, hệ thống tạo thêm trận nhận đội thua của hai bán kết. Chỉ gọi sân khi đủ hai đội. Trận mặc định dùng chung luật điểm với bán kết hoặc đặt luật riêng trong *Luật điểm theo vòng*; đội thắng xếp Ba, đội thua xếp Tư, không đồng hạng Ba.
 - Khi có tranh hạng, nội dung chỉ chuyển sang **Đã xong** sau khi cả chung kết và trận tranh hạng được xử lý. Nếu một đội tranh hạng bị truất quyền, đối thủ thắng W.O. và xếp Ba, đội bị truất quyền không được xếp hạng; nếu cả hai bị truất quyền trước khi trận có kết quả thì huỷ trận, không trao hạng Ba–Tư.
@@ -485,7 +486,7 @@ Tiền tố `/api`. Request ghi phải có header `X-Requested-With: fetch`. L�
 | GET | `/tournaments/:id/stream` | công khai (Nháp: BTC) | Server-Sent Events: `event: changed` mỗi khi giải đổi; `data`: `{"kind":"match","matchIds":[…],"categoryIds"?:[…]}` hoặc `{"kind":"structure"}` |
 | POST | `/categories/:id/draw` `{groups?: [{name, entryIds}]}` | BTC | Bốc thăm ngẫu nhiên / bốc lại; có `groups` = chia bảng có sẵn |
 | POST | `/categories/:id/swap` `{entryA, entryB}` | BTC | Đổi bảng 2 đội |
-| POST | `/categories/:id/knockout` | BTC | Tạo nhánh loại trực tiếp, trả `thirdPlaceId` nếu có tranh hạng; `409 THIRD_PLACE_NEEDS_SEMIFINALS` khi đã bật mà không đủ hai trận bán kết |
+| POST | `/categories/:id/knockout` `{pairs?}` | BTC | Tạo nhánh loại trực tiếp, trả `thirdPlaceId` nếu có tranh hạng; `409 THIRD_PLACE_NEEDS_SEMIFINALS` khi đã bật mà không đủ hai trận bán kết. `pairs` = nhánh thủ công: `[[entryId \| null, entryId \| null], …]` các cặp vòng đầu theo thứ tự nhánh (1, 2, 4… tối đa 32 cặp; `null` = miễn đấu); bỏ trống = xếp theo bảng |
 | PATCH · DELETE | `/entries/:id` | BTC | Sửa · xoá đội; sửa trùng hồ sơ VĐV với đội khác cùng nội dung → `409 ATHLETE_ALREADY_ENTERED` |
 | POST | `/entries/:id/disqualify` `{reason}` · `/entries/:id/reinstate` | BTC | Truất quyền theo đội (API cũ) · huỷ truất quyền theo đội |
 | GET | `/matches/:id[?rallies=0]` · `/referee/queue` | công khai · trọng tài | Chi tiết trận (`isThirdPlace` cho trận tranh hạng; `rallies` là biên bản, dùng `?rallies=0` bỏ biên bản) · hàng đợi trọng tài |

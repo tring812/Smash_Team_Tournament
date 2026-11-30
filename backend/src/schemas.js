@@ -159,6 +159,10 @@ const schemas = {
       gamesToWin: z.number().int().min(1).max(3),
     })).max(9),
   }),
+  // Nhánh thủ công: các cặp vòng đầu theo thứ tự trên nhánh, null = miễn đấu. Bỏ trống = xếp tự động theo bảng.
+  knockout: z.object({
+    pairs: z.array(z.tuple([z.uuid().nullable(), z.uuid().nullable()])).min(1).max(32).optional(),
+  }),
   draw: z.object({
     // Bảng có sẵn (từ file / lễ bốc thăm). Bỏ trống = bốc thăm ngẫu nhiên.
     groups: z.array(z.object({ name: z.string().trim().min(1).max(20), entryIds: z.array(z.uuid()).min(1).max(64) })).min(1).max(32).optional(),
