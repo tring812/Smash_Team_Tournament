@@ -45,6 +45,8 @@ export interface Category {
   code: string;
   name: string;
   is_doubles: boolean;
+  /** Hình thức: "groups" = vòng bảng → loại trực tiếp; "knockout" = không chia bảng, bốc thăm thẳng vào nhánh. */
+  format?: "groups" | "knockout";
   group_count: number;
   advance_per_group: number;
   third_place?: boolean;

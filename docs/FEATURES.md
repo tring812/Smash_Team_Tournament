@@ -306,6 +306,14 @@ Giải **mở rộng** nên **không dùng ELO / hạt giống**:
 - **Chia bảng tay** (khung dưới danh sách đội): đã bốc thăm ở nơi khác → BTC xếp từng đội vào bảng (chọn đội cho bảng, hoặc chọn bảng cho đội chưa xếp; thêm / bỏ bảng trống; cảnh báo đội cùng CLB chung bảng) rồi **Lưu bảng & tạo lịch** (`POST /categories/:id/draw { groups }`, như chia bảng theo file). Mọi đội đang thi đấu phải có bảng, mỗi bảng ≥ 2 đội, bảng trống bị bỏ; số bảng của nội dung đổi theo; bốc thăm phụ vẫn ngẫu nhiên. Có khi chưa bốc thăm, hoặc đã bốc thăm mà chưa trận vòng bảng nào bắt đầu (= bốc lại, hỏi xác nhận; lịch vòng bảng tạo lại).
 - **Bốc thăm lại**: chỉ khi chưa trận vòng bảng nào bắt đầu. Kết quả mới **luôn khác lần trước** (so ai chung bảng với ai, thử lại tối đa 50 lần); nếu chỉ tồn tại một cách chia (vd 1 bảng) thì báo giữ nguyên.
 
+### 7.1a Hình thức loại trực tiếp (không chia bảng)
+Mỗi nội dung chọn **Hình thức thi đấu** khi tạo / sửa (chỉ đổi được khi chưa bốc thăm, `409 CATEGORY_LOCKED`):
+- **Vòng bảng → loại trực tiếp** (`format: "groups"`, mặc định): như 7.1–7.3.
+- **Loại trực tiếp, không chia bảng** (`format: "knockout"`): dùng khi ít đội, vd 8 đội đánh thẳng từ tứ kết. Số bảng / số đội đi tiếp bị bỏ qua.
+  - Nút **Bốc thăm nhánh đấu** (`POST /categories/:id/draw`): xếp ngẫu nhiên **mọi đội** đang thi đấu vào nhánh (`crypto.randomInt`); đội cùng CLB được đặt **xa nhau nhất có thể** trên nhánh (2 đội → hai nửa nhánh, 4 đội → bốn phần tư). Số đội không phải luỹ thừa 2 → có ô **miễn đấu**, rải đều. Cần ≥ 2 đội (≥ 4 nếu bật tranh hạng Ba–Tư, `409 THIRD_PLACE_NEEDS_SEMIFINALS`). Không tạo bảng; nội dung chuyển thẳng sang giai đoạn loại trực tiếp. Nhật ký `knockout_create` ghi `direct: true`.
+  - **Bốc thăm lại**: chỉ khi chưa trận nào của nhánh bắt đầu (`409 KNOCKOUT_STARTED`); nhánh cũ và lịch đã xếp của nó bị xoá. Nhật ký `redraw`.
+  - **Nhánh thủ công** (`POST /categories/:id/knockout { pairs }`) dùng được ngay khi chưa bốc thăm, nhưng phải xếp **đủ mọi đội**, mỗi đội một lần (`422`). Chia bảng tay / chia bảng theo file bị từ chối (`422`).
+
 ### 7.2 Bảng xếp hạng vòng bảng
 1. Số trận thắng.
 2. Đúng 2 đội bằng nhau → đối đầu trực tiếp.
@@ -484,7 +492,7 @@ Tiền tố `/api`. Request ghi phải có header `X-Requested-With: fetch`. L�
 | GET · PUT · DELETE | `/tournaments/:id/staff[/:userId]` | BTC | BTC & trọng tài |
 | GET · POST | `/tournaments/:id/referees` `{username, fullName, password}` | BTC | Danh sách trọng tài kèm tài khoản (`can_manage`) · tạo tài khoản trọng tài + thêm vào giải |
 | PATCH · DELETE | `/tournaments/:id/referees/:userId` `{fullName?, password?, disabled?}` | BTC | Đổi tên / đặt lại mật khẩu / khoá – mở khoá · gỡ khỏi giải (khoá tài khoản nếu không còn làm giải nào) |
-| POST | `/tournaments/:id/categories` `{thirdPlace?, …}` | BTC | **Tạo** nội dung, tuỳ chọn tranh hạng Ba–Tư |
+| POST | `/tournaments/:id/categories` `{format?, thirdPlace?, …}` | BTC | **Tạo** nội dung, tuỳ chọn tranh hạng Ba–Tư; `format`: `groups` (mặc định) \| `knockout` = không chia bảng (xem 7.1a) |
 | PATCH · DELETE | `/categories/:id` | BTC | **Sửa · xoá** nội dung; `thirdPlace` chỉ đổi trước khi tạo nhánh |
 | PUT | `/categories/:id/round-rules` `{rules: [{stage: group\|knockout, fromEnd?: 1..6\|null, pointsToWin, maxPoints, gamesToWin}]}` | BTC | Luật điểm theo vòng (thay toàn bộ; `[]` = bỏ hết). `fromEnd`: 1 = chung kết, 2 = bán kết, 3 = tứ kết; `null` = mọi vòng loại |
 | GET | `/categories/:id/entries` · `standings` · `bracket` | công khai | Đội · bảng xếp hạng · nhánh (`rounds` là nhánh vô địch, `thirdPlace` là trận tranh hạng hoặc `null`) |
@@ -494,7 +502,7 @@ Tiền tố `/api`. Request ghi phải có header `X-Requested-With: fetch`. L�
 | PATCH | `/athletes/:id` `{fullName?, studentId?, phone?, email?, club?}` | BTC | Sửa hồ sơ VĐV |
 | POST | `/athletes/:id/disqualify` `{scope, categoryId?, reason}` | BTC | Truất quyền VĐV ở một nội dung (`scope: category`, bắt buộc `categoryId`) hoặc `scope: tournament`; trả danh sách đội bị ảnh hưởng |
 | GET | `/tournaments/:id/stream` | công khai (Nháp: BTC) | Server-Sent Events: `event: changed` mỗi khi giải đổi; `data`: `{"kind":"match","matchIds":[…],"categoryIds"?:[…]}` hoặc `{"kind":"structure"}` |
-| POST | `/categories/:id/draw` `{groups?: [{name, entryIds}]}` | BTC | Bốc thăm ngẫu nhiên / bốc lại; có `groups` = chia bảng có sẵn |
+| POST | `/categories/:id/draw` `{groups?: [{name, entryIds}]}` | BTC | Bốc thăm ngẫu nhiên / bốc lại; có `groups` = chia bảng có sẵn. Nội dung `format: knockout` → bốc thẳng vào nhánh (7.1a) |
 | POST | `/categories/:id/swap` `{entryA, entryB}` | BTC | Đổi bảng 2 đội (mỗi đội nhận vị trí / mã đội của đội kia) |
 | PATCH | `/categories/:id/groups/:groupId` `{name}` | BTC | Đổi tên bảng (bỏ tiền tố "Bảng", viết hoa, 1–4 chữ/số); trận giữ nguyên, mã đội đổi theo; trùng tên → `409 GROUP_NAME_TAKEN` |
 | POST | `/categories/:id/knockout` `{pairs?}` | BTC | Tạo nhánh loại trực tiếp, trả `thirdPlaceId` nếu có tranh hạng; `409 THIRD_PLACE_NEEDS_SEMIFINALS` khi đã bật mà không đủ hai trận bán kết. `pairs` = nhánh thủ công: `[[entryId \| null, entryId \| null], …]` các cặp vòng đầu theo thứ tự nhánh (1, 2, 4… tối đa 32 cặp; `null` = miễn đấu); bỏ trống = xếp theo bảng |
@@ -565,6 +573,7 @@ erDiagram
     uuid id PK
     text code "duy nhất trong giải"
     bool is_doubles
+    text format "groups | knockout"
     int group_count
     int advance_per_group
     int points_to_win

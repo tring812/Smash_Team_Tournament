@@ -16,7 +16,7 @@
  */
 
 const crypto = require('node:crypto');
-const { randomDraw, partitionKey, shuffle } = require('../domain/draw');
+const { randomDraw, knockoutDraw, partitionKey, shuffle } = require('../domain/draw');
 const { computeStandings } = require('../domain/standings');
 const { seedsFromGroups, buildBracket, bracketFromPairs } = require('../domain/bracket');
 const { notFound, forbidden, conflict, unprocessable } = require('../errors');
@@ -378,6 +378,10 @@ async function drawGroups(pool, viewer, categoryId, opts = {}) {
   return withTx(pool, async (c) => {
     const cat = await loadCategory(c, categoryId, true);
     await requireOrganizer(c, cat.tournament_id, viewer);
+    if (cat.format === 'knockout') {
+      if (opts.manual) throw unprocessable('Nội dung loại trực tiếp không chia bảng — dùng Nhánh thủ công');
+      return drawKnockout(c, viewer, cat, { rng: opts.rng });
+    }
     if (cat.stage !== 'setup' && cat.stage !== 'groups') {
       throw conflict('KNOCKOUT_STARTED', 'Đã tạo nhánh loại trực tiếp, không thể bốc thăm lại');
     }
@@ -522,6 +526,105 @@ function standingsOfGroup(g, members, matches) {
 }
 
 /**
+ * Ghi cây nhánh vào bảng matches (kèm trận tranh hạng Ba–Tư nếu nội dung bật) và đưa đội miễn đấu vào vòng sau.
+ * @param {Queryable} c @param {any} cat hàng categories
+ * @param {import('../domain/bracket').BracketMatch[]} bracket
+ * @returns {Promise<{ totalRounds: number, thirdPlaceId: string|null }>}
+ */
+async function insertBracket(c, cat, bracket) {
+  const totalRounds = Math.max(...bracket.map((b) => b.round));
+  const thirdPlaceId = cat.third_place ? (await c.query(
+    `INSERT INTO matches (tournament_id, category_id, stage, round, position, is_third_place)
+      VALUES ($1, $2, 'knockout', $3, 1, TRUE) RETURNING id`,
+    [cat.tournament_id, cat.id, totalRounds],
+  )).rows[0].id : null;
+
+  // Chèn từ chung kết ngược về vòng 1 để có sẵn id trận kế tiếp.
+  /** @type {Map<string, string>} */
+  const idOf = new Map();
+  const ordered = [...bracket].sort((x, y) => y.round - x.round || x.position - y.position);
+  for (const b of ordered) {
+    const nextId = b.next ? idOf.get(`${b.next.round}:${b.next.position}`) : null;
+    const isBye = b.bye;
+    const winner = isBye ? (b.a ?? b.b) : null;
+    const { rows } = await c.query(
+      `INSERT INTO matches (tournament_id, category_id, stage, round, position, entry_a_id, entry_b_id,
+                             status, winner_entry_id, next_match_id, next_slot, finished_at, loser_next_match_id)
+       VALUES ($1, $2, 'knockout', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
+      [cat.tournament_id, cat.id, b.round, b.position, b.a, b.b, isBye ? 'bye' : 'pending', winner,
+         nextId ?? null, b.next ? b.next.slot : null, isBye ? new Date().toISOString() : null,
+         b.round === totalRounds - 1 ? thirdPlaceId : null],
+    );
+    idOf.set(`${b.round}:${b.position}`, rows[0].id);
+  }
+  // Đưa đội được miễn đấu (bye) vào vòng sau.
+  for (const b of bracket.filter((x) => x.bye && x.next)) {
+    const nextId = idOf.get(`${b.next.round}:${b.next.position}`);
+    await c.query(
+      `UPDATE matches SET ${b.next.slot === 'a' ? 'entry_a_id' : 'entry_b_id'} = $2, version = version + 1 WHERE id = $1`,
+      [nextId, b.a ?? b.b],
+    );
+  }
+  return { totalRounds, thirdPlaceId };
+}
+
+/**
+ * Nội dung LOẠI TRỰC TIẾP (format = 'knockout', không chia bảng): xếp thẳng MỌI đội còn thi đấu vào nhánh.
+ * Không có `pairs` → bốc thăm ngẫu nhiên (tách đội cùng CLB xa nhau trên nhánh); có `pairs` → nhánh thủ công, phải
+ * xếp đủ mọi đội. Gọi lại khi đã có nhánh = BỐC LẠI: chỉ được khi chưa trận nào của nhánh bắt đầu (lịch đã xếp bị xoá).
+ * Chạy trong transaction của hàm gọi (drawGroups / generateKnockout) — đã kiểm tra quyền BTC.
+ * @param {Queryable} c @param {Viewer} viewer @param {any} cat hàng categories (đã khoá FOR UPDATE)
+ * @param {{ pairs?: [string|null, string|null][], rng?: (n: number) => number }} opts
+ */
+async function drawKnockout(c, viewer, cat, opts) {
+  if (cat.stage !== 'setup' && cat.stage !== 'knockout') throw conflict('CATEGORY_COMPLETED', 'Nội dung đã kết thúc');
+  const redraw = cat.stage === 'knockout';
+  if (redraw) {
+    const started = await c.query(
+      `SELECT 1 FROM matches WHERE category_id = $1 AND stage = 'knockout' AND ${STARTED_SQL} LIMIT 1`, [cat.id],
+    );
+    if (started.rows[0]) throw conflict('KNOCKOUT_STARTED', 'Đã có trận của nhánh được nhập điểm, không thể bốc thăm lại');
+  }
+  const { rows: entries } = await c.query(
+    'SELECT id, club FROM entries WHERE category_id = $1 AND disqualified_at IS NULL', [cat.id],
+  );
+  let bracket;
+  if (opts.pairs) {
+    try {
+      bracket = bracketFromPairs(opts.pairs);
+    } catch (err) {
+      if (err instanceof RangeError) throw unprocessable(err.message);
+      throw err;
+    }
+    const picked = new Set(opts.pairs.flat().filter((x) => x !== null));
+    if (picked.size !== entries.length || entries.some((e) => !picked.has(e.id))) {
+      throw unprocessable('Nhánh thủ công phải xếp đủ mọi đội của nội dung (không chia bảng), mỗi đội một lần');
+    }
+    const semisShort = opts.pairs.length < 2 || (opts.pairs.length === 2 && opts.pairs.some(([a, b]) => a === null || b === null));
+    if (cat.third_place && semisShort) {
+      throw conflict('THIRD_PLACE_NEEDS_SEMIFINALS', 'Tranh hạng Ba–Tư cần hai trận bán kết có đủ đội — thêm cặp hoặc bỏ ô miễn đấu ở bán kết');
+    }
+  } else {
+    if (entries.length < 2) throw unprocessable('Cần ít nhất 2 đội để bốc thăm nhánh đấu');
+    if (cat.third_place && entries.length < 4) {
+      throw conflict('THIRD_PLACE_NEEDS_SEMIFINALS', 'Tranh hạng Ba–Tư cần hai trận bán kết có đủ đội (ít nhất 4 đội)');
+    }
+    bracket = buildBracket(knockoutDraw(entries, { rng: opts.rng }));
+  }
+  if (redraw) await c.query(`DELETE FROM matches WHERE category_id = $1 AND stage = 'knockout'`, [cat.id]);
+  const { totalRounds, thirdPlaceId } = await insertBracket(c, cat, bracket);
+  await c.query(`UPDATE categories SET stage = 'knockout' WHERE id = $1`, [cat.id]);
+  await logEvent(c, cat.tournament_id, cat.id, viewer.id, redraw ? 'redraw' : 'knockout_create', {
+    code: cat.code, qualifiers: entries.length, rounds: totalRounds, thirdPlace: Boolean(thirdPlaceId), direct: true,
+    ...(opts.pairs ? { manual: true } : {}),
+  });
+  return {
+    redraw, sameAsBefore: false, qualifiers: entries.length, rounds: totalRounds,
+    matches: bracket.length + Number(Boolean(thirdPlaceId)), ...(thirdPlaceId ? { thirdPlaceId } : {}),
+  };
+}
+
+/**
  * Sinh nhánh loại trực tiếp khi vòng bảng đã xong hết.
  * Mặc định xếp theo thứ hạng các bảng; `opts.pairs` = nhánh THỦ CÔNG (BTC nhập cặp vòng đầu, null = miễn đấu).
  * Nội dung bật tranh hạng Ba–Tư → thêm trận tranh 3–4 cho hai đội thua bán kết (cả hai cách).
@@ -532,6 +635,7 @@ async function generateKnockout(pool, viewer, categoryId, opts = {}) {
   return withTx(pool, async (c) => {
     const cat = await loadCategory(c, categoryId, true);
     await requireOrganizer(c, cat.tournament_id, viewer);
+    if (cat.format === 'knockout') return drawKnockout(c, viewer, cat, { pairs: opts.pairs });
     if (cat.stage !== 'groups') throw conflict('WRONG_STAGE', 'Chỉ tạo nhánh khi đang ở vòng bảng');
     const standings = await groupStandings(c, categoryId);
     const pending = standings.filter((g) => !g.complete).map((g) => g.name);
@@ -567,39 +671,7 @@ async function generateKnockout(pool, viewer, categoryId, opts = {}) {
       bracket = buildBracket(seeds);
       qualifiers = seeds.length;
     }
-    const totalRounds = Math.max(...bracket.map((b) => b.round));
-    const thirdPlaceId = cat.third_place ? (await c.query(
-      `INSERT INTO matches (tournament_id, category_id, stage, round, position, is_third_place)
-        VALUES ($1, $2, 'knockout', $3, 1, TRUE) RETURNING id`,
-      [cat.tournament_id, categoryId, totalRounds],
-    )).rows[0].id : null;
-
-    // Chèn từ chung kết ngược về vòng 1 để có sẵn id trận kế tiếp.
-    /** @type {Map<string, string>} */
-    const idOf = new Map();
-    const ordered = [...bracket].sort((x, y) => y.round - x.round || x.position - y.position);
-    for (const b of ordered) {
-      const nextId = b.next ? idOf.get(`${b.next.round}:${b.next.position}`) : null;
-      const isBye = b.bye;
-      const winner = isBye ? (b.a ?? b.b) : null;
-      const { rows } = await c.query(
-        `INSERT INTO matches (tournament_id, category_id, stage, round, position, entry_a_id, entry_b_id,
-                               status, winner_entry_id, next_match_id, next_slot, finished_at, loser_next_match_id)
-         VALUES ($1, $2, 'knockout', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
-        [cat.tournament_id, categoryId, b.round, b.position, b.a, b.b, isBye ? 'bye' : 'pending', winner,
-           nextId ?? null, b.next ? b.next.slot : null, isBye ? new Date().toISOString() : null,
-           b.round === totalRounds - 1 ? thirdPlaceId : null],
-      );
-      idOf.set(`${b.round}:${b.position}`, rows[0].id);
-    }
-    // Đưa đội được miễn đấu (bye) vào vòng sau.
-    for (const b of bracket.filter((x) => x.bye && x.next)) {
-      const nextId = idOf.get(`${b.next.round}:${b.next.position}`);
-      await c.query(
-        `UPDATE matches SET ${b.next.slot === 'a' ? 'entry_a_id' : 'entry_b_id'} = $2, version = version + 1 WHERE id = $1`,
-        [nextId, b.a ?? b.b],
-      );
-    }
+    const { totalRounds, thirdPlaceId } = await insertBracket(c, cat, bracket);
     await c.query(`UPDATE categories SET stage = 'knockout' WHERE id = $1`, [categoryId]);
     await logEvent(c, cat.tournament_id, categoryId, viewer.id, 'knockout_create', {
       code: cat.code, qualifiers, rounds: totalRounds, thirdPlace: Boolean(thirdPlaceId), ...(opts.pairs ? { manual: true } : {}),
