@@ -160,7 +160,8 @@ async function updateTournament(pool, viewer, tid, patch) {
       }
       await c.query('DELETE FROM court_referees WHERE tournament_id = $1 AND court > $2', [tid, patch.courts]);
       await c.query(
-        `UPDATE matches SET court = NULL, version = version + 1, updated_at = now()
+        `UPDATE matches SET court = NULL, slot_id = NULL, scheduled_at = NULL, slot_minutes = NULL,
+                status = CASE WHEN status = 'scheduled' THEN 'pending' ELSE status END, version = version + 1, updated_at = now()
           WHERE tournament_id = $1 AND status IN ('pending', 'scheduled') AND called_at IS NULL AND court > $2`,
         [tid, patch.courts],
       );

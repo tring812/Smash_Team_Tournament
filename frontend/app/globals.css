@@ -68,6 +68,15 @@
   color-scheme: dark;
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+button, [role="button"], a[href], select, summary {
+  touch-action: manipulation;
+}
+
 body {
   background-color: var(--color-background);
   color: var(--color-foreground);

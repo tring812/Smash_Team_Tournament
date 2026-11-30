@@ -129,6 +129,7 @@ describe('Phục hồi sân (PGlite)', { skip: hasPglite ? false : 'chưa cài @
     const m = await matchSvc.getMatch(pool, a.id);
     assert.equal(m.status, 'pending');
     assert.equal(m.court, null);
+    assert.equal(m.slotId, null);
     assert.equal(m.scheduledAt, null);
   });
 });
