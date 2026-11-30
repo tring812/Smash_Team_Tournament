@@ -96,4 +96,22 @@ describe('liveBus.subscribe', () => {
     assert.equal(b.res.ended, 0);
     assert.equal(live.closeAll(), 0, 'không còn kết nối nào');
   });
+
+  test('giới hạn mỗi IP (rà soát #6): quá MAX_PER_IP luồng thì từ chối; IP khác vẫn mở; đóng bớt thì mở lại được', () => {
+    const open = (ip) => {
+      const { req, res } = fakeStream();
+      /** @type {any} */ (req).ip = ip;
+      return { req, ok: live.subscribe(req, res, T) };
+    };
+    const mine = [];
+    for (let i = 0; i < live.MAX_PER_IP; i += 1) mine.push(open('10.0.0.9'));
+    assert.ok(mine.length > 0 && mine.every((s) => s.ok));
+    assert.equal(open('10.0.0.9').ok, false, 'quá giới hạn mỗi IP');
+    const other = open('10.0.0.10');
+    assert.equal(other.ok, true, 'IP khác không bị ảnh hưởng');
+    mine[0].req.emit('close');
+    const again = open('10.0.0.9');
+    assert.equal(again.ok, true, 'đóng một luồng thì mở lại được');
+    for (const s of [...mine.slice(1), other, again]) s.req.emit('close');
+  });
 });

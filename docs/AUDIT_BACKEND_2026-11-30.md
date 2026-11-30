@@ -2,7 +2,7 @@
 
 Phạm vi: `backend/` tại commit `fcf6d48` (merge PR #74). Đọc toàn bộ `src/` (routes, services, schemas, auth, liveBus, config) — không xét dòng chú thích. Phần logic thuần `domain/` (tính điểm, bốc thăm, nhánh, xếp lịch) đã có test dày nên chỉ lướt qua. Frontend không chạy lại (đã kiểm tra ở PR #74 trước khi merge).
 
-**Trạng thái:** đã sửa #1–#4 ở nhánh `fix/backend-audit-2026-11` (migration `017_audit_fixes.sql`, test `backend/test/audit.fixes.pglite.test.js`). #5–#9 chưa sửa.
+**Trạng thái:** đã sửa #1–#8 ở nhánh `fix/backend-audit-2026-11` (migration `017_audit_fixes.sql`; test `backend/test/audit.fixes.pglite.test.js`, `audit.fixes.http.test.js`, `live.test.js`). #9 là ghi nhận, chưa xử lý.
 
 ## Kết quả kiểm tra tự động
 

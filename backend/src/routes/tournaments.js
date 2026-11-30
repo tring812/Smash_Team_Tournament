@@ -34,7 +34,9 @@ module.exports = function registerTournamentsRoutes(api, { pool, id, me, touch }
     res.json(out);
   });
   api.post('/tournaments/:id/restore', auth.requireAuth, async (req, res) => {
-    res.json(await svc.restoreTournament(pool, me(req), id(req.params.id)));
+    const tid = id(req.params.id);
+    touch(res, tid);
+    res.json(await svc.restoreTournament(pool, me(req), tid));
   });
   api.get('/tournaments/:slug', async (req, res) => {
     const slug = String(req.params.slug).slice(0, 80);

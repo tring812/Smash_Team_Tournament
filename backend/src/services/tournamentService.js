@@ -284,15 +284,29 @@ async function purgeDeletedTournaments(db, now = new Date()) {
  * @param {Queryable} db @param {Viewer} viewer @param {string} tid
  * @param {{ userId: string, role: 'organizer'|'referee' }} input
  */
+/**
+ * Giải phải luôn còn ít nhất 1 BTC (kể cả khi quản trị viên thao tác) — không thì chỉ quản trị viên vào quản lý được.
+ * @param {Queryable} c @param {string} tid @param {string} userId BTC sắp bị gỡ / hạ vai trò
+ */
+async function assertOtherOrganizer(c, tid, userId) {
+  const { rows } = await c.query(
+    `SELECT 1 FROM tournament_staff s JOIN users u ON u.id = s.user_id
+      WHERE s.tournament_id = $1 AND s.role = 'organizer' AND s.user_id <> $2 AND u.disabled_at IS NULL LIMIT 1`, [tid, userId],
+  );
+  if (!rows[0]) throw conflict('LAST_ORGANIZER', 'Giải phải còn ít nhất 1 BTC — thêm BTC khác trước khi gỡ / đổi vai trò người này');
+}
+
 async function upsertStaff(pool, viewer, tid, input) {
   return withTx(pool, async (c) => {
     await requireOrganizer(c, tid, viewer);
+    await c.query('SELECT id FROM tournaments WHERE id = $1 FOR UPDATE', [tid]); // tuần tự hoá thay đổi nhân sự
     const u = await c.query(
       `SELECT u.full_name, s.role AS before FROM users u
          LEFT JOIN tournament_staff s ON s.user_id = u.id AND s.tournament_id = $2
         WHERE u.id = $1 AND u.disabled_at IS NULL`, [input.userId, tid],
     );
     if (!u.rows[0]) throw unprocessable('Tài khoản không tồn tại hoặc đã bị khoá');
+    if (u.rows[0].before === 'organizer' && input.role !== 'organizer') await assertOtherOrganizer(c, tid, input.userId);
     await c.query(
       `INSERT INTO tournament_staff (tournament_id, user_id, role) VALUES ($1, $2, $3)
        ON CONFLICT (tournament_id, user_id) DO UPDATE SET role = EXCLUDED.role`,
@@ -309,6 +323,9 @@ async function upsertStaff(pool, viewer, tid, input) {
 async function removeStaff(pool, viewer, tid, userId) {
   return withTx(pool, async (c) => {
     await requireOrganizer(c, tid, viewer);
+    await c.query('SELECT id FROM tournaments WHERE id = $1 FOR UPDATE', [tid]); // tuần tự hoá thay đổi nhân sự
+    const cur = await c.query('SELECT role FROM tournament_staff WHERE tournament_id = $1 AND user_id = $2', [tid, userId]);
+    if (cur.rows[0]?.role === 'organizer') await assertOtherOrganizer(c, tid, userId);
     const { rows } = await c.query(
       `DELETE FROM tournament_staff s USING users u
         WHERE s.tournament_id = $1 AND s.user_id = $2 AND u.id = s.user_id RETURNING s.role, u.full_name`, [tid, userId],

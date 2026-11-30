@@ -148,6 +148,35 @@ describe('sửa lỗi rà soát backend 30/11/2026 (PGlite)', { skip: hasPglite 
     assert.ok(!raw.includes('21520001') && !raw.includes('0901234567'), 'nhật ký không chứa MSSV / SĐT');
   });
 
+  test('#7 không mở lại trận khi giải đã kết thúc (trận sẽ kẹt "đang đánh" mà không nhập điểm được)', async () => {
+    const t = await svc.createTournament(pool, ADMIN, { slug: 'giai-da-xong', name: 'Giải đã xong', startsAt: future(11) });
+    await svc.upsertStaff(pool, ADMIN, t.id, { userId: ORG_A.id, role: 'organizer' });
+    const cat = await categories.createCategory(pool, ORG_A, t.id, { code: 'MS', name: 'Đơn nam', isDoubles: false, groupCount: 1 });
+    await entries.addEntries(pool, ORG_A, cat.id, [{ player1Name: 'Khoa' }, { player1Name: 'Long' }]);
+    await svc.drawGroups(pool, ORG_A, cat.id);
+    const m = (await pool.query('SELECT id, version FROM matches WHERE category_id = $1', [cat.id])).rows[0];
+    await matches.recordScore(pool, ORG_A, m.id, { action: 'finish', version: m.version, games: [[21, 10], [21, 12]] });
+    await svc.updateTournament(pool, ORG_A, t.id, { status: 'completed' });
+    await rejectsWith(matches.reopenMatch(pool, ORG_A, m.id), 409, 'TOURNAMENT_CLOSED');
+    assert.equal((await pool.query('SELECT status FROM matches WHERE id = $1', [m.id])).rows[0].status, 'finished');
+  });
+
+  test('#8 luôn còn ít nhất 1 BTC: không gỡ / hạ xuống trọng tài BTC cuối cùng (kể cả quản trị viên)', async () => {
+    const t = await svc.createTournament(pool, ADMIN, { slug: 'giai-1-btc', name: 'Giải một BTC', startsAt: future(12) });
+    // Người tạo (quản trị viên) tự là BTC → thêm BTC A rồi gỡ quản trị viên, để A là BTC duy nhất.
+    await svc.upsertStaff(pool, ADMIN, t.id, { userId: ORG_A.id, role: 'organizer' });
+    await svc.removeStaff(pool, ADMIN, t.id, ADMIN.id);
+    await rejectsWith(svc.removeStaff(pool, ORG_A, t.id, ORG_A.id), 409, 'LAST_ORGANIZER');
+    await rejectsWith(svc.upsertStaff(pool, ORG_A, t.id, { userId: ORG_A.id, role: 'referee' }), 409, 'LAST_ORGANIZER');
+    await rejectsWith(svc.removeStaff(pool, ADMIN, t.id, ORG_A.id), 409, 'LAST_ORGANIZER');
+    // Có BTC thứ hai thì gỡ được.
+    const co = await users.createUser(pool, { username: 'btc.hai', fullName: 'BTC hai', role: 'user', password: 'matkhau-123' });
+    await svc.upsertStaff(pool, ORG_A, t.id, { userId: co.id, role: 'organizer' });
+    await svc.removeStaff(pool, ORG_A, t.id, ORG_A.id);
+    const left = await pool.query(`SELECT user_id FROM tournament_staff WHERE tournament_id = $1 AND role = 'organizer'`, [t.id]);
+    assert.deepEqual(left.rows.map((r) => r.user_id), [co.id]);
+  });
+
   test('#4 player1UserId / player2UserId từ client bị bỏ qua — không còn lỗi khoá ngoại (500)', async () => {
     const body = schemas.addEntries.parse({ entries: [{ player1Name: 'Lan', player1UserId: '00000000-0000-4000-8000-00000000dead' }] });
     assert.equal('player1UserId' in body.entries[0], false);
