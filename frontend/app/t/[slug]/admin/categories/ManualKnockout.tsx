@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { GitBranch, ListOrdered } from "lucide-react";
 import { api } from "../../../../lib/api";
-import type { Category, GroupStanding } from "../../../../lib/types";
+import type { Category, Entry, GroupStanding } from "../../../../lib/types";
 import { Button, Modal } from "../../../../components/ui";
 import { useAdmin } from "../AdminContext";
 
@@ -20,7 +20,9 @@ const fit = (n: number) => SIZES.find((s) => s * 2 >= n) ?? 32;
  * Ô "Miễn đấu" = đội còn lại đi thẳng vòng sau. Trận 1 + 2 gặp nhau ở vòng sau, trận 3 + 4… Nội dung có tranh hạng
  * Ba–Tư → máy chủ tự tạo trận tranh 3–4 cho hai đội thua bán kết. Dùng `POST /categories/:id/knockout { pairs }`.
  */
-export function ManualKnockout({ cat }: { cat: Category }) {
+export function ManualKnockout({ cat, entries }: { cat: Category; entries?: Entry[] }) {
+  // Nội dung loại trực tiếp (không chia bảng): mọi đội còn thi đấu phải vào nhánh, lấy từ danh sách `entries`.
+  const direct = cat.format === "knockout";
   const { busy, act, setError } = useAdmin();
   const [open, setOpen] = useState(false);
   const [teams, setTeams] = useState<Team[] | null>(null);
@@ -29,6 +31,13 @@ export function ManualKnockout({ cat }: { cat: Category }) {
   async function start() {
     setOpen(true);
     setTeams(null);
+    if (direct) {
+      const list = (entries ?? []).filter((e) => !e.disqualified_at)
+        .map((e): Team => ({ id: e.id, name: e.name, club: e.club, group: "", rank: null, qualified: true }));
+      setTeams(list);
+      setPairs(Array.from({ length: fit(list.length) }, (): Pair => ["", ""]));
+      return;
+    }
     try {
       const groups = await api<GroupStanding[]>(`/categories/${cat.id}/standings`);
       const list = groups.flatMap((g) => g.standings.filter((r) => !r.disqualified).map((r) => ({
@@ -45,7 +54,7 @@ export function ManualKnockout({ cat }: { cat: Category }) {
 
   const byId = useMemo(() => new Map((teams ?? []).map((x) => [x.id, x])), [teams]);
   const used = pairs.flat().filter(Boolean);
-  const label = (x: Team) => `${x.name} · Bảng ${x.group}${x.rank ? ` hạng ${x.rank}` : ""}`;
+  const label = (x: Team) => (direct ? `${x.name}${x.club ? ` · ${x.club}` : ""}` : `${x.name} · Bảng ${x.group}${x.rank ? ` hạng ${x.rank}` : ""}`);
   const resize = (n: number) => setPairs(Array.from({ length: n }, (_, i): Pair => pairs[i] ?? ["", ""]));
   const setSlot = (i: number, side: 0 | 1, v: string) => setPairs(pairs.map((p, k): Pair => (k !== i ? p : side === 0 ? [v, p[1]] : [p[0], v])));
 
@@ -58,6 +67,7 @@ export function ManualKnockout({ cat }: { cat: Category }) {
     problems.push("tranh hạng Ba–Tư cần 2 trận bán kết đủ đội");
   }
   const missing = (teams ?? []).filter((x) => x.qualified && !used.includes(x.id));
+  if (direct && missing.length) problems.push(`còn ${missing.length} đội chưa xếp`);
 
   const save = async () => {
     const body = { pairs: pairs.map(([a, b]) => [a || null, b || null]) };
@@ -73,10 +83,10 @@ export function ManualKnockout({ cat }: { cat: Category }) {
         <ListOrdered className="h-4 w-4" aria-hidden />Nhánh thủ công
       </Button>
       <Modal open={open} onClose={() => setOpen(false)} title={`Tạo nhánh thủ công — ${cat.code}`} maxWidth="max-w-2xl">
-        {!teams ? <p role="status" className="text-sm text-slate-500">Đang tải bảng xếp hạng…</p> : (
+        {!teams ? <p role="status" className="text-sm text-slate-500">Đang tải danh sách đội…</p> : (
           <div className="space-y-4 text-sm">
             <p className="text-slate-600">
-              Nhập cặp đấu vòng đầu đã bốc thăm ở nơi khác. Thắng trận 1 gặp thắng trận 2, trận 3 gặp trận 4… Chọn
+              Nhập cặp đấu vòng đầu đã bốc thăm ở nơi khác{direct ? " — nội dung không chia bảng nên phải xếp đủ mọi đội" : ""}. Thắng trận 1 gặp thắng trận 2, trận 3 gặp trận 4… Chọn
               <strong> Miễn đấu</strong> để đội còn lại đi thẳng vòng sau.
               {cat.third_place && <> Nội dung có <strong>tranh hạng Ba–Tư</strong>: tự tạo trận tranh 3–4 giữa hai đội thua bán kết.</>}
             </p>
@@ -99,7 +109,7 @@ export function ManualKnockout({ cat }: { cat: Category }) {
                         <select className={pick} value={p[side]} onChange={(e) => setSlot(i, side, e.target.value)}>
                           <option value="">— Miễn đấu —</option>
                           {teams.filter((x) => x.id === p[side] || !used.includes(x.id)).map((x) => (
-                            <option key={x.id} value={x.id}>{x.qualified ? "★ " : ""}{label(x)}</option>
+                            <option key={x.id} value={x.id}>{x.qualified && !direct ? "★ " : ""}{label(x)}</option>
                           ))}
                         </select>
                       </label>
@@ -110,7 +120,7 @@ export function ManualKnockout({ cat }: { cat: Category }) {
                 </li>
               ))}
             </ol>
-            {missing.length > 0 && (
+            {missing.length > 0 && !direct && (
               <p className="rounded-xl bg-amber-50 p-2.5 text-xs text-amber-800">
                 ★ = đội đi tiếp theo bảng xếp hạng. Chưa xếp: {missing.map((x) => x.name).join(", ")} — vẫn tạo được nếu đó là chủ ý.
               </p>

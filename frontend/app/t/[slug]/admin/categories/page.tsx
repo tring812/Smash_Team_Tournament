@@ -18,6 +18,8 @@ const ExcelPanel = dynamic(() => import("./ExcelPanel").then((m) => m.ExcelPanel
   loading: () => <p role="status" className="p-4 text-sm text-slate-500">Đang tải công cụ Excel…</p>,
 });
 
+type Format = "groups" | "knockout";
+
 const PRESETS = {
   bwf: { label: "21 điểm, trần 30 (BWF)", pointsToWin: 21, maxPoints: 30 },
   p25: { label: "25 điểm, trần 31", pointsToWin: 25, maxPoints: 31 },
@@ -59,7 +61,7 @@ export default function CategoriesPage() {
   const matches = usePoll((s) => (cid ? api<Match[]>(`/tournaments/${t.id}/matches?categoryId=${cid}`, { signal: s }) : Promise.resolve([])), [cid, version], 30_000);
 
   const [addOpen, setAddOpen] = useState(false);
-  const [newCat, setNewCat] = useState({ code: "MS", name: "Đơn nam", isDoubles: false, groupCount: 2, advancePerGroup: 2, preset: "bwf" as keyof typeof PRESETS, gamesToWin: 2, thirdPlace: false });
+  const [newCat, setNewCat] = useState({ code: "MS", name: "Đơn nam", isDoubles: false, format: "groups" as Format, groupCount: 2, advancePerGroup: 2, preset: "bwf" as keyof typeof PRESETS, gamesToWin: 2, thirdPlace: false });
   const [bulk, setBulk] = useState("");
   const [swap, setSwap] = useState({ a: "", b: "" });
   const [editing, setEditing] = useState<{ e: Entry; p1: string; p2: string; club: string } | null>(null);
@@ -104,11 +106,11 @@ export default function CategoriesPage() {
 
       {cat && (
         <Card title={`${cat.code} — ${cat.name}`} actions={<>
-          <CategoryActions cat={cat} entryCount={list.filter((e) => !e.disqualified_at).length} groupsStarted={groupsStarted} />
+          <CategoryActions cat={cat} entries={list} groupsStarted={groupsStarted} anyStarted={anyStarted} />
           <CategoryCrud cat={cat} entryCount={list.length} anyStarted={anyStarted} onDeleted={() => setCatId("")} />
         </>}>
           <p className="-mt-2 mb-5 text-sm text-slate-500">
-            {cat.is_doubles ? "Đôi" : "Đơn"} · {cat.group_count} bảng · {cat.advance_per_group} đội/bảng đi tiếp · {cat.points_to_win} điểm{cat.max_points > cat.points_to_win ? ` (trần ${cat.max_points})` : " (tối đa)"} · {cat.games_to_win === 1 ? "1 game" : `thắng ${cat.games_to_win}/${cat.games_to_win * 2 - 1} game`}
+            {cat.is_doubles ? "Đôi" : "Đơn"} · {cat.format === "knockout" ? "Loại trực tiếp, không chia bảng" : `${cat.group_count} bảng · ${cat.advance_per_group} đội/bảng đi tiếp`} · {cat.points_to_win} điểm{cat.max_points > cat.points_to_win ? ` (trần ${cat.max_points})` : " (tối đa)"} · {cat.games_to_win === 1 ? "1 game" : `thắng ${cat.games_to_win}/${cat.games_to_win * 2 - 1} game`}
             {cat.third_place && " · Có tranh hạng Ba–Tư"}
           </p>
 
@@ -122,7 +124,7 @@ export default function CategoriesPage() {
                 <span className="font-bold text-slate-600">Dán danh sách đăng ký (mỗi dòng 1 {cat.is_doubles ? "cặp" : "VĐV"}) — hoặc dùng Nhập từ Excel ở trên</span>
                 <textarea value={bulk} onChange={(e) => setBulk(e.target.value)} rows={5} required className={`${textInputClass} font-mono text-sm`}
                   placeholder={cat.is_doubles ? "Nguyễn An / Trần Chi ; CLB Quận 7 ; 21520001 / 21520002 ; 0901234567 / 0912345678\nLê Bình / Phạm Dung" : "Nguyễn An ; CLB Quận 7 ; 21520001 ; 0901234567\nLê Bình"} />
-                <span className="text-xs text-slate-500">Định dạng: tên{cat.is_doubles ? " / tên" : ""} ; CLB ; MSSV{cat.is_doubles ? " / MSSV" : ""} ; SĐT{cat.is_doubles ? " / SĐT" : ""} — chỉ tên là bắt buộc; MSSV/SĐT giúp phân biệt người trùng tên. Bốc thăm <strong>ngẫu nhiên</strong> và tự tách VĐV cùng CLB ra các bảng.</span>
+                <span className="text-xs text-slate-500">Định dạng: tên{cat.is_doubles ? " / tên" : ""} ; CLB ; MSSV{cat.is_doubles ? " / MSSV" : ""} ; SĐT{cat.is_doubles ? " / SĐT" : ""} — chỉ tên là bắt buộc; MSSV/SĐT giúp phân biệt người trùng tên. Bốc thăm <strong>ngẫu nhiên</strong> và tự tách VĐV cùng CLB {cat.format === "knockout" ? "ra xa nhau trên nhánh" : "ra các bảng"}.</span>
               </label>
               <div><Button type="submit" disabled={busy}><Plus className="w-4 h-4" aria-hidden />Thêm vào danh sách</Button></div>
             </form>
@@ -278,7 +280,7 @@ export default function CategoriesPage() {
           )}
 
           {/* key: đổi nội dung / danh sách đội đổi (thêm, xoá, bốc thăm) → nạp lại bản nháp chia bảng */}
-          {(cat.stage === "setup" || (cat.stage === "groups" && !groupsStarted)) && (
+          {cat.format !== "knockout" && (cat.stage === "setup" || (cat.stage === "groups" && !groupsStarted)) && (
             <ManualGroups key={`${cat.id}:${cat.group_count}:${list.map((e) => `${e.id}${e.group_name ?? ""}${e.disqualified_at ? "x" : ""}`).join(",")}`}
               cat={cat} entries={list} />
           )}
@@ -295,7 +297,7 @@ export default function CategoriesPage() {
             const p = PRESETS[newCat.preset];
             const ok = await act(() => api(`/tournaments/${t.id}/categories`, {
               method: "POST",
-              body: { code: newCat.code, name: newCat.name, isDoubles: newCat.isDoubles, groupCount: newCat.groupCount,
+              body: { code: newCat.code, name: newCat.name, isDoubles: newCat.isDoubles, format: newCat.format, groupCount: newCat.groupCount,
                  advancePerGroup: newCat.advancePerGroup, pointsToWin: p.pointsToWin, maxPoints: p.maxPoints, gamesToWin: newCat.gamesToWin,
                  thirdPlace: newCat.thirdPlace },
             }), `Đã thêm nội dung ${newCat.code}`);
@@ -306,8 +308,11 @@ export default function CategoriesPage() {
           <Select label="Loại" value={newCat.isDoubles ? "d" : "s"} onChange={(e) => setNewCat({ ...newCat, isDoubles: e.target.value === "d" })}>
             <option value="s">Đơn</option><option value="d">Đôi</option>
           </Select>
-          <Field label="Số bảng" type="number" inputMode="numeric" min={1} max={32} value={newCat.groupCount} onChange={(e) => setNewCat({ ...newCat, groupCount: Number(e.target.value) })} />
-          <Field label="Số đội đi tiếp / bảng" type="number" inputMode="numeric" min={1} max={4} value={newCat.advancePerGroup} onChange={(e) => setNewCat({ ...newCat, advancePerGroup: Number(e.target.value) })} />
+          <FormatSelect value={newCat.format} onChange={(format) => setNewCat({ ...newCat, format })} />
+          {newCat.format === "groups" && <>
+            <Field label="Số bảng" type="number" inputMode="numeric" min={1} max={32} value={newCat.groupCount} onChange={(e) => setNewCat({ ...newCat, groupCount: Number(e.target.value) })} />
+            <Field label="Số đội đi tiếp / bảng" type="number" inputMode="numeric" min={1} max={4} value={newCat.advancePerGroup} onChange={(e) => setNewCat({ ...newCat, advancePerGroup: Number(e.target.value) })} />
+          </>}
           <Select label="Luật điểm" value={newCat.preset} onChange={(e) => setNewCat({ ...newCat, preset: e.target.value as keyof typeof PRESETS })}>
             {Object.entries(PRESETS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
           </Select>
@@ -345,6 +350,22 @@ export default function CategoriesPage() {
   );
 }
 
+function FormatSelect({ value, onChange, disabled }: { value: Format; onChange: (value: Format) => void; disabled?: boolean }) {
+  return (
+    <div className="sm:col-span-2">
+      <Select label="Hình thức thi đấu" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value as Format)}>
+        <option value="groups">Vòng bảng → loại trực tiếp</option>
+        <option value="knockout">Loại trực tiếp, không chia bảng</option>
+      </Select>
+      <p className="mt-1 text-xs text-slate-500">
+        {value === "knockout"
+          ? "Bốc thăm xếp thẳng mọi đội vào nhánh (8 đội → tứ kết). Số đội không phải 2, 4, 8, 16… thì có lượt miễn đấu."
+          : "Đánh vòng tròn trong bảng, các đội đứng đầu bảng vào nhánh loại trực tiếp."}
+      </p>
+    </div>
+  );
+}
+
 function ThirdPlaceOption({ checked, onChange, disabled }: { checked: boolean; onChange: (value: boolean) => void; disabled?: boolean }) {
   return (
     <label className="flex items-start gap-2 text-sm sm:col-span-2">
@@ -364,7 +385,7 @@ function ThirdPlaceOption({ checked, onChange, disabled }: { checked: boolean; o
 function CategoryCrud({ cat, entryCount, anyStarted, onDeleted }: { cat: Category; entryCount: number; anyStarted: boolean; onDeleted: () => void }) {
   const { busy, act } = useAdmin();
   const presetOf = (c: Category) => (Object.entries(PRESETS).find(([, p]) => p.pointsToWin === c.points_to_win && p.maxPoints === c.max_points)?.[0] ?? "keep") as keyof typeof PRESETS | "keep";
-  const init = () => ({ code: cat.code, name: cat.name, isDoubles: cat.is_doubles, groupCount: cat.group_count, advancePerGroup: cat.advance_per_group, preset: presetOf(cat), gamesToWin: cat.games_to_win, thirdPlace: Boolean(cat.third_place) });
+  const init = () => ({ code: cat.code, name: cat.name, isDoubles: cat.is_doubles, format: (cat.format ?? "groups") as Format, groupCount: cat.group_count, advancePerGroup: cat.advance_per_group, preset: presetOf(cat), gamesToWin: cat.games_to_win, thirdPlace: Boolean(cat.third_place) });
   const [edit, setEdit] = useState<ReturnType<typeof init> | null>(null);
   const [del, setDel] = useState<string | null>(null);
   const drawn = cat.stage !== "setup";
@@ -388,7 +409,7 @@ function CategoryCrud({ cat, entryCount, anyStarted, onDeleted }: { cat: Categor
               e.preventDefault();
               const p = edit.preset === "keep" ? null : PRESETS[edit.preset];
               const body = {
-                code: edit.code, name: edit.name, isDoubles: edit.isDoubles, groupCount: edit.groupCount,
+                code: edit.code, name: edit.name, isDoubles: edit.isDoubles, format: edit.format, groupCount: edit.groupCount,
                  advancePerGroup: edit.advancePerGroup, gamesToWin: edit.gamesToWin, thirdPlace: edit.thirdPlace,
                 ...(p ? { pointsToWin: p.pointsToWin, maxPoints: p.maxPoints } : {}),
               };
@@ -399,10 +420,13 @@ function CategoryCrud({ cat, entryCount, anyStarted, onDeleted }: { cat: Categor
             <Select label="Loại" value={edit.isDoubles ? "d" : "s"} disabled={lockDoubles} onChange={(e) => setEdit({ ...edit, isDoubles: e.target.value === "d" })}>
               <option value="s">Đơn</option><option value="d">Đôi</option>
             </Select>
-            <Field label="Số bảng" type="number" inputMode="numeric" min={1} max={32} disabled={drawn} value={edit.groupCount}
-              onChange={(e) => setEdit({ ...edit, groupCount: Number(e.target.value) })} />
-            <Field label="Số đội đi tiếp / bảng" type="number" inputMode="numeric" min={1} max={4} disabled={drawn} value={edit.advancePerGroup}
-              onChange={(e) => setEdit({ ...edit, advancePerGroup: Number(e.target.value) })} />
+            <FormatSelect value={edit.format} disabled={drawn} onChange={(format) => setEdit({ ...edit, format })} />
+            {edit.format === "groups" && <>
+              <Field label="Số bảng" type="number" inputMode="numeric" min={1} max={32} disabled={drawn} value={edit.groupCount}
+                onChange={(e) => setEdit({ ...edit, groupCount: Number(e.target.value) })} />
+              <Field label="Số đội đi tiếp / bảng" type="number" inputMode="numeric" min={1} max={4} disabled={drawn} value={edit.advancePerGroup}
+                onChange={(e) => setEdit({ ...edit, advancePerGroup: Number(e.target.value) })} />
+            </>}
             <Select label="Luật điểm mặc định" value={edit.preset} disabled={anyStarted} onChange={(e) => setEdit({ ...edit, preset: e.target.value as keyof typeof PRESETS | "keep" })}>
               {edit.preset === "keep" && <option value="keep">Giữ nguyên ({cat.points_to_win}, trần {cat.max_points})</option>}
               {Object.entries(PRESETS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
@@ -413,7 +437,7 @@ function CategoryCrud({ cat, entryCount, anyStarted, onDeleted }: { cat: Categor
             <ThirdPlaceOption checked={edit.thirdPlace} disabled={bracketCreated} onChange={(thirdPlace) => setEdit({ ...edit, thirdPlace })} />
             <ul className="space-y-1 text-xs text-slate-500 sm:col-span-2">
               {lockDoubles && <li>• Đơn/đôi chỉ đổi được khi nội dung chưa có đội nào.</li>}
-              {drawn && <li>• Đã bốc thăm: không đổi số bảng / số đội đi tiếp.</li>}
+              {drawn && <li>• Đã bốc thăm: không đổi hình thức / số bảng / số đội đi tiếp.</li>}
               {anyStarted && <li>• Đã có trận bắt đầu: không đổi luật điểm / thể thức.</li>}
             </ul>
             <div className="flex justify-end gap-2 sm:col-span-2">
@@ -444,7 +468,57 @@ function CategoryCrud({ cat, entryCount, anyStarted, onDeleted }: { cat: Categor
   );
 }
 
-function CategoryActions({ cat, entryCount, groupsStarted }: { cat: Category; entryCount: number; groupsStarted: boolean }) {
+function CategoryActions({ cat, entries, groupsStarted, anyStarted }: { cat: Category; entries: Entry[]; groupsStarted: boolean; anyStarted: boolean }) {
+  const entryCount = entries.filter((e) => !e.disqualified_at).length;
+  if (cat.format === "knockout") return <DirectKnockoutActions cat={cat} entries={entries} entryCount={entryCount} anyStarted={anyStarted} />;
+  return <GroupActions cat={cat} entryCount={entryCount} groupsStarted={groupsStarted} />;
+}
+
+/**
+ * Nội dung loại trực tiếp (không chia bảng): bốc thăm xếp thẳng mọi đội vào nhánh (hoặc nhánh thủ công);
+ * bốc lại được khi chưa trận nào của nhánh có điểm — `POST /categories/:id/draw`.
+ */
+function DirectKnockoutActions({ cat, entries, entryCount, anyStarted }: { cat: Category; entries: Entry[]; entryCount: number; anyStarted: boolean }) {
+  const { busy, act } = useAdmin();
+  const [confirm, setConfirm] = useState(false);
+  if (cat.stage !== "setup" && cat.stage !== "knockout") return null;
+  const redraw = cat.stage === "knockout";
+  const need = cat.third_place ? 4 : 2;
+  let size = 1;
+  while (size < entryCount) size *= 2;
+  const firstRound = size <= 2 ? "chung kết" : size === 4 ? "bán kết" : size === 8 ? "tứ kết" : `vòng 1/${size / 2}`;
+  return (
+    <>
+      <Button variant={redraw ? "outline" : "primary"} disabled={busy || entryCount < need || (redraw && anyStarted)}
+        title={redraw && anyStarted ? "Đã có trận được nhập điểm" : entryCount < need ? `Cần ít nhất ${need} đội` : undefined}
+        onClick={() => setConfirm(true)}>
+        <Shuffle className="w-4 h-4" aria-hidden />{redraw ? "Bốc thăm lại" : "Bốc thăm nhánh đấu"}
+      </Button>
+      {!redraw && <ManualKnockout cat={cat} entries={entries} />}
+      <Modal open={confirm} onClose={() => setConfirm(false)} title={`${redraw ? "Bốc thăm lại" : "Bốc thăm"} ${cat.code}?`}>
+        <p className="text-sm text-slate-600">
+          Xếp ngẫu nhiên <strong>{entryCount} {cat.is_doubles ? "cặp" : "VĐV"}</strong> thẳng vào nhánh loại trực tiếp, đánh từ <strong>{firstRound}</strong>
+          {size > entryCount && <> (<strong>{size - entryCount} lượt miễn đấu</strong>)</>}; đội cùng CLB được xếp xa nhau trên nhánh.
+          {redraw
+            ? <> Nhánh hiện tại và lịch đã xếp của nó sẽ bị thay thế.</>
+            : <> Sau khi bốc, nội dung <strong>không nhận thêm / xoá đội</strong> nữa; vẫn bốc lại được khi chưa có trận nào có điểm.</>}
+        </p>
+        <div className="mt-5 flex justify-end gap-2">
+          <Button variant="ghost" onClick={() => setConfirm(false)}>Huỷ</Button>
+          <Button variant="primary" disabled={busy}
+            onClick={async () => {
+              setConfirm(false);
+              await act(() => api(`/categories/${cat.id}/draw`, { method: "POST" }), redraw ? "Đã bốc thăm lại nhánh đấu" : "Đã bốc thăm & tạo nhánh loại trực tiếp");
+            }}>
+            <Shuffle className="w-4 h-4" aria-hidden />{redraw ? "Bốc lại" : "Bốc thăm"}
+          </Button>
+        </div>
+      </Modal>
+    </>
+  );
+}
+
+function GroupActions({ cat, entryCount, groupsStarted }: { cat: Category; entryCount: number; groupsStarted: boolean }) {
   const { t, busy, act } = useAdmin();
   const [confirmDraw, setConfirmDraw] = useState(false);
   const [confirmRedraw, setConfirmRedraw] = useState(false);

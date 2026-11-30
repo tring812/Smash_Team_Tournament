@@ -100,7 +100,7 @@ export function ExcelPanel({ current }: { current: Category | undefined }) {
         await api(`/tournaments/${t.id}/categories`, {
           method: "POST",
           body: {
-            code: m.code, name: m.name, isDoubles: m.isDoubles, groupCount: m.base.group_count, advancePerGroup: m.base.advance_per_group,
+            code: m.code, name: m.name, isDoubles: m.isDoubles, format: m.base.format ?? "groups", groupCount: m.base.group_count, advancePerGroup: m.base.advance_per_group,
             pointsToWin: m.base.points_to_win, maxPoints: m.base.max_points, gamesToWin: m.base.games_to_win,
           },
         });

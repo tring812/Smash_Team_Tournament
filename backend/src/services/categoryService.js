@@ -26,7 +26,7 @@ async function loadCategory(db, categoryId, lock = false) {
 /**
  * Tạo nội dung thi đấu (ghi nhật ký).
  * @param {Pool} pool @param {Viewer} viewer @param {string} tid
- * @param {{ code: string, name: string, isDoubles: boolean, groupCount?: number, advancePerGroup?: number, thirdPlace?: boolean,
+ * @param {{ code: string, name: string, isDoubles: boolean, format?: 'groups'|'knockout', groupCount?: number, advancePerGroup?: number, thirdPlace?: boolean,
  *           pointsToWin?: number, maxPoints?: number, gamesToWin?: number }} input
  */
 async function createCategory(pool, viewer, tid, input) {
@@ -35,10 +35,11 @@ async function createCategory(pool, viewer, tid, input) {
     try {
       const { rows } = await c.query(
         `INSERT INTO categories (tournament_id, code, name, is_doubles, group_count, advance_per_group,
-                                 points_to_win, max_points, games_to_win, third_place)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`,
+                                 points_to_win, max_points, games_to_win, third_place, format)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *`,
         [tid, input.code, input.name, input.isDoubles, input.groupCount ?? 2, input.advancePerGroup ?? 2,
-           input.pointsToWin ?? 21, input.maxPoints ?? 30, input.gamesToWin ?? 2, input.thirdPlace ?? false],
+           input.pointsToWin ?? 21, input.maxPoints ?? 30, input.gamesToWin ?? 2, input.thirdPlace ?? false,
+           input.format ?? 'groups'],
       );
       await logEvent(c, tid, rows[0].id, viewer.id, 'category_create', { code: rows[0].code, name: rows[0].name });
       return rows[0];
@@ -112,10 +113,10 @@ async function categoryStarted(c, categoryId) {
  * Sửa nội dung thi đấu. Quy tắc khoá theo giai đoạn (tránh làm sai các trận đã tạo):
  *  - mã, tên: sửa bất cứ lúc nào;
  *  - đơn/đôi: chỉ khi chưa bốc thăm VÀ chưa có đội;
- *  - số bảng, số đội đi tiếp: chỉ khi chưa bốc thăm;
+ *  - hình thức (vòng bảng / loại trực tiếp), số bảng, số đội đi tiếp: chỉ khi chưa bốc thăm;
  *  - luật điểm, số game thắng: chỉ khi chưa trận nào bắt đầu.
  * @param {Pool} pool @param {Viewer} viewer @param {string} categoryId
- * @param {{ code?: string, name?: string, isDoubles?: boolean, groupCount?: number, advancePerGroup?: number, thirdPlace?: boolean,
+ * @param {{ code?: string, name?: string, isDoubles?: boolean, format?: 'groups'|'knockout', groupCount?: number, advancePerGroup?: number, thirdPlace?: boolean,
  *           pointsToWin?: number, maxPoints?: number, gamesToWin?: number }} patch
  */
 async function updateCategory(pool, viewer, categoryId, patch) {
@@ -127,8 +128,9 @@ async function updateCategory(pool, viewer, categoryId, patch) {
       const { rows } = await c.query('SELECT count(*)::int AS n FROM entries WHERE category_id = $1', [categoryId]);
       if (cat.stage !== 'setup' || rows[0].n > 0) throw conflict('CATEGORY_LOCKED', 'Chỉ đổi đơn/đôi khi nội dung chưa có đội nào');
     }
-    if ((changed('groupCount', 'group_count') || changed('advancePerGroup', 'advance_per_group')) && cat.stage !== 'setup') {
-      throw conflict('CATEGORY_LOCKED', 'Đã bốc thăm — không đổi được số bảng / số đội đi tiếp');
+    if ((changed('groupCount', 'group_count') || changed('advancePerGroup', 'advance_per_group') || changed('format', 'format'))
+      && cat.stage !== 'setup') {
+      throw conflict('CATEGORY_LOCKED', 'Đã bốc thăm — không đổi được hình thức / số bảng / số đội đi tiếp');
     }
     if (changed('thirdPlace', 'third_place') && !['setup', 'groups'].includes(cat.stage)) {
       throw conflict('CATEGORY_LOCKED', 'Đã tạo nhánh — không đổi được lựa chọn tranh hạng Ba–Tư');
@@ -148,10 +150,12 @@ async function updateCategory(pool, viewer, categoryId, patch) {
         `UPDATE categories SET code = COALESCE($2, code), name = COALESCE($3, name), is_doubles = COALESCE($4, is_doubles),
                 group_count = COALESCE($5, group_count), advance_per_group = COALESCE($6, advance_per_group),
                 points_to_win = COALESCE($7, points_to_win), max_points = COALESCE($8, max_points),
-                 games_to_win = COALESCE($9, games_to_win), third_place = COALESCE($10, third_place)
+                 games_to_win = COALESCE($9, games_to_win), third_place = COALESCE($10, third_place),
+                 format = COALESCE($11, format)
           WHERE id = $1 RETURNING *`,
         [categoryId, patch.code ?? null, patch.name ?? null, patch.isDoubles ?? null, patch.groupCount ?? null,
-          patch.advancePerGroup ?? null, patch.pointsToWin ?? null, patch.maxPoints ?? null, patch.gamesToWin ?? null, patch.thirdPlace ?? null],
+          patch.advancePerGroup ?? null, patch.pointsToWin ?? null, patch.maxPoints ?? null, patch.gamesToWin ?? null, patch.thirdPlace ?? null,
+          patch.format ?? null],
       ));
     } catch (err) {
       throw mapCategoryError(err);
