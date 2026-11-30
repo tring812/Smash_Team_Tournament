@@ -19,7 +19,7 @@ const crypto = require('node:crypto');
 const { randomDraw, partitionKey, shuffle } = require('../domain/draw');
 const { scheduleMatches, countNoRest } = require('../domain/schedule');
 const { computeStandings } = require('../domain/standings');
-const { seedsFromGroups, buildBracket } = require('../domain/bracket');
+const { seedsFromGroups, buildBracket, bracketFromPairs } = require('../domain/bracket');
 const { notFound, forbidden, conflict, unprocessable } = require('../errors');
 const { STARTED_SQL, insertRoundRobin, entryPlayers } = require('./shared');
 
@@ -679,9 +679,12 @@ function standingsOfGroup(g, members, matches) {
 
 /**
  * Sinh nhánh loại trực tiếp khi vòng bảng đã xong hết.
+ * Mặc định xếp theo thứ hạng các bảng; `opts.pairs` = nhánh THỦ CÔNG (BTC nhập cặp vòng đầu, null = miễn đấu).
+ * Nội dung bật tranh hạng Ba–Tư → thêm trận tranh 3–4 cho hai đội thua bán kết (cả hai cách).
  * @param {Pool} pool @param {Viewer} viewer @param {string} categoryId
+ * @param {{ pairs?: [string|null, string|null][] }} [opts]
  */
-async function generateKnockout(pool, viewer, categoryId) {
+async function generateKnockout(pool, viewer, categoryId, opts = {}) {
   return withTx(pool, async (c) => {
     const cat = await loadCategory(c, categoryId, true);
     await requireOrganizer(c, cat.tournament_id, viewer);
@@ -689,14 +692,37 @@ async function generateKnockout(pool, viewer, categoryId) {
     const standings = await groupStandings(c, categoryId);
     const pending = standings.filter((g) => !g.complete).map((g) => g.name);
     if (pending.length) throw conflict('GROUPS_NOT_FINISHED', `Bảng ${pending.join(', ')} chưa đánh xong`);
-    const seeds = seedsFromGroups(
-      standings.map((g) => g.standings.filter((r) => !r.disqualified).map((r) => r.entryId)), cat.advance_per_group,
-    );
-    if (seeds.length < 2) throw conflict('NOT_ENOUGH_QUALIFIERS', 'Cần ít nhất 2 đội vào vòng loại trực tiếp');
-    if (cat.third_place && seeds.length < 4) {
-      throw conflict('THIRD_PLACE_NEEDS_SEMIFINALS', 'Tranh hạng Ba–Tư cần hai trận bán kết có đủ đội (ít nhất 4 đội vào nhánh)');
+    let bracket;
+    /** @type {number} */ let qualifiers;
+    if (opts.pairs) {
+      try {
+        bracket = bracketFromPairs(opts.pairs);
+      } catch (err) {
+        if (err instanceof RangeError) throw unprocessable(err.message);
+        throw err;
+      }
+      const picked = opts.pairs.flat().filter((x) => x !== null);
+      const { rows: ok } = await c.query(
+        'SELECT id FROM entries WHERE category_id = $1 AND disqualified_at IS NULL AND id = ANY($2::uuid[])', [categoryId, picked],
+      );
+      if (ok.length !== picked.length) throw unprocessable('Có đội không thuộc nội dung này hoặc đã bị truất quyền');
+      qualifiers = picked.length;
+      // Tranh 3–4 cần HAI trận bán kết đủ đội: có vòng bán kết, và nếu vòng đầu chính là bán kết thì không ô nào miễn đấu.
+      const semisShort = opts.pairs.length < 2 || (opts.pairs.length === 2 && opts.pairs.some(([a, b]) => a === null || b === null));
+      if (cat.third_place && semisShort) {
+        throw conflict('THIRD_PLACE_NEEDS_SEMIFINALS', 'Tranh hạng Ba–Tư cần hai trận bán kết có đủ đội — thêm cặp hoặc bỏ ô miễn đấu ở bán kết');
+      }
+    } else {
+      const seeds = seedsFromGroups(
+        standings.map((g) => g.standings.filter((r) => !r.disqualified).map((r) => r.entryId)), cat.advance_per_group,
+      );
+      if (seeds.length < 2) throw conflict('NOT_ENOUGH_QUALIFIERS', 'Cần ít nhất 2 đội vào vòng loại trực tiếp');
+      if (cat.third_place && seeds.length < 4) {
+        throw conflict('THIRD_PLACE_NEEDS_SEMIFINALS', 'Tranh hạng Ba–Tư cần hai trận bán kết có đủ đội (ít nhất 4 đội vào nhánh)');
+      }
+      bracket = buildBracket(seeds);
+      qualifiers = seeds.length;
     }
-    const bracket = buildBracket(seeds);
     const totalRounds = Math.max(...bracket.map((b) => b.round));
     const thirdPlaceId = cat.third_place ? (await c.query(
       `INSERT INTO matches (tournament_id, category_id, stage, round, position, is_third_place)
@@ -732,10 +758,10 @@ async function generateKnockout(pool, viewer, categoryId) {
     }
     await c.query(`UPDATE categories SET stage = 'knockout' WHERE id = $1`, [categoryId]);
     await logEvent(c, cat.tournament_id, categoryId, viewer.id, 'knockout_create', {
-      code: cat.code, qualifiers: seeds.length, rounds: totalRounds, thirdPlace: Boolean(thirdPlaceId),
+      code: cat.code, qualifiers, rounds: totalRounds, thirdPlace: Boolean(thirdPlaceId), ...(opts.pairs ? { manual: true } : {}),
     });
     return {
-      qualifiers: seeds.length, rounds: totalRounds, matches: bracket.length + Number(Boolean(thirdPlaceId)),
+      qualifiers, rounds: totalRounds, matches: bracket.length + Number(Boolean(thirdPlaceId)),
       ...(thirdPlaceId ? { thirdPlaceId } : {}),
     };
   });

@@ -10,6 +10,7 @@ import { Button, Card, DqBadge, EmptyState, Field, Modal, PageHeader, Select, te
 import { STAGE_LABEL, useAdmin } from "../AdminContext";
 import { RoundRulesCard } from "./RoundRulesCard";
 import { ManualGroups } from "./ManualGroups";
+import { ManualKnockout } from "./ManualKnockout";
 
 const ExcelPanel = dynamic(() => import("./ExcelPanel").then((m) => m.ExcelPanel), {
   loading: () => <p role="status" className="p-4 text-sm text-slate-500">Đang tải công cụ Excel…</p>,
@@ -462,6 +463,7 @@ function CategoryActions({ cat, entryCount, groupsStarted }: { cat: Category; en
       <Button disabled={busy} onClick={() => act(() => api(`/categories/${cat.id}/knockout`, { method: "POST" }), "Đã tạo nhánh loại trực tiếp")}>
         <GitBranch className="w-4 h-4" aria-hidden />Tạo nhánh loại trực tiếp
       </Button>
+      <ManualKnockout cat={cat} />
       <Modal open={confirmRedraw} onClose={() => setConfirmRedraw(false)} title="Bốc thăm lại?">
         <p className="text-sm text-slate-600">Bảng đấu và lịch vòng bảng hiện tại của <strong>{cat.code}</strong> sẽ bị thay thế. Cách chia mới luôn khác lần trước.</p>
         {scheduled !== null && scheduled > 0 && (
