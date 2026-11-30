@@ -192,6 +192,10 @@ async function updateTournament(pool, viewer, tid, patch) {
           patch.maxCategoriesPerAthlete !== undefined, patch.maxCategoriesPerAthlete ?? null],
       );
       if (!rows[0]) throw notFound('Không tìm thấy giải');
+      const fields = Object.keys(patch).filter((k) => patch[k] !== undefined).sort();
+      await logEvent(c, tid, null, viewer.id, 'tournament_update', {
+        fields, ...(patch.status !== undefined ? { status: rows[0].status } : {}), ...(patch.slug !== undefined ? { slug: rows[0].slug } : {}),
+      });
       return rows[0];
     } catch (err) {
       if (/** @type {any} */ (err).code === '23505') throw conflict('SLUG_TAKEN', 'Đường dẫn (slug) đã được dùng');
@@ -222,6 +226,7 @@ async function deleteTournament(pool, viewer, tid, confirmSlug) {
     if (t.status === 'ongoing') throw conflict('TOURNAMENT_ONGOING', 'Giải đang diễn ra — chuyển trạng thái khác rồi mới xoá được');
     if (confirmSlug !== t.slug) throw unprocessable(`Gõ đúng đường dẫn "${t.slug}" để xác nhận xoá`);
     await c.query('UPDATE tournaments SET deleted_at = now(), deleted_by = $2 WHERE id = $1', [tid, viewer.id]);
+    await logEvent(c, tid, null, viewer.id, 'tournament_delete', { slug: t.slug, name: t.name });
     return { id: t.id, slug: t.slug, restoreDays: RESTORE_DAYS };
   });
 }
@@ -239,6 +244,7 @@ async function restoreTournament(pool, viewer, tid) {
       throw conflict('RESTORE_EXPIRED', `Đã quá ${RESTORE_DAYS} ngày, không khôi phục được`);
     }
     const { rows } = await c.query('UPDATE tournaments SET deleted_at = NULL, deleted_by = NULL WHERE id = $1 RETURNING *', [tid]);
+    await logEvent(c, tid, null, viewer.id, 'tournament_restore', { slug: t.slug, name: t.name });
     return rows[0];
   });
 }
@@ -278,22 +284,54 @@ async function purgeDeletedTournaments(db, now = new Date()) {
  * @param {Queryable} db @param {Viewer} viewer @param {string} tid
  * @param {{ userId: string, role: 'organizer'|'referee' }} input
  */
-async function upsertStaff(db, viewer, tid, input) {
-  await requireOrganizer(db, tid, viewer);
-  const u = await db.query('SELECT id FROM users WHERE id = $1 AND disabled_at IS NULL', [input.userId]);
-  if (!u.rows[0]) throw unprocessable('Tài khoản không tồn tại hoặc đã bị khoá');
-  await db.query(
-    `INSERT INTO tournament_staff (tournament_id, user_id, role) VALUES ($1, $2, $3)
-     ON CONFLICT (tournament_id, user_id) DO UPDATE SET role = EXCLUDED.role`,
-    [tid, input.userId, input.role],
+/**
+ * Giải phải luôn còn ít nhất 1 BTC (kể cả khi quản trị viên thao tác) — không thì chỉ quản trị viên vào quản lý được.
+ * @param {Queryable} c @param {string} tid @param {string} userId BTC sắp bị gỡ / hạ vai trò
+ */
+async function assertOtherOrganizer(c, tid, userId) {
+  const { rows } = await c.query(
+    `SELECT 1 FROM tournament_staff s JOIN users u ON u.id = s.user_id
+      WHERE s.tournament_id = $1 AND s.role = 'organizer' AND s.user_id <> $2 AND u.disabled_at IS NULL LIMIT 1`, [tid, userId],
   );
-  return { tournamentId: tid, userId: input.userId, role: input.role };
+  if (!rows[0]) throw conflict('LAST_ORGANIZER', 'Giải phải còn ít nhất 1 BTC — thêm BTC khác trước khi gỡ / đổi vai trò người này');
+}
+
+async function upsertStaff(pool, viewer, tid, input) {
+  return withTx(pool, async (c) => {
+    await requireOrganizer(c, tid, viewer);
+    await c.query('SELECT id FROM tournaments WHERE id = $1 FOR UPDATE', [tid]); // tuần tự hoá thay đổi nhân sự
+    const u = await c.query(
+      `SELECT u.full_name, s.role AS before FROM users u
+         LEFT JOIN tournament_staff s ON s.user_id = u.id AND s.tournament_id = $2
+        WHERE u.id = $1 AND u.disabled_at IS NULL`, [input.userId, tid],
+    );
+    if (!u.rows[0]) throw unprocessable('Tài khoản không tồn tại hoặc đã bị khoá');
+    if (u.rows[0].before === 'organizer' && input.role !== 'organizer') await assertOtherOrganizer(c, tid, input.userId);
+    await c.query(
+      `INSERT INTO tournament_staff (tournament_id, user_id, role) VALUES ($1, $2, $3)
+       ON CONFLICT (tournament_id, user_id) DO UPDATE SET role = EXCLUDED.role`,
+      [tid, input.userId, input.role],
+    );
+    await logEvent(c, tid, null, viewer.id, 'staff_upsert', {
+      userId: input.userId, name: u.rows[0].full_name, role: input.role, before: u.rows[0].before ?? null,
+    });
+    return { tournamentId: tid, userId: input.userId, role: input.role };
+  });
 }
 
 /** @param {Queryable} db @param {Viewer} viewer @param {string} tid @param {string} userId */
-async function removeStaff(db, viewer, tid, userId) {
-  await requireOrganizer(db, tid, viewer);
-  await db.query('DELETE FROM tournament_staff WHERE tournament_id = $1 AND user_id = $2', [tid, userId]);
+async function removeStaff(pool, viewer, tid, userId) {
+  return withTx(pool, async (c) => {
+    await requireOrganizer(c, tid, viewer);
+    await c.query('SELECT id FROM tournaments WHERE id = $1 FOR UPDATE', [tid]); // tuần tự hoá thay đổi nhân sự
+    const cur = await c.query('SELECT role FROM tournament_staff WHERE tournament_id = $1 AND user_id = $2', [tid, userId]);
+    if (cur.rows[0]?.role === 'organizer') await assertOtherOrganizer(c, tid, userId);
+    const { rows } = await c.query(
+      `DELETE FROM tournament_staff s USING users u
+        WHERE s.tournament_id = $1 AND s.user_id = $2 AND u.id = s.user_id RETURNING s.role, u.full_name`, [tid, userId],
+    );
+    if (rows[0]) await logEvent(c, tid, null, viewer.id, 'staff_remove', { userId, name: rows[0].full_name, role: rows[0].role });
+  });
 }
 
 // ───────────────────────────── Bốc thăm & lịch ─────────────────────────────
@@ -693,6 +731,9 @@ async function generateKnockout(pool, viewer, categoryId) {
       );
     }
     await c.query(`UPDATE categories SET stage = 'knockout' WHERE id = $1`, [categoryId]);
+    await logEvent(c, cat.tournament_id, categoryId, viewer.id, 'knockout_create', {
+      code: cat.code, qualifiers: seeds.length, rounds: totalRounds, thirdPlace: Boolean(thirdPlaceId),
+    });
     return {
       qualifiers: seeds.length, rounds: totalRounds, matches: bracket.length + Number(Boolean(thirdPlaceId)),
       ...(thirdPlaceId ? { thirdPlaceId } : {}),
@@ -856,7 +897,9 @@ async function searchUsers(db, viewer, q) {
   const pattern = `%${q.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
   const { rows } = await db.query(
     `SELECT id, username, full_name, role FROM users
-      WHERE disabled_at IS NULL AND (full_name ILIKE $1 OR username ILIKE $1) ORDER BY full_name LIMIT 20`, [pattern],
+      WHERE disabled_at IS NULL AND (full_name ILIKE $1 OR username ILIKE $1)
+        AND ($2::boolean OR role <> 'admin') -- BTC không cần (và không được liệt kê) tài khoản quản trị viên
+      ORDER BY full_name LIMIT 20`, [pattern, viewer.role === 'admin'],
   );
   return rows;
 }

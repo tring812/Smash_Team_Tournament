@@ -98,7 +98,7 @@ describe('tài khoản trọng tài do BTC quản lý (PGlite)', { skip: hasPgli
   test('gỡ khi còn làm giải khác: chỉ gỡ khỏi giải, KHÔNG khoá tài khoản', async () => {
     await pool.query('INSERT INTO court_referees (tournament_id, court, user_id) VALUES ($1, 2, $2)', [ta.id, ref1.id]);
     const r = await refs.removeReferee(pool, ORG_A, ta.id, ref1.id);
-    assert.deepEqual(r, { removed: true, disabled: false });
+    assert.deepEqual(r, { removed: true, disabled: false, unassignedMatches: 0 });
     const cr = await pool.query('SELECT 1 FROM court_referees WHERE tournament_id = $1 AND user_id = $2', [ta.id, ref1.id]);
     assert.equal(cr.rows.length, 0, 'bỏ luôn phụ trách sân ở giải này');
     const u = (await pool.query('SELECT disabled_at FROM users WHERE id = $1', [ref1.id])).rows[0];
@@ -111,7 +111,7 @@ describe('tài khoản trọng tài do BTC quản lý (PGlite)', { skip: hasPgli
     assert.ok(locked.disabled_at);
     const open = await refs.updateReferee(pool, ORG_A, ta.id, r2.id, { disabled: false });
     assert.equal(open.disabled_at, null);
-    assert.deepEqual(await refs.removeReferee(pool, ORG_A, ta.id, r2.id), { removed: true, disabled: true });
+    assert.deepEqual(await refs.removeReferee(pool, ORG_A, ta.id, r2.id), { removed: true, disabled: true, unassignedMatches: 0 });
     assert.ok((await pool.query('SELECT disabled_at FROM users WHERE id = $1', [r2.id])).rows[0].disabled_at);
     await rejectsWith(refs.updateReferee(pool, ORG_A, ta.id, r2.id, { fullName: 'x' }), 404);
   });

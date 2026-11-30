@@ -356,7 +356,9 @@ async function reopenMatch(pool, viewer, matchId) {
     const dq = await c.query('SELECT 1 FROM entries WHERE id IN ($1, $2) AND disqualified_at IS NOT NULL', [m.entry_a_id, m.entry_b_id]);
     if (dq.rows.length) throw conflict('ENTRY_DISQUALIFIED', 'Trận có đội bị truất quyền — dùng Sửa kết quả để đính chính lịch sử');
     // Phục hồi cũng là nhận sân/VĐV: dùng cùng khoá với gọi sân và bắt đầu trận.
-    await c.query('SELECT id FROM tournaments WHERE id = $1 FOR UPDATE', [m.tournament_id]);
+    const t = (await c.query('SELECT status FROM tournaments WHERE id = $1 FOR UPDATE', [m.tournament_id])).rows[0];
+    // Giải đã kết thúc: mở lại thì trận về "đang đánh" nhưng không nhập điểm được nữa (TOURNAMENT_CLOSED) → kẹt.
+    if (t.status === 'completed') throw conflict('TOURNAMENT_CLOSED', 'Giải đã kết thúc — chuyển giải về "Đang diễn ra" trước khi mở lại trận');
     if (m.stage === 'group') {
       const cat = await loadCategory(c, m.category_id, true);
       if (cat.stage !== 'groups') throw conflict('KNOCKOUT_STARTED', 'Đã tạo nhánh loại trực tiếp, không thể sửa vòng bảng');
@@ -379,6 +381,9 @@ async function reopenMatch(pool, viewer, matchId) {
       `INSERT INTO match_score_events (match_id, actor_user_id, action, games) VALUES ($1, $2, 'reopen', $3::jsonb)`,
       [matchId, viewer.id, JSON.stringify(m.games)],
     );
+    await logEvent(c, m.tournament_id, m.category_id, viewer.id, 'match_reopen', {
+      matchId, before: { status: m.status, games: m.games, winner: m.winner_entry_id === m.entry_a_id ? 'a' : 'b' },
+    });
     return rows[0];
   });
 }

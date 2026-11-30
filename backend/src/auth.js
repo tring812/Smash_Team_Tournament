@@ -57,8 +57,35 @@ async function getDummyHash() {
 /** @param {{ sessionSecret: string }} cfg @param {{ id: string, session_version: number }} user */
 function signSession(cfg, user) {
   return jwt.sign({ sub: user.id, sv: user.session_version }, cfg.sessionSecret, {
-    algorithm: 'HS256', expiresIn: SESSION_TTL_SECONDS, audience: 'tournament-session',
+    algorithm: 'HS256', expiresIn: SESSION_TTL_SECONDS, audience: 'tournament-session', jwtid: crypto.randomUUID(),
   });
+}
+
+/**
+ * Đăng xuất: thu hồi ĐÚNG phiên của cookie này (ghi jti tới lúc hết hạn) — các phiên khác của người đó vẫn còn.
+ * Cookie hỏng / hết hạn / phiên cũ chưa có jti → không có gì để thu hồi.
+ * @param {{ query: Function }} pool @param {{ sessionSecret: string }} cfg @param {string|undefined} token
+ */
+async function revokeSession(pool, cfg, token) {
+  if (!token) return;
+  let p;
+  try {
+    p = /** @type {{ jti?: string, exp?: number }} */ (jwt.verify(token, cfg.sessionSecret, {
+      algorithms: ['HS256'], audience: 'tournament-session',
+    }));
+  } catch {
+    return;
+  }
+  if (!p.jti || !p.exp) return;
+  await pool.query(
+    'INSERT INTO revoked_sessions (jti, expires_at) VALUES ($1, to_timestamp($2)) ON CONFLICT (jti) DO NOTHING', [p.jti, p.exp],
+  );
+}
+
+/** Dọn jti đã hết hạn (phiên đó tự vô hiệu vì JWT hết hạn). @param {{ query: Function }} db */
+async function purgeRevokedSessions(db) {
+  const { rowCount } = await db.query('DELETE FROM revoked_sessions WHERE expires_at < now()');
+  return rowCount ?? 0;
 }
 
 /**
@@ -137,12 +164,13 @@ function loadViewer(pool, cfg) {
     const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
     if (!token) return next();
     try {
-      const p = /** @type {{ sub: string, sv: number }} */ (jwt.verify(token, cfg.sessionSecret, {
+      const p = /** @type {{ sub: string, sv: number, jti?: string }} */ (jwt.verify(token, cfg.sessionSecret, {
         algorithms: ['HS256'], audience: 'tournament-session',
       }));
       const { rows } = await pool.query(
         `SELECT id, username, full_name, role FROM users
-          WHERE id = $1 AND session_version = $2 AND disabled_at IS NULL`, [p.sub, p.sv],
+          WHERE id = $1 AND session_version = $2 AND disabled_at IS NULL
+            AND NOT EXISTS (SELECT 1 FROM revoked_sessions r WHERE r.jti = $3::uuid)`, [p.sub, p.sv, p.jti ?? null],
       );
       req.viewer = rows[0] ?? null;
     } catch {
@@ -183,5 +211,5 @@ function csrfGuard(publicOrigin) {
 
 module.exports = {
   SESSION_COOKIE, USER_COLUMNS, hashPassword, verifyPassword, login, devSession, signSession,
-  parseCookies, sessionCookie, loadViewer, requireAuth, requireAdmin, csrfGuard,
+  parseCookies, sessionCookie, loadViewer, requireAuth, requireAdmin, csrfGuard, revokeSession, purgeRevokedSessions,
 };

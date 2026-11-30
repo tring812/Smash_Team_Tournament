@@ -49,7 +49,7 @@ Khán giả theo dõi mọi lúc qua trang giải: **Lịch thi đấu · Bảng
 |---|---|---|
 | **Khán giả** | Bất kỳ ai | Không cần đăng nhập |
 | **Trọng tài** | Người được BTC thêm vào một giải | Quản trị viên cấp tài khoản (vai trò *Người dùng*) → BTC thêm vào giải |
-| **BTC (organizer)** | Ban tổ chức của một giải | Người tạo giải tự là BTC; BTC thêm BTC khác (cũng là tài khoản *Người dùng*) |
+| **BTC (organizer)** | Ban tổ chức của một giải | Người tạo giải tự là BTC; BTC thêm BTC khác (cũng là tài khoản *Người dùng*). Giải luôn còn ít nhất 1 BTC: không gỡ / hạ xuống trọng tài BTC cuối cùng (`409 LAST_ORGANIZER`, kể cả quản trị viên) |
 | **Quản trị viên** | Tài khoản vai trò `admin` | Toàn quyền mọi giải; là người duy nhất được **tạo giải** và **quản lý tài khoản**. Tài khoản admin đầu tiên tạo bằng lệnh `npm run user:create` |
 
 Không có đăng ký công khai: mọi tài khoản do quản trị viên tạo (tránh người lạ tự lập tài khoản trong ngày thi đấu).
@@ -235,8 +235,8 @@ Số sân / phút mỗi trận chỉ áp cho lần xếp đó (và được lưu
   - **Tạo**: họ tên → tên đăng nhập tự gợi ý ("Nguyễn Thị Lan" → `lan.nguyen`, sửa được), mật khẩu sinh ngẫu nhiên → tạo xong vào giải làm trọng tài ngay; hộp thoại hiện **tên đăng nhập + mật khẩu một lần** kèm nút **Sao chép** để gửi cho trọng tài.
   - **Danh sách**: tên, `@tên đăng nhập`, lần đăng nhập cuối (hoặc "chưa đăng nhập lần nào"), sân phụ trách, số trận, số giải khác đang làm; nhãn **Đã khoá** / **Chưa có mật khẩu**.
   - **Sửa**: đổi tên · **đặt lại mật khẩu** (hiện mật khẩu mới một lần) · **khoá / mở khoá**. Đặt lại mật khẩu hoặc khoá → mọi thiết bị đang đăng nhập bị đăng xuất.
-  - **Gỡ khỏi giải**: bỏ vai trò trọng tài và phụ trách sân ở giải này (trận đã chấm giữ nguyên). Nếu người đó không còn làm ở giải nào khác → **tài khoản bị khoá** (không xoá cứng, mở khoá lại được).
-  - **Phạm vi quyền**: BTC chỉ sửa được tài khoản thường **không là BTC ở đâu** và **mọi giải người đó đang làm đều do BTC này quản lý** — BTC giải A không chiếm được tài khoản trọng tài đang làm cho giải B của người khác (với tài khoản đó chỉ có nút Gỡ). Quản trị viên sửa được mọi trọng tài. Mật khẩu không bao giờ ghi vào nhật ký.
+  - **Gỡ khỏi giải**: bỏ vai trò trọng tài và phụ trách sân ở giải này (trận đã chấm giữ nguyên); các trận **chưa xong** đang phân công riêng cho người đó trở về *chưa phân công* (không chặn trọng tài khác). Nếu người đó không còn làm ở giải nào khác và BTC quản lý được tài khoản → **tài khoản bị khoá** (không xoá cứng, mở khoá lại được).
+  - **Phạm vi quyền**: BTC chỉ sửa được tài khoản thường **do một giải mình là BTC tạo ra** (`users.created_for_tournament_id`, migration `017`), **không là BTC ở đâu** và **mọi giải người đó đang làm đều do BTC này quản lý** — BTC giải A không chiếm được tài khoản trọng tài đang làm cho giải B của người khác, cũng không chiếm được tài khoản có sẵn (do quản trị viên tạo, hoặc BTC phụ bị hạ xuống trọng tài) bằng cách thêm vào giải mình làm trọng tài (với các tài khoản đó chỉ có nút Gỡ). Quản trị viên sửa được mọi trọng tài. Mật khẩu không bao giờ ghi vào nhật ký.
 - **Thêm tài khoản có sẵn**: tìm theo tên hoặc tên đăng nhập → thêm làm **Trọng tài** hoặc **BTC**. Tài khoản bị khoá không thêm được.
 - **Ban tổ chức**: danh sách BTC của giải, gỡ được.
 
@@ -356,7 +356,7 @@ Bộ xếp lịch tham lam, tất định:
 - **Sửa kết quả**: BTC đính chính tỉ số hoặc W.O. của trận đã chốt, kể cả khi giải đã kết thúc. Bắt buộc ghi lý do; nhật ký giữ người sửa, thời điểm và kết quả trước/sau. Trận không trở về `live`, không nhận sân, giữ thời điểm kết thúc và không xoá biên bản cũ.
 - Nếu sửa kết quả vòng bảng sau khi đã tạo nhánh, danh sách và thứ tự đội vào nhánh phải giữ nguyên (`409 QUALIFIERS_CHANGED` nếu đổi). Ở vòng loại trực tiếp, đổi đội thắng chỉ được nếu trận kế tiếp chưa gọi hoặc bắt đầu (`409 NEXT_STARTED`). Sửa tỉ số giữ nguyên đội thắng không thay đổi đội vòng sau.
 - Nếu bán kết cấp đội cho cả chung kết và tranh hạng Ba–Tư, sửa đội thắng phải cập nhật cả hai trận cùng lúc. Nếu một trong hai trận đã được gọi thì phải rút về trước; nếu đã bắt đầu hoặc kết thúc thì không đổi đội thắng.
-- **Mở lại** là API cũ để đưa trận về `live`, không dùng cho đính chính trên trang quản trị. Vòng bảng chỉ mở lại trước khi tạo nhánh; vòng sau không được đang được gọi hoặc đã bắt đầu. Không mở lại khi có đội bị truất quyền. Vẫn phải kiểm tra sân/VĐV rảnh (`409 COURT_BUSY` / `PLAYER_BUSY`).
+- **Mở lại** là API cũ để đưa trận về `live`, không dùng cho đính chính trên trang quản trị. Vòng bảng chỉ mở lại trước khi tạo nhánh; vòng sau không được đang được gọi hoặc đã bắt đầu. Không mở lại khi có đội bị truất quyền, hoặc khi giải đã **Kết thúc** (`409 TOURNAMENT_CLOSED` — trận sẽ kẹt vì không nhập điểm được). Vẫn phải kiểm tra sân/VĐV rảnh (`409 COURT_BUSY` / `PLAYER_BUSY`).
 
 ### 7.8 Vòng đời trận
 
@@ -420,7 +420,7 @@ Mỗi giải có danh sách **hồ sơ VĐV** riêng. Khi thêm đội (dán, Ex
 
 | Nhật ký | Ghi gì | Tính chất |
 |---|---|---|
-| **Nhật ký thao tác BTC** (`tournament_events`) | Tạo / sửa / xoá nội dung, bốc thăm, bốc thăm lại, truất quyền, huỷ truất quyền, đổi bảng, sửa đội, xếp lịch — kèm người làm, thời gian, chi tiết | Append-only (trigger chặn sửa/xoá); xoá nội dung **không** xoá nhật ký của nó |
+| **Nhật ký thao tác BTC** (`tournament_events`) | Tạo / sửa / xoá nội dung, thêm đội (số lượng, không ghi MSSV / SĐT), xoá đội, bốc thăm, bốc thăm lại, tạo nhánh, truất quyền, huỷ truất quyền, đổi bảng, sửa đội, xếp lịch, mở lại trận, thêm / gỡ nhân sự, sửa / xoá / khôi phục giải — kèm người làm, thời gian, chi tiết | Append-only (trigger chặn sửa/xoá); xoá nội dung **không** xoá nhật ký của nó |
 | **Biên bản** (`match_rallies`) | Mỗi pha cầu, chọn người giao/nhận, sửa người giao, BTC sửa tay tỉ số (`seq` tăng dần, khoá chính `(match_id, seq)`) | Chỉ thêm vào cuối; Hoàn tác xoá sự kiện cuối. Nhật ký BTC chỉ ghi **sửa người giao**, **hoàn tác pha cầu**, **xác nhận kết quả** — không ghi từng điểm |
 | **Nhật ký điểm** (`match_score_events`) | Mỗi lần lưu điểm, xác nhận, bỏ cuộc, đính chính, mở lại, phân công trọng tài | Append-only — dùng giải quyết tranh chấp tỉ số; lý do đính chính nằm ở nhật ký BTC |
 
@@ -432,11 +432,11 @@ Mỗi giải có danh sách **hồ sơ VĐV** riêng. Khi thêm đội (dán, Ex
 - Mật khẩu băm **scrypt** (`node:crypto`, N=2^15, salt 16 byte/tài khoản), so sánh thời gian hằng; không bao giờ trả `password_hash` ra API.
 - Sai tên đăng nhập và sai mật khẩu trả **cùng một lỗi** `INVALID_CREDENTIALS`, cùng thời gian xử lý (băm với hash giả) → không dò được tên đăng nhập nào tồn tại.
 - Giới hạn **20 lần / 15 phút / IP** cho đăng nhập và đổi mật khẩu.
-- Phiên: cookie `httpOnly; SameSite=Lax; Secure` (production), 12 giờ, mang `session_version`. Đổi mật khẩu, đặt lại mật khẩu, đổi vai trò hoặc khoá tài khoản → tăng `session_version` → mọi phiên cũ hết hiệu lực ở request kế tiếp. Vai trò và trạng thái khoá đọc lại từ DB mỗi request.
+- Phiên: cookie `httpOnly; SameSite=Lax; Secure` (production), 12 giờ, mang `session_version`. Đổi mật khẩu, đặt lại mật khẩu, đổi vai trò hoặc khoá tài khoản → tăng `session_version` → mọi phiên cũ hết hiệu lực ở request kế tiếp. Vai trò và trạng thái khoá đọc lại từ DB mỗi request. Mỗi phiên có mã `jti`; **đăng xuất thu hồi đúng phiên đó** (ghi vào `revoked_sessions` tới khi hết hạn, migration `018`) — bản sao cookie không dùng lại được, các thiết bị khác vẫn đăng nhập. Giới hạn đăng nhập / kết nối trực tiếp theo IP dựa vào `TRUST_PROXY` (số reverse proxy phía trước, mặc định 1; chạy trực tiếp không proxy thì đặt `0` để không tin `X-Forwarded-For`).
 - Chống CSRF: header `X-Requested-With: fetch` + kiểm tra `Origin`.
 - Excel/CSV xử lý trên trình duyệt (không có endpoint nhận file → không có rủi ro file độc/zip bomb phía server); dùng bản đọc không cần Web Worker nên hợp CSP `script-src 'self'`.
 - **MSSV, SĐT, email là dữ liệu cá nhân**: chỉ API dành cho BTC trả ra (`/tournaments/:id/athletes`); danh sách đội công khai chỉ có tên, CLB và id hồ sơ. Nhật ký sửa hồ sơ chỉ ghi **tên trường** đã sửa, không ghi giá trị. Hồ sơ không còn ở đội nào bị xoá. File Excel xuất ra có MSSV/SĐT — BTC tự bảo quản.
-- **Kênh trực tiếp (SSE)** `/tournaments/:id/stream` chỉ báo "giải vừa đổi" kèm phạm vi, không mang dữ liệu trận → client gọi lại API thường, quyền xem không đổi. `data` là `{"kind":"match","matchIds":[…]}` khi chỉ vài trận đổi — nhập điểm, lưu tạm, phân công trọng tài, **gọi vào sân, rút về, dời trận, bắt đầu trận** → trang công khai, TV và trang biên bản chỉ tải `GET /matches/:id?rallies=0` của các trận đó. **Xác nhận kết quả / bỏ cuộc** gửi `{"kind":"match","matchIds":[trận vừa xong, các trận nhận đội thắng…],"categoryIds":[nội dung]}` → tải thêm bảng xếp hạng / nhánh của nội dung đó, **không** tải lại cả lịch. Còn lại (bốc thăm, xếp lịch, sửa đội / nội dung / giải, mở lại trận, trọng tài sân, trận đầu tiên làm giải chuyển "Đang diễn ra") là `{"kind":"structure"}` → tải lại toàn bộ. Các thay đổi trong 250 ms được gộp; quá 20 trận coi như `structure`; giải nháp chỉ BTC mở được. Tối đa 1.000 kết nối/instance (quá → 503, client dùng polling).
+- **Kênh trực tiếp (SSE)** `/tournaments/:id/stream` chỉ báo "giải vừa đổi" kèm phạm vi, không mang dữ liệu trận → client gọi lại API thường, quyền xem không đổi. `data` là `{"kind":"match","matchIds":[…]}` khi chỉ vài trận đổi — nhập điểm, lưu tạm, phân công trọng tài, **gọi vào sân, rút về, dời trận, bắt đầu trận** → trang công khai, TV và trang biên bản chỉ tải `GET /matches/:id?rallies=0` của các trận đó. **Xác nhận kết quả / bỏ cuộc** gửi `{"kind":"match","matchIds":[trận vừa xong, các trận nhận đội thắng…],"categoryIds":[nội dung]}` → tải thêm bảng xếp hạng / nhánh của nội dung đó, **không** tải lại cả lịch. Còn lại (bốc thăm, xếp lịch, sửa đội / nội dung / giải, xoá đội / nội dung, khôi phục giải, gỡ trọng tài, mở lại trận, trọng tài sân, trận đầu tiên làm giải chuyển "Đang diễn ra") là `{"kind":"structure"}` → tải lại toàn bộ. Các thay đổi trong 250 ms được gộp; quá 20 trận coi như `structure`; giải nháp chỉ BTC mở được. Tối đa 1.000 kết nối/instance và **10 kết nối mỗi IP** (quá → 503, client dùng polling).
 - Mọi truy vấn SQL tham số hoá; mọi dữ liệu vào kiểm tra bằng zod; lỗi trả `application/problem+json` không lộ chi tiết nội bộ.
 - **Chỉ có giao diện sáng** (đã bỏ bộ chọn Hệ thống / Sáng / Tối): không phụ thuộc cài đặt Tối của máy; lựa chọn cũ còn lưu (`localStorage` khoá `st-theme`) được xoá khi mở trang. Vùng cố ý tối (sidebar quản trị, TV, banner, chân trang) giữ nguyên. Tương phản chữ đạt WCAG AA trên các trang chính.
 - **Nhận diện Atlas Studio**: toàn bộ giao diện dùng nền than, ánh đỏ và chữ sáng, từ điều hướng đến các trang giải, quản trị, tài khoản, bàn trọng tài và TV. Khung, thẻ, bảng, biểu mẫu, hộp thoại và nút đều bo góc; trạng thái nghiệp vụ vẫn có nhãn chữ và màu riêng. Giữ vùng chạm tối thiểu 44px, focus bàn phím và hỗ trợ giảm chuyển động. Biên bản trên web dùng nền tối, bản in/PDF vẫn nền trắng.
@@ -456,7 +456,7 @@ Tiền tố `/api`. Request ghi phải có header `X-Requested-With: fetch`. L�
 
 | Method | Đường dẫn | Quyền | Chức năng |
 |---|---|---|---|
-| POST | `/auth/login` `{username, password}` · `/auth/logout` | — | Đăng nhập · đăng xuất |
+| POST | `/auth/login` `{username, password}` · `/auth/logout` | — | Đăng nhập · đăng xuất (thu hồi phiên hiện tại phía máy chủ) |
 | POST | `/auth/dev-login` | — (chỉ khi `DEV_LOGIN=1`) | Đăng nhập dev |
 | GET | `/me` | — | Người đang đăng nhập |
 | POST | `/me/password` `{currentPassword, newPassword}` | đã đăng nhập | Tự đổi mật khẩu |
@@ -499,7 +499,7 @@ Tiền tố `/api`. Request ghi phải có header `X-Requested-With: fetch`. L�
 | PUT | `/tournaments/:id/courts/:court/referee` `{refereeUserId}` | BTC | Giao / bỏ trọng tài phụ trách sân |
 | POST | `/matches/:id/call` `{court, refereeUserId?}` · `/matches/:id/uncall` | BTC | Gọi trận vào sân (tuỳ chọn phân công trọng tài trận) · rút về hàng chờ |
 | PATCH | `/matches/:id` `{court?, scheduledAt?}` | BTC | Dời giờ / sân một trận; chuyển sân trận đang ở sân |
-| GET | `/users?q=` | BTC | Tìm tài khoản (tên / tên đăng nhập) để thêm vào giải |
+| GET | `/users?q=` | BTC | Tìm tài khoản (tên / tên đăng nhập) để thêm vào giải — BTC không thấy tài khoản quản trị viên |
 
 <sub>[↑ Back to contents](#contents)</sub>
 
@@ -527,6 +527,7 @@ erDiagram
   tournaments ||--o{ tournament_events : "nhật ký BTC"
   categories |o--o{ tournament_events : "về nội dung"
   users ||--o{ tournament_events : "người làm"
+  tournaments |o--o{ users : "tạo TK trọng tài"
 
   users {
     uuid id PK
@@ -535,6 +536,11 @@ erDiagram
     text password_hash "scrypt"
     int session_version
     timestamptz disabled_at
+    uuid created_for_tournament_id FK "giải đã tạo TK trọng tài này"
+  }
+  revoked_sessions {
+    uuid jti PK "phiên đã đăng xuất"
+    timestamptz expires_at "tự dọn khi hết hạn"
   }
   tournaments {
     uuid id PK

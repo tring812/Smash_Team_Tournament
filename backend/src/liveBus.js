@@ -10,12 +10,16 @@
 const { EventEmitter } = require('node:events');
 
 const MAX_SUBSCRIBERS = 1000;
+/** Tối đa luồng mỗi IP: một máy (vài tab, màn TV) đủ dùng; không để một máy khách chiếm hết MAX_SUBSCRIBERS. */
+const MAX_PER_IP = 10;
 const HEARTBEAT_MS = 25_000; // giữ kết nối qua proxy/load balancer hay cắt kết nối im lặng
 const DEBOUNCE_MS = 250; // gộp nhiều thay đổi liên tiếp (vd xếp lịch cả giải) thành 1 tín hiệu
 
 const bus = new EventEmitter();
 bus.setMaxListeners(MAX_SUBSCRIBERS + 10);
 let subscribers = 0;
+/** Số luồng đang mở theo IP. @type {Map<string, number>} */
+const perIp = new Map();
 /** Kết nối SSE đang mở — để closeAll() đóng hết khi tắt máy chủ. @type {Set<import('express').Response>} */
 const open = new Set();
 
@@ -62,11 +66,13 @@ function publish(tid, scope) {
 /**
  * Giữ một response SSE mở và đẩy `event: changed` mỗi khi giải đổi.
  * @param {import('express').Request} req @param {import('express').Response} res @param {string} tid
- * @returns {boolean} false nếu đã quá số kết nối (caller trả 503)
+ * @returns {boolean} false nếu đã quá số kết nối, tổng hoặc của IP này (caller trả 503)
  */
 function subscribe(req, res, tid) {
-  if (subscribers >= MAX_SUBSCRIBERS) return false;
+  const ip = req.ip ?? 'unknown';
+  if (subscribers >= MAX_SUBSCRIBERS || (perIp.get(ip) ?? 0) >= MAX_PER_IP) return false;
   subscribers += 1;
+  perIp.set(ip, (perIp.get(ip) ?? 0) + 1);
   res.status(200);
   res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store, no-transform');
@@ -95,6 +101,8 @@ function subscribe(req, res, tid) {
   req.on('close', () => {
     if (!open.delete(res)) return; // 'close' tới lần 2 → đã dọn rồi
     subscribers -= 1;
+    const n = (perIp.get(ip) ?? 1) - 1;
+    if (n > 0) perIp.set(ip, n); else perIp.delete(ip);
     clearInterval(beat);
     if (pending) clearTimeout(pending);
     bus.off(`t:${tid}`, onChange);
@@ -113,4 +121,4 @@ function closeAll() {
   return list.length;
 }
 
-module.exports = { publish, subscribe, closeAll, mergeScope, bus };
+module.exports = { publish, subscribe, closeAll, mergeScope, bus, MAX_PER_IP };

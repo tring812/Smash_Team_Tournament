@@ -6,6 +6,7 @@ const { createApp } = require('./app');
 const { log } = require('./log');
 const live = require('./liveBus');
 const { purgeDeletedTournaments } = require('./services/tournamentService');
+const { purgeRevokedSessions } = require('./auth');
 
 const config = loadConfig();
 const pool = createPool(config.databaseUrl, {
@@ -25,9 +26,14 @@ const server = createApp({ pool, config }).listen(config.port, () => {
 });
 
 // Giải đã xoá quá 7 ngày → xoá hẳn (lúc khởi động và mỗi 6 giờ).
-const purge = () => purgeDeletedTournaments(pool)
-  .then((n) => { if (n) log('info', 'tournaments_purged', { count: n }); })
-  .catch((err) => log('warn', 'tournaments_purge_failed', { error: err.message }));
+const purge = () => Promise.all([
+  purgeDeletedTournaments(pool)
+    .then((n) => { if (n) log('info', 'tournaments_purged', { count: n }); })
+    .catch((err) => log('warn', 'tournaments_purge_failed', { error: err.message })),
+  purgeRevokedSessions(pool)
+    .then((n) => { if (n) log('info', 'revoked_sessions_purged', { count: n }); })
+    .catch((err) => log('warn', 'revoked_sessions_purge_failed', { error: err.message })),
+]);
 void purge();
 setInterval(purge, 6 * 3_600_000).unref();
 
