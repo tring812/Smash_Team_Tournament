@@ -71,7 +71,9 @@ module.exports = function registerTournamentsRoutes(api, { pool, id, me, touch }
     res.json(u);
   });
   api.delete('/tournaments/:id/referees/:userId', auth.requireAuth, async (req, res) => {
-    res.json(await referees.removeReferee(pool, me(req), id(req.params.id), id(req.params.userId)));
+    const tid = id(req.params.id);
+    touch(res, tid); // trận của người bị gỡ trở về "chưa phân công" → màn hình khác tải lại
+    res.json(await referees.removeReferee(pool, me(req), tid, id(req.params.userId)));
   });
   api.post('/tournaments/:id/categories', auth.requireAuth, async (req, res) => {
     res.status(201).json(await categorySvc.createCategory(pool, me(req), id(req.params.id), schemas.createCategory.parse(req.body)));

@@ -89,8 +89,6 @@ const schemas = {
     entries: z.array(z.object({
       player1Name: name(120),
       player2Name: name(120).nullable().optional(),
-      player1UserId: z.uuid().nullable().optional(),
-      player2UserId: z.uuid().nullable().optional(),
       club: z.string().trim().max(120).optional(),
       rating: z.number().int().min(0).max(5000).nullable().optional(),
       seed: z.number().int().min(1).max(64).nullable().optional(),

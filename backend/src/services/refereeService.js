@@ -20,6 +20,14 @@ const { withTx, requireOrganizer, logEvent } = require('./tournamentService');
 const forbidden = (msg) => new HttpError(403, 'FORBIDDEN', msg);
 
 /**
+ * Điều kiện SQL: tài khoản `u` do một giải mà người xem là BTC tạo ra (createReferee).
+ * @param {string} viewerParam tham số chứa id người xem, vd '$3'
+ */
+const createdByMyTournament = (viewerParam) => `EXISTS (
+  SELECT 1 FROM tournament_staff mine WHERE mine.tournament_id = u.created_for_tournament_id
+     AND mine.user_id = ${viewerParam} AND mine.role = 'organizer')`;
+
+/**
  * Trọng tài của giải + có được sửa tài khoản hay không (`can_manage`).
  * @param {Pool} db @param {Viewer} viewer @param {string} tid
  */
@@ -32,8 +40,9 @@ async function listReferees(db, viewer, tid) {
             (SELECT count(*)::int FROM tournament_staff o WHERE o.user_id = u.id AND o.tournament_id <> $1) AS other_tournaments,
             (SELECT count(*)::int FROM matches m WHERE m.tournament_id = $1 AND m.referee_user_id = u.id) AS matches_assigned,
             (SELECT array_agg(cr.court ORDER BY cr.court) FROM court_referees cr WHERE cr.tournament_id = $1 AND cr.user_id = u.id) AS courts,
-            -- BTC sửa được khi người này không là BTC ở đâu và mọi giải của họ đều do BTC này quản lý.
-            ($2::boolean OR (u.role = 'user' AND NOT EXISTS (
+            -- BTC sửa được khi tài khoản do giải của BTC này tạo, người đó không là BTC ở đâu
+            -- và mọi giải của họ đều do BTC này quản lý.
+            ($2::boolean OR (u.role = 'user' AND ${createdByMyTournament('$3')} AND NOT EXISTS (
                SELECT 1 FROM tournament_staff o WHERE o.user_id = u.id
                  AND (o.role = 'organizer' OR NOT EXISTS (
                    SELECT 1 FROM tournament_staff me WHERE me.tournament_id = o.tournament_id AND me.user_id = $3 AND me.role = 'organizer'))
@@ -57,6 +66,11 @@ async function assertManageable(c, viewer, tid, userId) {
   if (!u || u.staff_role !== 'referee') throw new HttpError(404, 'NOT_FOUND', 'Không có trọng tài này trong giải');
   if (viewer.role === 'admin') return u;
   if (u.role !== 'user') throw forbidden('Đây là tài khoản quản trị viên — chỉ quản trị viên hệ thống sửa được');
+  // Chỉ tài khoản do giải của BTC này tạo: thêm một tài khoản có sẵn vào giải làm trọng tài không cho quyền đổi mật khẩu.
+  const { rows: own } = await c.query(
+    `SELECT 1 FROM users u WHERE u.id = $1 AND ${createdByMyTournament('$2')}`, [userId, viewer.id],
+  );
+  if (!own[0]) throw forbidden('Tài khoản này không do giải của bạn tạo — nhờ quản trị viên hệ thống sửa');
   const { rows: foreign } = await c.query(
     `SELECT 1 FROM tournament_staff o WHERE o.user_id = $1
         AND (o.role = 'organizer' OR NOT EXISTS (
@@ -76,6 +90,7 @@ async function createReferee(pool, viewer, tid, input) {
   return withTx(pool, async (c) => {
     await requireOrganizer(c, tid, viewer);
     const u = await users.createUser(c, { ...input, role: 'user' });
+    await c.query('UPDATE users SET created_for_tournament_id = $2 WHERE id = $1', [u.id, tid]);
     await c.query(`INSERT INTO tournament_staff (tournament_id, user_id, role) VALUES ($1, $2, 'referee')`, [tid, u.id]);
     await logEvent(c, tid, null, viewer.id, 'referee_create', { userId: u.id, username: u.username, name: u.full_name });
     return u;
@@ -128,9 +143,10 @@ async function updateReferee(pool, viewer, tid, userId, patch) {
 
 /**
  * "Xoá" trọng tài: gỡ khỏi giải (bỏ phụ trách sân của họ ở giải này) và khoá tài khoản nếu không còn làm ở giải
- * nào khác và người xem có quyền với tài khoản. Trận đã chấm giữ nguyên tên trọng tài (nhật ký điểm).
+ * nào khác và người xem có quyền với tài khoản. Trận đã chấm giữ nguyên tên trọng tài (nhật ký điểm);
+ * trận CHƯA xong đang phân công cho người này trở về "chưa phân công" (không chặn trọng tài khác).
  * @param {Pool} pool @param {Viewer} viewer @param {string} tid @param {string} userId
- * @returns {Promise<{ removed: true, disabled: boolean }>}
+ * @returns {Promise<{ removed: true, disabled: boolean, unassignedMatches: number }>}
  */
 async function removeReferee(pool, viewer, tid, userId) {
   return withTx(pool, async (c) => {
@@ -143,11 +159,24 @@ async function removeReferee(pool, viewer, tid, userId) {
     const { rows: u } = await c.query('SELECT full_name FROM users WHERE id = $1', [userId]);
     await c.query('DELETE FROM court_referees WHERE tournament_id = $1 AND user_id = $2', [tid, userId]);
     await c.query(`DELETE FROM tournament_staff WHERE tournament_id = $1 AND user_id = $2 AND role = 'referee'`, [tid, userId]);
+    const { rows: unassigned } = await c.query(
+      `UPDATE matches SET referee_user_id = NULL, version = version + 1, updated_at = now()
+        WHERE tournament_id = $1 AND referee_user_id = $2 AND status IN ('pending', 'scheduled', 'live')
+        RETURNING id, games`, [tid, userId],
+    );
+    for (const m of unassigned) {
+      await c.query(
+        `INSERT INTO match_score_events (match_id, actor_user_id, action, games) VALUES ($1, $2, 'assign_referee', $3::jsonb)`,
+        [m.id, viewer.id, JSON.stringify(m.games)],
+      );
+    }
     const { rows: rest } = await c.query('SELECT 1 FROM tournament_staff WHERE user_id = $1 LIMIT 1', [userId]);
     const disable = manageable && !rest[0];
     if (disable) await users.updateUser(c, viewer, userId, { disabled: true });
-    await logEvent(c, tid, null, viewer.id, 'referee_remove', { userId, name: u[0]?.full_name, disabled: disable });
-    return { removed: true, disabled: disable };
+    await logEvent(c, tid, null, viewer.id, 'referee_remove', {
+      userId, name: u[0]?.full_name, disabled: disable, unassignedMatches: unassigned.length,
+    });
+    return { removed: true, disabled: disable, unassignedMatches: unassigned.length };
   });
 }
 

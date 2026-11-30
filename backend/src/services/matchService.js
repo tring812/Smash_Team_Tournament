@@ -379,6 +379,9 @@ async function reopenMatch(pool, viewer, matchId) {
       `INSERT INTO match_score_events (match_id, actor_user_id, action, games) VALUES ($1, $2, 'reopen', $3::jsonb)`,
       [matchId, viewer.id, JSON.stringify(m.games)],
     );
+    await logEvent(c, m.tournament_id, m.category_id, viewer.id, 'match_reopen', {
+      matchId, before: { status: m.status, games: m.games, winner: m.winner_entry_id === m.entry_a_id ? 'a' : 'b' },
+    });
     return rows[0];
   });
 }

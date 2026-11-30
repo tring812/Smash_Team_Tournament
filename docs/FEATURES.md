@@ -235,8 +235,8 @@ Số sân / phút mỗi trận chỉ áp cho lần xếp đó (và được lưu
   - **Tạo**: họ tên → tên đăng nhập tự gợi ý ("Nguyễn Thị Lan" → `lan.nguyen`, sửa được), mật khẩu sinh ngẫu nhiên → tạo xong vào giải làm trọng tài ngay; hộp thoại hiện **tên đăng nhập + mật khẩu một lần** kèm nút **Sao chép** để gửi cho trọng tài.
   - **Danh sách**: tên, `@tên đăng nhập`, lần đăng nhập cuối (hoặc "chưa đăng nhập lần nào"), sân phụ trách, số trận, số giải khác đang làm; nhãn **Đã khoá** / **Chưa có mật khẩu**.
   - **Sửa**: đổi tên · **đặt lại mật khẩu** (hiện mật khẩu mới một lần) · **khoá / mở khoá**. Đặt lại mật khẩu hoặc khoá → mọi thiết bị đang đăng nhập bị đăng xuất.
-  - **Gỡ khỏi giải**: bỏ vai trò trọng tài và phụ trách sân ở giải này (trận đã chấm giữ nguyên). Nếu người đó không còn làm ở giải nào khác → **tài khoản bị khoá** (không xoá cứng, mở khoá lại được).
-  - **Phạm vi quyền**: BTC chỉ sửa được tài khoản thường **không là BTC ở đâu** và **mọi giải người đó đang làm đều do BTC này quản lý** — BTC giải A không chiếm được tài khoản trọng tài đang làm cho giải B của người khác (với tài khoản đó chỉ có nút Gỡ). Quản trị viên sửa được mọi trọng tài. Mật khẩu không bao giờ ghi vào nhật ký.
+  - **Gỡ khỏi giải**: bỏ vai trò trọng tài và phụ trách sân ở giải này (trận đã chấm giữ nguyên); các trận **chưa xong** đang phân công riêng cho người đó trở về *chưa phân công* (không chặn trọng tài khác). Nếu người đó không còn làm ở giải nào khác và BTC quản lý được tài khoản → **tài khoản bị khoá** (không xoá cứng, mở khoá lại được).
+  - **Phạm vi quyền**: BTC chỉ sửa được tài khoản thường **do một giải mình là BTC tạo ra** (`users.created_for_tournament_id`, migration `017`), **không là BTC ở đâu** và **mọi giải người đó đang làm đều do BTC này quản lý** — BTC giải A không chiếm được tài khoản trọng tài đang làm cho giải B của người khác, cũng không chiếm được tài khoản có sẵn (do quản trị viên tạo, hoặc BTC phụ bị hạ xuống trọng tài) bằng cách thêm vào giải mình làm trọng tài (với các tài khoản đó chỉ có nút Gỡ). Quản trị viên sửa được mọi trọng tài. Mật khẩu không bao giờ ghi vào nhật ký.
 - **Thêm tài khoản có sẵn**: tìm theo tên hoặc tên đăng nhập → thêm làm **Trọng tài** hoặc **BTC**. Tài khoản bị khoá không thêm được.
 - **Ban tổ chức**: danh sách BTC của giải, gỡ được.
 
@@ -420,7 +420,7 @@ Mỗi giải có danh sách **hồ sơ VĐV** riêng. Khi thêm đội (dán, Ex
 
 | Nhật ký | Ghi gì | Tính chất |
 |---|---|---|
-| **Nhật ký thao tác BTC** (`tournament_events`) | Tạo / sửa / xoá nội dung, bốc thăm, bốc thăm lại, truất quyền, huỷ truất quyền, đổi bảng, sửa đội, xếp lịch — kèm người làm, thời gian, chi tiết | Append-only (trigger chặn sửa/xoá); xoá nội dung **không** xoá nhật ký của nó |
+| **Nhật ký thao tác BTC** (`tournament_events`) | Tạo / sửa / xoá nội dung, thêm đội (số lượng, không ghi MSSV / SĐT), xoá đội, bốc thăm, bốc thăm lại, tạo nhánh, truất quyền, huỷ truất quyền, đổi bảng, sửa đội, xếp lịch, mở lại trận, thêm / gỡ nhân sự, sửa / xoá / khôi phục giải — kèm người làm, thời gian, chi tiết | Append-only (trigger chặn sửa/xoá); xoá nội dung **không** xoá nhật ký của nó |
 | **Biên bản** (`match_rallies`) | Mỗi pha cầu, chọn người giao/nhận, sửa người giao, BTC sửa tay tỉ số (`seq` tăng dần, khoá chính `(match_id, seq)`) | Chỉ thêm vào cuối; Hoàn tác xoá sự kiện cuối. Nhật ký BTC chỉ ghi **sửa người giao**, **hoàn tác pha cầu**, **xác nhận kết quả** — không ghi từng điểm |
 | **Nhật ký điểm** (`match_score_events`) | Mỗi lần lưu điểm, xác nhận, bỏ cuộc, đính chính, mở lại, phân công trọng tài | Append-only — dùng giải quyết tranh chấp tỉ số; lý do đính chính nằm ở nhật ký BTC |
 
