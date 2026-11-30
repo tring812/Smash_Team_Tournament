@@ -113,7 +113,8 @@ async function categoryStarted(c, categoryId) {
  * Sửa nội dung thi đấu. Quy tắc khoá theo giai đoạn (tránh làm sai các trận đã tạo):
  *  - mã, tên: sửa bất cứ lúc nào;
  *  - đơn/đôi: chỉ khi chưa bốc thăm VÀ chưa có đội;
- *  - hình thức (vòng bảng / loại trực tiếp), số bảng, số đội đi tiếp: chỉ khi chưa bốc thăm;
+ *  - số bảng, số đội đi tiếp: chỉ khi chưa bốc thăm;
+ *  - hình thức (vòng bảng / loại trực tiếp): khi chưa trận nào bắt đầu — đã bốc thăm thì huỷ kết quả bốc thăm;
  *  - luật điểm, số game thắng: chỉ khi chưa trận nào bắt đầu.
  * @param {Pool} pool @param {Viewer} viewer @param {string} categoryId
  * @param {{ code?: string, name?: string, isDoubles?: boolean, format?: 'groups'|'knockout', groupCount?: number, advancePerGroup?: number, thirdPlace?: boolean,
@@ -128,9 +129,22 @@ async function updateCategory(pool, viewer, categoryId, patch) {
       const { rows } = await c.query('SELECT count(*)::int AS n FROM entries WHERE category_id = $1', [categoryId]);
       if (cat.stage !== 'setup' || rows[0].n > 0) throw conflict('CATEGORY_LOCKED', 'Chỉ đổi đơn/đôi khi nội dung chưa có đội nào');
     }
-    if ((changed('groupCount', 'group_count') || changed('advancePerGroup', 'advance_per_group') || changed('format', 'format'))
-      && cat.stage !== 'setup') {
-      throw conflict('CATEGORY_LOCKED', 'Đã bốc thăm — không đổi được hình thức / số bảng / số đội đi tiếp');
+    if ((changed('groupCount', 'group_count') || changed('advancePerGroup', 'advance_per_group')) && cat.stage !== 'setup') {
+      throw conflict('CATEGORY_LOCKED', 'Đã bốc thăm — không đổi được số bảng / số đội đi tiếp');
+    }
+    // Đổi hình thức sau khi bốc thăm = HUỶ kết quả bốc thăm (xoá bảng, lịch, nhánh) và quay về giai đoạn nhận đăng ký,
+    // chỉ khi chưa trận nào của nội dung bắt đầu. Ví dụ đã chia 8 đội thành 4 bảng rồi mới chọn loại trực tiếp.
+    let resetDraw = false;
+    if (changed('format', 'format') && cat.stage !== 'setup') {
+      const started = cat.stage === 'completed' ? [true] : (await c.query(
+        `SELECT 1 FROM matches WHERE category_id = $1 AND ${STARTED_SQL} LIMIT 1`, [categoryId],
+      )).rows;
+      if (started.length) throw conflict('CATEGORY_LOCKED', 'Đã có trận được nhập điểm — không đổi được hình thức thi đấu');
+      await c.query('DELETE FROM matches WHERE category_id = $1', [categoryId]);
+      await c.query('DELETE FROM groups WHERE category_id = $1', [categoryId]);
+      await c.query('UPDATE entries SET draw_lot = NULL WHERE category_id = $1', [categoryId]);
+      await c.query(`UPDATE categories SET stage = 'setup' WHERE id = $1`, [categoryId]);
+      resetDraw = true;
     }
     if (changed('thirdPlace', 'third_place') && !['setup', 'groups'].includes(cat.stage)) {
       throw conflict('CATEGORY_LOCKED', 'Đã tạo nhánh — không đổi được lựa chọn tranh hạng Ba–Tư');
@@ -164,6 +178,7 @@ async function updateCategory(pool, viewer, categoryId, patch) {
     await logEvent(c, cat.tournament_id, categoryId, viewer.id, 'category_update', {
       before, after: { code: row.code, name: row.name },
       fields: Object.keys(patch).filter((k) => patch[k] !== undefined),
+      ...(resetDraw ? { resetDraw: true } : {}),
     });
     return row;
   });
