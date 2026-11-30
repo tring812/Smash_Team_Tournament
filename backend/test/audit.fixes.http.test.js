@@ -71,4 +71,28 @@ describe('báo kênh trực tiếp ở các route còn thiếu (PGlite)', { skip
       live.bus.off(`t:${t.id}`, onScope);
     }
   });
+
+  test('#9 đăng xuất thu hồi ĐÚNG phiên đó (cookie bị sao chép không dùng lại được); phiên khác vẫn còn', async () => {
+    const login = async () => {
+      const r = await call('/api/auth/login', { method: 'POST', body: { username: 'boss', password: 'admin-pass-123' } });
+      assert.equal(r.status, 200);
+      return /** @type {string} */ (r.headers.get('set-cookie')).split(';')[0];
+    };
+    const phone = await login();
+    const laptop = await login();
+    const who = async (cookie) => (await (await call('/api/me', { cookie })).json()).user?.username ?? null;
+    assert.equal(await who(phone), 'boss');
+    assert.equal((await call('/api/auth/logout', { method: 'POST', cookie: phone })).status, 204);
+    assert.equal(await who(phone), null, 'cookie cũ của phiên đã đăng xuất không còn hiệu lực');
+    assert.equal(await who(laptop), 'boss', 'chỉ thu hồi phiên vừa đăng xuất');
+    assert.equal((await call('/api/auth/logout', { method: 'POST', cookie: phone })).status, 204, 'đăng xuất lại vẫn 204');
+    assert.equal((await call('/api/auth/logout', { method: 'POST' })).status, 204, 'không có phiên vẫn 204');
+  });
+
+  test('#9 trust proxy lấy theo cấu hình (0 = chạy trực tiếp, không tin X-Forwarded-For)', () => {
+    const { createApp } = require('../src/app');
+    const base = { nodeEnv: 'test', port: 0, databaseUrl: 'pglite:memory', sessionSecret: 's'.repeat(40), publicOrigin: ORIGIN, cookieSecure: false, devLogin: false };
+    assert.equal(createApp({ pool, config: { ...base, trustProxy: 0 } }).get('trust proxy'), 0);
+    assert.equal(createApp({ pool, config: { ...base, trustProxy: 2 } }).get('trust proxy'), 2);
+  });
 });

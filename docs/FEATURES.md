@@ -432,7 +432,7 @@ Mỗi giải có danh sách **hồ sơ VĐV** riêng. Khi thêm đội (dán, Ex
 - Mật khẩu băm **scrypt** (`node:crypto`, N=2^15, salt 16 byte/tài khoản), so sánh thời gian hằng; không bao giờ trả `password_hash` ra API.
 - Sai tên đăng nhập và sai mật khẩu trả **cùng một lỗi** `INVALID_CREDENTIALS`, cùng thời gian xử lý (băm với hash giả) → không dò được tên đăng nhập nào tồn tại.
 - Giới hạn **20 lần / 15 phút / IP** cho đăng nhập và đổi mật khẩu.
-- Phiên: cookie `httpOnly; SameSite=Lax; Secure` (production), 12 giờ, mang `session_version`. Đổi mật khẩu, đặt lại mật khẩu, đổi vai trò hoặc khoá tài khoản → tăng `session_version` → mọi phiên cũ hết hiệu lực ở request kế tiếp. Vai trò và trạng thái khoá đọc lại từ DB mỗi request.
+- Phiên: cookie `httpOnly; SameSite=Lax; Secure` (production), 12 giờ, mang `session_version`. Đổi mật khẩu, đặt lại mật khẩu, đổi vai trò hoặc khoá tài khoản → tăng `session_version` → mọi phiên cũ hết hiệu lực ở request kế tiếp. Vai trò và trạng thái khoá đọc lại từ DB mỗi request. Mỗi phiên có mã `jti`; **đăng xuất thu hồi đúng phiên đó** (ghi vào `revoked_sessions` tới khi hết hạn, migration `018`) — bản sao cookie không dùng lại được, các thiết bị khác vẫn đăng nhập. Giới hạn đăng nhập / kết nối trực tiếp theo IP dựa vào `TRUST_PROXY` (số reverse proxy phía trước, mặc định 1; chạy trực tiếp không proxy thì đặt `0` để không tin `X-Forwarded-For`).
 - Chống CSRF: header `X-Requested-With: fetch` + kiểm tra `Origin`.
 - Excel/CSV xử lý trên trình duyệt (không có endpoint nhận file → không có rủi ro file độc/zip bomb phía server); dùng bản đọc không cần Web Worker nên hợp CSP `script-src 'self'`.
 - **MSSV, SĐT, email là dữ liệu cá nhân**: chỉ API dành cho BTC trả ra (`/tournaments/:id/athletes`); danh sách đội công khai chỉ có tên, CLB và id hồ sơ. Nhật ký sửa hồ sơ chỉ ghi **tên trường** đã sửa, không ghi giá trị. Hồ sơ không còn ở đội nào bị xoá. File Excel xuất ra có MSSV/SĐT — BTC tự bảo quản.
@@ -456,7 +456,7 @@ Tiền tố `/api`. Request ghi phải có header `X-Requested-With: fetch`. L�
 
 | Method | Đường dẫn | Quyền | Chức năng |
 |---|---|---|---|
-| POST | `/auth/login` `{username, password}` · `/auth/logout` | — | Đăng nhập · đăng xuất |
+| POST | `/auth/login` `{username, password}` · `/auth/logout` | — | Đăng nhập · đăng xuất (thu hồi phiên hiện tại phía máy chủ) |
 | POST | `/auth/dev-login` | — (chỉ khi `DEV_LOGIN=1`) | Đăng nhập dev |
 | GET | `/me` | — | Người đang đăng nhập |
 | POST | `/me/password` `{currentPassword, newPassword}` | đã đăng nhập | Tự đổi mật khẩu |
@@ -499,7 +499,7 @@ Tiền tố `/api`. Request ghi phải có header `X-Requested-With: fetch`. L�
 | PUT | `/tournaments/:id/courts/:court/referee` `{refereeUserId}` | BTC | Giao / bỏ trọng tài phụ trách sân |
 | POST | `/matches/:id/call` `{court, refereeUserId?}` · `/matches/:id/uncall` | BTC | Gọi trận vào sân (tuỳ chọn phân công trọng tài trận) · rút về hàng chờ |
 | PATCH | `/matches/:id` `{court?, scheduledAt?}` | BTC | Dời giờ / sân một trận; chuyển sân trận đang ở sân |
-| GET | `/users?q=` | BTC | Tìm tài khoản (tên / tên đăng nhập) để thêm vào giải |
+| GET | `/users?q=` | BTC | Tìm tài khoản (tên / tên đăng nhập) để thêm vào giải — BTC không thấy tài khoản quản trị viên |
 
 <sub>[↑ Back to contents](#contents)</sub>
 
@@ -527,6 +527,7 @@ erDiagram
   tournaments ||--o{ tournament_events : "nhật ký BTC"
   categories |o--o{ tournament_events : "về nội dung"
   users ||--o{ tournament_events : "người làm"
+  tournaments |o--o{ users : "tạo TK trọng tài"
 
   users {
     uuid id PK
@@ -535,6 +536,11 @@ erDiagram
     text password_hash "scrypt"
     int session_version
     timestamptz disabled_at
+    uuid created_for_tournament_id FK "giải đã tạo TK trọng tài này"
+  }
+  revoked_sessions {
+    uuid jti PK "phiên đã đăng xuất"
+    timestamptz expires_at "tự dọn khi hết hạn"
   }
   tournaments {
     uuid id PK

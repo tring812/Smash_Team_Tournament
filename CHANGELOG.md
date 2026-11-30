@@ -23,6 +23,9 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
   - Kênh trực tiếp giới hạn **10 kết nối mỗi IP** (ngoài tổng 1.000) — một máy khách không chiếm hết được.
   - Không mở lại trận khi giải đã kết thúc (`409 TOURNAMENT_CLOSED`) — trước đây trận về "đang đánh" rồi kẹt vì không nhập điểm được.
   - Giải luôn còn ít nhất 1 BTC: gỡ / hạ xuống trọng tài BTC cuối cùng bị chặn (`409 LAST_ORGANIZER`).
+  - **Đăng xuất thu hồi phiên phía máy chủ** (migration `018_revoked_sessions.sql`): bản sao cookie không dùng lại được sau khi đăng xuất; thiết bị khác vẫn đăng nhập. Phiên đã thu hồi tự dọn khi hết hạn.
+  - BTC tìm tài khoản (`GET /users`) không còn thấy tài khoản quản trị viên.
+  - Biến môi trường mới `TRUST_PROXY` (mặc định `1`): số reverse proxy phía trước API; chạy trực tiếp đặt `0` để không tin `X-Forwarded-For`.
 - **Sửa 4 lỗi điều phối sân, khôi phục trận, thời lượng xếp lịch và biên bản 1 set:**
   - Giảm số sân của giải (`PATCH /tournaments/:id`) tự bỏ gán sân vượt ngưỡng ở các trận chưa gọi (`called_at IS NULL`) và `planned_court`; `courtBoard` không còn hiện sân ảo và hộp thoại **Dời trận** đặt lại sân rỗng khi sân cũ nằm ngoài cấu hình mới.
   - Huỷ truất quyền (`POST /entries/:id/reinstate`) kiểm tra trùng sân/VĐV theo khung giờ cho các trận `scheduled` khôi phục lại; nếu khung giờ cũ đã bị chiếm hoặc sân cũ đã xoá thì trả trận về hàng chờ chưa xếp giờ (`pending`).

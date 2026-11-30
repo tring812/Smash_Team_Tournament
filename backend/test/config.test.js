@@ -25,3 +25,10 @@ test('rejects non-postgres database URLs, pglite and DEV_LOGIN in production', (
   assert.throws(() => loadConfig({ ...good, DATABASE_URL: 'pglite:.pgdata' }), /pglite/);
   assert.throws(() => loadConfig({ ...good, DEV_LOGIN: '1' }), /DEV_LOGIN/);
 });
+test('TRUST_PROXY: số reverse proxy phía trước (mặc định 1, 0 = chạy trực tiếp), sai định dạng thì từ chối', () => {
+  assert.equal(loadConfig(good).trustProxy, 1);
+  assert.equal(loadConfig({ ...good, TRUST_PROXY: '0' }).trustProxy, 0);
+  assert.equal(loadConfig({ ...good, TRUST_PROXY: '2' }).trustProxy, 2);
+  assert.throws(() => loadConfig({ ...good, TRUST_PROXY: 'yes' }), /TRUST_PROXY/);
+  assert.throws(() => loadConfig({ ...good, TRUST_PROXY: '-1' }), /TRUST_PROXY/);
+});

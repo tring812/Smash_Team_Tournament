@@ -897,7 +897,9 @@ async function searchUsers(db, viewer, q) {
   const pattern = `%${q.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
   const { rows } = await db.query(
     `SELECT id, username, full_name, role FROM users
-      WHERE disabled_at IS NULL AND (full_name ILIKE $1 OR username ILIKE $1) ORDER BY full_name LIMIT 20`, [pattern],
+      WHERE disabled_at IS NULL AND (full_name ILIKE $1 OR username ILIKE $1)
+        AND ($2::boolean OR role <> 'admin') -- BTC không cần (và không được liệt kê) tài khoản quản trị viên
+      ORDER BY full_name LIMIT 20`, [pattern, viewer.role === 'admin'],
   );
   return rows;
 }

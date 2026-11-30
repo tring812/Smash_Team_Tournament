@@ -177,6 +177,14 @@ describe('sửa lỗi rà soát backend 30/11/2026 (PGlite)', { skip: hasPglite 
     assert.deepEqual(left.rows.map((r) => r.user_id), [co.id]);
   });
 
+  test('#9 BTC tìm tài khoản không thấy tài khoản quản trị viên; quản trị viên vẫn thấy', async () => {
+    const names = async (viewer) => (await svc.searchUsers(pool, viewer, 'Admin')).map((u) => u.id);
+    assert.equal((await names(ORG_A)).includes(ADMIN.id), false);
+    assert.equal((await names(ADMIN)).includes(ADMIN.id), true);
+    const found = await svc.searchUsers(pool, ORG_A, 'BTC');
+    assert.ok(found.length > 0 && found.every((u) => u.role !== 'admin'));
+  });
+
   test('#4 player1UserId / player2UserId từ client bị bỏ qua — không còn lỗi khoá ngoại (500)', async () => {
     const body = schemas.addEntries.parse({ entries: [{ player1Name: 'Lan', player1UserId: '00000000-0000-4000-8000-00000000dead' }] });
     assert.equal('player1UserId' in body.entries[0], false);

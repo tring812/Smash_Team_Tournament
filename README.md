@@ -1,6 +1,6 @@
 # SmashTeam Tournament
 
-Last updated: 2026-11-25 03:40 AM CST
+Last updated: 2026-11-29 08:33 PM CST
 
 Web quản lý giải cầu lông **phong trào / mở rộng**, chạy độc lập: từ nhận đăng ký, bốc thăm, xếp lịch, điều phối sân, trọng tài chấm điểm trên điện thoại cho tới bảng xếp hạng, nhánh loại trực tiếp và màn hình chiếu tại nhà thi đấu. Mục tiêu: **BTC điều hành nhanh, gọn, ít thao tác** trong ngày thi đấu.
 
@@ -260,6 +260,7 @@ Backend đọc và kiểm tra cấu hình **một lần lúc khởi động**; t
 | `PORT` | backend | | Mặc định `5100` |
 | `LOG_LEVEL` | backend | | `debug` / `info` (mặc định) / `warn` / `error` — log JSON một dòng/sự kiện |
 | `DEV_LOGIN` | backend | | `1` = nút đăng nhập dev. Bị từ chối ở production |
+| `TRUST_PROXY` | backend | | Số reverse proxy phía trước API (mặc định `1`: Render/Vercel). Chạy trực tiếp không proxy → `0`, để IP lấy từ kết nối thật (giới hạn đăng nhập / kết nối trực tiếp theo IP không bị vượt bằng `X-Forwarded-For` giả) |
 | `BACKEND_URL` | frontend | | Địa chỉ API cho proxy `/api/*`, mặc định `http://localhost:5100` |
 | `NEW_USER_PASSWORD` | `user:create` | | Mật khẩu cho tài khoản tạo bằng CLI; bỏ trống = sinh ngẫu nhiên, in 1 lần |
 

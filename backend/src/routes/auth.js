@@ -31,8 +31,10 @@ module.exports = function registerAuthRoutes(api, { pool, config, id, me }) {
       throw err;
     }
   });
-  api.post('/auth/logout', (_req, res) => {
+  api.post('/auth/logout', async (req, res) => {
     res.setHeader('Set-Cookie', auth.sessionCookie('', config.cookieSecure, 0));
+    // Thu hồi phiên phía máy chủ: bản sao cookie (máy mượn, bị lộ) không dùng lại được.
+    await auth.revokeSession(pool, config, auth.parseCookies(req.headers.cookie)[auth.SESSION_COOKIE]);
     res.status(204).end();
   });
   api.get('/me', (req, res) => res.json({ user: req.viewer, devLogin: config.devLogin }));
