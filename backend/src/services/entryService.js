@@ -63,8 +63,8 @@ async function assertAthleteCategoryLimit(c, tournamentId, categoryId, athletes,
  * nên một người đánh nhiều nội dung là cùng một người khi chống trùng lịch. Cả lô trong 1 transaction:
  * một dòng lỗi → không dòng nào được thêm.
  * @param {Pool} pool @param {Viewer} viewer @param {string} categoryId
- * @param {Array<{ player1Name: string, player2Name?: string|null, player1UserId?: string|null,
- *                 player2UserId?: string|null, club?: string, rating?: number|null, seed?: number|null,
+ * Cột player1_user_id / player2_user_id không nhận từ client (id không tồn tại từng gây lỗi 500).
+ * @param {Array<{ player1Name: string, player2Name?: string|null, club?: string, rating?: number|null, seed?: number|null,
  *                 player1StudentId?: string|null, player1Phone?: string|null, player1Email?: string|null,
  *                 player2StudentId?: string|null, player2Phone?: string|null, player2Email?: string|null,
  *                 player1NewAthlete?: boolean, player2NewAthlete?: boolean }>} list
@@ -107,11 +107,13 @@ async function addEntries(pool, viewer, categoryId, list) {
         `INSERT INTO entries (category_id, player1_name, player2_name, player1_user_id, player2_user_id, club, rating, seed,
                               player1_athlete_id, player2_athlete_id)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`,
-        [categoryId, a1.full_name, a2?.full_name ?? null, e.player1UserId ?? null, e.player2UserId ?? null,
+        [categoryId, a1.full_name, a2?.full_name ?? null, null, null,
           e.club ?? '', e.rating ?? 950, e.seed ?? null, a1.id, a2?.id ?? null],
       );
       out.push(rows[0]);
     }
+    // Chỉ ghi số lượng — không ghi tên / MSSV / SĐT từng người.
+    await logEvent(c, cat.tournament_id, categoryId, viewer.id, 'entries_add', { code: cat.code, count: out.length });
     return out;
   });
 }
@@ -120,7 +122,7 @@ async function addEntries(pool, viewer, categoryId, list) {
 async function removeEntry(pool, viewer, entryId) {
   return withTx(pool, async (c) => {
     const { rows } = await c.query(
-      `SELECT e.id, c.id AS category_id, c.tournament_id, c.stage
+      `SELECT e.id, e.player1_name, e.player2_name, c.id AS category_id, c.code, c.tournament_id, c.stage
          FROM entries e JOIN categories c ON c.id = e.category_id WHERE e.id = $1 FOR UPDATE OF c`,
       [entryId],
     );
@@ -129,6 +131,9 @@ async function removeEntry(pool, viewer, entryId) {
     if (rows[0].stage !== 'setup') throw conflict('ALREADY_DRAWN', 'Đã bốc thăm, không thể xoá đội');
     await c.query('DELETE FROM entries WHERE id = $1', [entryId]);
     await pruneAthletes(c, rows[0].tournament_id);
+    await logEvent(c, rows[0].tournament_id, rows[0].category_id, viewer.id, 'entry_remove', {
+      entryId, name: entryLabel(rows[0]), code: rows[0].code,
+    });
   });
 }
 

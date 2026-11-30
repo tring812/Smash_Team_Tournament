@@ -22,7 +22,7 @@ const registerMatchesRoutes = require('./routes/matches');
  */
 function createApp({ pool, config }) {
   const app = express();
-  app.set('trust proxy', 1); // sau 1 reverse proxy (Render/Vercel)
+  app.set('trust proxy', config.trustProxy ?? 1); // số reverse proxy phía trước (TRUST_PROXY, mặc định 1: Render/Vercel)
   app.disable('x-powered-by');
 
   app.use((req, res, next) => {

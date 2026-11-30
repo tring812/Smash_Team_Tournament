@@ -14,6 +14,7 @@
  * @property {string} publicOrigin         vd https://giai.example.com (CSRF origin check)
  * @property {boolean} cookieSecure
  * @property {boolean} devLogin           bật /api/auth/dev-login (chỉ dev, DEV_LOGIN=1)
+ * @property {number} [trustProxy]        số reverse proxy phía trước (TRUST_PROXY, mặc định 1; 0 = chạy trực tiếp)
  */
 
 /**
@@ -45,13 +46,19 @@ function loadConfig(env = process.env) {
     errors.push('PUBLIC_ORIGIN không phải URL');
   }
 
+  // Số reverse proxy phía trước (Render/Vercel = 1). 0 = chạy trực tiếp: KHÔNG tin X-Forwarded-For (giả được → vượt
+  // giới hạn đăng nhập / kết nối trực tiếp theo IP).
+  const rawTrust = env.TRUST_PROXY ?? '1';
+  const trustProxy = Number(rawTrust);
+  if (!/^\d{1,2}$/.test(rawTrust)) errors.push('TRUST_PROXY phải là số proxy phía trước (0, 1, 2…)');
+
   const devLogin = env.DEV_LOGIN === '1';
   if (devLogin && nodeEnv === 'production') errors.push('DEV_LOGIN không được bật ở production');
 
   if (errors.length) {
     throw new Error(`Cấu hình không hợp lệ:\n - ${errors.join('\n - ')}`);
   }
-  return { nodeEnv, port, databaseUrl, sessionSecret, publicOrigin, cookieSecure: nodeEnv === 'production', devLogin };
+  return { nodeEnv, port, databaseUrl, sessionSecret, publicOrigin, cookieSecure: nodeEnv === 'production', devLogin, trustProxy };
 }
 
 module.exports = { loadConfig };

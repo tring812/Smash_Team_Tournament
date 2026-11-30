@@ -21,6 +21,7 @@ module.exports = function registerCategoriesRoutes(api, { pool, id, me, touchCat
     return cid;
   };
   api.patch('/categories/:id', auth.requireAuth, async (req, res) => {
+    await touchCategory(res, id(req.params.id));
     res.json(await categorySvc.updateCategory(pool, me(req), id(req.params.id), schemas.updateCategory.parse(req.body)));
   });
   api.put('/categories/:id/round-rules', auth.requireAuth, async (req, res) => {
@@ -29,6 +30,7 @@ module.exports = function registerCategoriesRoutes(api, { pool, id, me, touchCat
     res.json(await categorySvc.setRoundRules(pool, me(req), id(req.params.id), rules));
   });
   api.delete('/categories/:id', auth.requireAuth, async (req, res) => {
+    await touchCategory(res, id(req.params.id)); // lấy giải TRƯỚC khi xoá
     await categorySvc.deleteCategory(pool, me(req), id(req.params.id));
     res.status(204).end();
   });
@@ -58,6 +60,7 @@ module.exports = function registerCategoriesRoutes(api, { pool, id, me, touchCat
     res.json(await entrySvc.swapEntries(pool, me(req), id(req.params.id), entryA, entryB));
   });
   api.delete('/entries/:id', auth.requireAuth, async (req, res) => {
+    await touchEntry(res, id(req.params.id)); // lấy giải TRƯỚC khi xoá
     await entrySvc.removeEntry(pool, me(req), id(req.params.id));
     res.status(204).end();
   });

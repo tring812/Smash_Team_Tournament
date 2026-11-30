@@ -40,7 +40,17 @@ export const ACTION_LABEL: Record<TournamentEvent["action"], string> = {
   referee_create: "Tạo TK trọng tài", referee_update: "Sửa TK trọng tài", referee_remove: "Gỡ trọng tài",
   rally_fix_server: "Sửa người giao", rally_undo: "Hoàn tác pha cầu", score_confirm: "Xác nhận kết quả",
   start_match: "Bắt đầu trận", score_correct: "Sửa kết quả", assign_referee: "Phân công trọng tài",
+  entries_add: "Thêm đội", entry_remove: "Xoá đội", knockout_create: "Tạo nhánh", match_reopen: "Mở lại trận",
+  staff_upsert: "Thêm / đổi nhân sự", staff_remove: "Gỡ nhân sự",
+  tournament_update: "Sửa thông tin giải", tournament_delete: "Xoá giải", tournament_restore: "Khôi phục giải",
 };
+
+const STAFF_ROLE: Record<string, string> = { organizer: "BTC", referee: "trọng tài" };
+const TOURNAMENT_FIELD: Record<string, string> = {
+  name: "tên", slug: "đường dẫn", venue: "địa điểm", startsAt: "giờ khai mạc", courts: "số sân", slotMinutes: "phút/trận",
+  maxCategoriesPerAthlete: "số nội dung tối đa", status: "trạng thái",
+};
+const TOURNAMENT_STATUS: Record<string, string> = { draft: "nháp", published: "công bố", ongoing: "đang diễn ra", completed: "kết thúc" };
 
 /** Tóm tắt 1 dòng nhật ký để hiển thị. */
 export function describeEvent(ev: TournamentEvent): string {
@@ -78,7 +88,15 @@ export function describeEvent(ev: TournamentEvent): string {
     }
     case "referee_create": return `${d.name} (@${d.username})`;
     case "referee_update": return `${d.name}: ${(d.fields as string[] | undefined)?.map((f) => ({ fullName: "đổi tên", password: "đặt lại mật khẩu", disabled: d.disabled ? "khoá" : "mở khoá" } as Record<string, string>)[f] ?? f).join(", ") ?? ""}`;
-    case "referee_remove": return `${d.name}${d.disabled ? " (đã khoá tài khoản)" : ""}`;
+    case "referee_remove": return `${d.name}${d.disabled ? " (đã khoá tài khoản)" : ""}${d.unassignedMatches ? ` · bỏ phân công ${d.unassignedMatches} trận` : ""}`;
+    case "entries_add": return `${d.code}: +${d.count} đội`;
+    case "entry_remove": return `${d.code}: ${d.name}`;
+    case "knockout_create": return `${d.code}: ${d.qualifiers} đội, ${d.rounds} vòng${d.thirdPlace ? ", có tranh hạng Ba–Tư" : ""}`;
+    case "match_reopen": return `Trận về trạng thái đang đánh (trước: ${d.before?.status === "walkover" ? "W.O." : (d.before?.games as number[][] | undefined)?.map((g) => g.join("–")).join(", ") ?? ""})`;
+    case "staff_upsert": return `${d.name}: ${d.before ? `${STAFF_ROLE[d.before] ?? d.before} → ` : ""}${STAFF_ROLE[d.role] ?? d.role}`;
+    case "staff_remove": return `${d.name} (${STAFF_ROLE[d.role] ?? d.role})`;
+    case "tournament_update": return `${(d.fields as string[] | undefined)?.map((f) => TOURNAMENT_FIELD[f] ?? f).join(", ") ?? ""}${d.status ? ` · ${TOURNAMENT_STATUS[d.status] ?? d.status}` : ""}`;
+    case "tournament_delete": case "tournament_restore": return `${d.name} (${d.slug})`;
     case "draw": case "redraw": return `${(d.groups as unknown[] | undefined)?.length ?? 0} bảng${d.manual ? " (chia theo file)" : ""}${d.sameAsBefore ? " (chỉ có 1 cách chia)" : ""}`;
     default: return "";
   }
