@@ -3,6 +3,8 @@
  * Chia bảng & sinh cặp đấu vòng tròn — thuần logic.
  */
 
+const { seedOrder } = require('./bracket');
+
 /** @typedef {{ id: string, rating: number, seed?: number|null }} DrawEntry */
 /** @typedef {{ name: string, entryIds: string[] }} DrawGroup */
 /** @typedef {{ round: number, a: string, b: string }} Pairing */
@@ -152,6 +154,62 @@ function randomDraw(entries, groupCount, opts = {}) {
 }
 
 /**
+ * Bốc thăm NHÁNH LOẠI TRỰC TIẾP (nội dung không chia bảng): xếp ngẫu nhiên mọi đội vào nhánh.
+ * Ràng buộc mềm: các đội cùng CLB được đặt càng xa nhau càng tốt trên nhánh (gặp nhau muộn nhất có thể).
+ * Số đội không phải luỹ thừa 2 → các ô thiếu thành "miễn đấu" (vị trí ô miễn đấu theo `seedOrder`, nên rải đều).
+ *
+ * Thuật toán: CLB đông xử lý trước; mỗi đội chọn ô hạt giống còn trống có "điểm đụng độ" thấp nhất với các đội cùng CLB
+ * đã xếp (gặp nhau ở vòng càng sớm thì phạt càng nặng), hoà thì chọn ngẫu nhiên. Đội không có CLB rải vào ô còn lại.
+ *
+ * @param {{ id: string, club?: string|null }[]} entries
+ * @param {{ rng?: Rng }} [opts]
+ * @returns {string[]} entryId theo thứ tự hạt giống 1..n — đưa thẳng vào `buildBracket`
+ */
+function knockoutDraw(entries, opts = {}) {
+  const rng = opts.rng ?? cryptoRng;
+  const n = entries.length;
+  if (n < 2) throw new RangeError('Cần ít nhất 2 đội để bốc thăm nhánh đấu');
+  let size = 1;
+  while (size < n) size *= 2;
+  const rounds = Math.log2(size);
+  const order = seedOrder(size);
+  /** Vị trí (0-based) trên nhánh của hạt giống s. @type {Map<number, number>} */
+  const posOf = new Map(order.map((s, i) => [s, i]));
+  /** Vòng hai vị trí gặp nhau: 1 = vòng đầu … rounds = chung kết. */
+  const meetRound = (/** @type {number} */ p, /** @type {number} */ q) => Math.floor(Math.log2(p ^ q)) + 1;
+
+  /** @type {Map<string, string[]>} */
+  const byClub = new Map();
+  const loose = [];
+  for (const e of shuffle(entries, rng)) {
+    const k = clubKey(e.club);
+    if (!k) loose.push(e.id);
+    else byClub.set(k, [...(byClub.get(k) ?? []), e.id]);
+  }
+  const clubs = shuffle([...byClub.values()], rng).sort((x, y) => y.length - x.length);
+  let free = Array.from({ length: n }, (_, i) => i + 1);
+  /** @type {(string|undefined)[]} */
+  const seeds = new Array(n);
+  for (const ids of clubs) {
+    /** @type {number[]} */
+    const placed = [];
+    for (const id of ids) {
+      const score = (/** @type {number} */ s) => placed.reduce(
+        (sum, q) => sum + 2 ** (rounds - meetRound(/** @type {number} */ (posOf.get(s)), q)), 0,
+      );
+      const best = Math.min(...free.map(score));
+      const cand = free.filter((s) => score(s) === best);
+      const s = cand[rng(cand.length)];
+      seeds[s - 1] = id;
+      placed.push(/** @type {number} */ (posOf.get(s)));
+      free = free.filter((x) => x !== s);
+    }
+  }
+  shuffle(free, rng).forEach((s, k) => { seeds[s - 1] = loose[k]; });
+  return /** @type {string[]} */ (seeds);
+}
+
+/**
  * Lịch vòng tròn bằng phương pháp xoay vòng (circle method). Số lẻ thì thêm "bye".
  * Mỗi cặp gặp nhau đúng một lần; mỗi vòng mỗi đội đánh tối đa một trận.
  * @param {string[]} ids
@@ -182,4 +240,4 @@ function roundRobin(ids) {
   return out;
 }
 
-module.exports = { groupName, snakeDraw, randomDraw, partitionKey, shuffle, clubKey, roundRobin };
+module.exports = { groupName, snakeDraw, randomDraw, knockoutDraw, partitionKey, shuffle, clubKey, roundRobin };
