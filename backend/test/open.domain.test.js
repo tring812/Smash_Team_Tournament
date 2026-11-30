@@ -1,9 +1,8 @@
 'use strict';
-/** Test thuần cho giải mở rộng: bốc thăm ngẫu nhiên tách CLB, xếp lịch nhánh theo trận dẫn vào. */
+/** Test thuần cho giải mở rộng: bốc thăm ngẫu nhiên tách CLB. */
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomDraw, partitionKey, clubKey } = require('../src/domain/draw');
-const { scheduleMatches } = require('../src/domain/schedule');
 
 /** RNG có hạt giống (mulberry32) để test lặp lại được. */
 function seeded(seed) {
@@ -80,80 +79,5 @@ describe('randomDraw', () => {
 
   test('thiếu đội → RangeError', () => {
     assert.throws(() => randomDraw(mk(3), 2), RangeError);
-  });
-});
-
-describe('scheduleMatches (nhánh & trận đang đánh)', () => {
-  const start = new Date('2026-12-06T01:00:00Z');
-
-  test('trận vòng sau bắt đầu sau trận dẫn vào + nghỉ 1 khung', () => {
-    const qf = ['q1', 'q2', 'q3', 'q4'].map((id, i) => ({ id, participants: [`p${i * 2}`, `p${i * 2 + 1}`], priority: 10_000 + i }));
-    const sf = [
-      { id: 's1', participants: [], priority: 20_000, after: ['q1', 'q2'] },
-      { id: 's2', participants: [], priority: 20_001, after: ['q3', 'q4'] },
-    ];
-    const f = { id: 'f', participants: [], priority: 30_000, after: ['s1', 's2'] };
-    const out = scheduleMatches([...qf, ...sf, f], { courts: 4, startAt: start, slotMinutes: 30 });
-    const slot = Object.fromEntries(out.map((s) => [s.id, s.slot]));
-    assert.equal(out.length, 7);
-    for (const q of ['q1', 'q2', 'q3', 'q4']) assert.equal(slot[q], 0);
-    assert.equal(slot.s1, 2);
-    assert.equal(slot.s2, 2);
-    assert.equal(slot.f, 4);
-  });
-
-  test('sân & VĐV đang đánh bị chặn ở khung đầu', () => {
-    const ms = [
-      { id: 'a', participants: ['x', 'y'], priority: 1 },
-      { id: 'b', participants: ['z', 'w'], priority: 2 },
-    ];
-    const out = scheduleMatches(ms, { courts: 2, startAt: start, slotMinutes: 30, blocked: { courts: [1], participants: ['x'] } });
-    const a = out.find((s) => s.id === 'a');
-    const b = out.find((s) => s.id === 'b');
-    assert.equal(b.slot, 0);
-    assert.equal(b.court, 2);
-    assert.equal(a.slot, 1);
-  });
-
-  test('lịch cố định ở giai đoạn khác chặn sân, VĐV và giữ đủ khung khi đầu giờ kín sân', () => {
-    const fixed = [
-      { startsAt: start, endsAt: new Date(start.getTime() + 30 * 60_000), court: 1, participants: ['x'] },
-      { startsAt: new Date(start.getTime() + 30 * 60_000), endsAt: new Date(start.getTime() + 60 * 60_000), court: 1, participants: ['y'] },
-      { startsAt: new Date(start.getTime() + 60 * 60_000), endsAt: new Date(start.getTime() + 90 * 60_000), court: 1, participants: ['y'] },
-      { startsAt: new Date(start.getTime() + 90 * 60_000), endsAt: new Date(start.getTime() + 120 * 60_000), court: 1, participants: ['y'] },
-      { startsAt: new Date(start.getTime() + 120 * 60_000), endsAt: new Date(start.getTime() + 150 * 60_000), court: 1, participants: ['y'] },
-    ];
-    // 1 sân bị kín từ khung 0..4 → trận mới phải xếp ở khung 5 mà không bị rớt do maxSlots.
-    const singleCourt = scheduleMatches([{ id: 'm1', participants: ['x'], priority: 1 }], {
-      courts: 1, startAt: start, slotMinutes: 30, fixed,
-    });
-    assert.equal(singleCourt.length, 1);
-    assert.equal(singleCourt[0].slot, 5);
-    assert.equal(singleCourt[0].court, 1);
-
-    // 2 sân: khung 0 sân 1 bận + 'x' bận → trận chứa 'x' không thể sang sân 2 ở khung 0;
-    // trận không chứa 'x' vẫn nhận sân 2 khung 0, còn 'x' sang khung 2 (tránh khung 1 nếu còn lựa chọn nghỉ).
-    const twoCourts = scheduleMatches([
-      { id: 'm1', participants: ['x', 'a'], priority: 1 },
-      { id: 'm2', participants: ['b', 'c'], priority: 2 },
-    ], {
-      courts: 2,
-      startAt: start,
-      slotMinutes: 30,
-      fixed: [{ startsAt: start, endsAt: new Date(start.getTime() + 30 * 60_000), court: 1, participants: ['x'] }],
-    });
-    const m1 = twoCourts.find((s) => s.id === 'm1');
-    const m2 = twoCourts.find((s) => s.id === 'm2');
-    assert.equal(m2.slot, 0);
-    assert.equal(m2.court, 2);
-    assert.ok(m1.slot >= 1);
-  });
-
-  test('minSlot đẩy trận vòng sau khi trận dẫn vào đang đánh hoặc đã xếp ngoài đợt', () => {
-    const out = scheduleMatches([
-      { id: 'fin', participants: [], priority: 30_000, minSlot: 2 },
-    ], { courts: 2, startAt: start, slotMinutes: 30 });
-    assert.equal(out.length, 1);
-    assert.equal(out[0].slot, 2);
   });
 });

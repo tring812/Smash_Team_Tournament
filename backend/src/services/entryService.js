@@ -313,7 +313,7 @@ async function swapEntries(pool, viewer, categoryId, entryA, entryB) {
     if (cat.stage !== 'groups') throw conflict('WRONG_STAGE', 'Chỉ đổi bảng được ở giai đoạn vòng bảng');
     if (entryA === entryB) throw unprocessable('Chọn 2 đội khác nhau');
     const { rows } = await c.query(
-      `SELECT gm.entry_id, gm.group_id, g.name AS group_name, e.disqualified_at, e.player1_name, e.player2_name
+      `SELECT gm.entry_id, gm.group_id, gm.position, g.name AS group_name, e.disqualified_at, e.player1_name, e.player2_name
          FROM group_members gm JOIN groups g ON g.id = gm.group_id JOIN entries e ON e.id = gm.entry_id
         WHERE g.category_id = $1 AND gm.entry_id IN ($2, $3)`,
       [categoryId, entryA, entryB],
@@ -328,14 +328,17 @@ async function swapEntries(pool, viewer, categoryId, entryA, entryB) {
     if (started.rows[0]) throw conflict('GROUPS_STARTED', `Bảng ${x.group_name} hoặc ${y.group_name} đã có trận bắt đầu`);
 
     await c.query(
-      `UPDATE group_members SET group_id = CASE WHEN entry_id = $1 THEN $4::uuid ELSE $3::uuid END WHERE entry_id IN ($1, $2)`,
-      [x.entry_id, y.entry_id, x.group_id, y.group_id],
+      // Đổi cả vị trí trong bảng: mỗi đội nhận đúng chỗ (và mã đội) của đội kia.
+      `UPDATE group_members SET group_id = CASE WHEN entry_id = $1 THEN $4::uuid ELSE $3::uuid END,
+              position = CASE WHEN entry_id = $1 THEN $6::int ELSE $5::int END
+        WHERE entry_id IN ($1, $2)`,
+      [x.entry_id, y.entry_id, x.group_id, y.group_id, x.position, y.position],
     );
     await c.query('DELETE FROM matches WHERE group_id IN ($1, $2)', [x.group_id, y.group_id]);
     for (const gid of [x.group_id, y.group_id]) {
       const { rows: mem } = await c.query(
         `SELECT e.id FROM group_members gm JOIN entries e ON e.id = gm.entry_id WHERE gm.group_id = $1
-          ORDER BY e.draw_lot NULLS LAST, e.id`, [gid],
+          ORDER BY gm.position NULLS LAST, e.draw_lot NULLS LAST, e.id`, [gid],
       );
       await insertRoundRobin(c, cat, gid, mem.map((m) => m.id));
     }

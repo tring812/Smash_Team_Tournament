@@ -88,6 +88,8 @@ export interface PlayerRef {
 export interface Side {
   id: string;
   name: string;
+  /** Mã đội theo nội dung, vd MS-A1 (null = chưa chia bảng). */
+  code?: string | null;
   club: string;
   disqualified: boolean;
   players?: PlayerRef[];
@@ -117,6 +119,16 @@ export interface ScoringRules {
   gamesToWin: number;
 }
 
+/** Khung giờ của lưới lịch sân (GET /tournaments/:id/slots). Ngày = ngày giờ VN của startsAt. */
+export interface ScheduleSlot {
+  id: string;
+  startsAt: string;
+  minutes: number;
+  /** break = khung nghỉ (Khai mạc, Nghỉ trưa…), không xếp trận. */
+  kind: "play" | "break";
+  label: string | null;
+}
+
 export interface Match {
   id: string;
   tournamentId: string;
@@ -134,6 +146,12 @@ export interface Match {
   games: Game[];
   court: number | null;
   scheduledAt: string | null;
+  /** Khung giờ trên lưới lịch sân (null = chưa xếp). */
+  slotId?: string | null;
+  /** Sân của ô trên lưới — trận đã gọi sang sân khác vẫn giữ ô cũ. */
+  plannedCourt?: number | null;
+  /** Thời lượng dự kiến (phút) theo khung; null = theo phút/trận của giải. */
+  slotMinutes?: number | null;
   /** BTC đã gọi vào sân, chưa có điểm (null khi chưa gọi hoặc đã đánh). */
   calledAt: string | null;
   /** Lúc được gọi vào sân — giữ cả khi đang đánh (tính thời gian chiếm sân). */
@@ -200,6 +218,10 @@ export interface Entry {
   dq_reason: string | null;
   group_id: string | null;
   group_name: string | null;
+  /** Vị trí trong bảng (1, 2…) theo thứ tự BTC xếp. */
+  group_position: number | null;
+  /** Mã đội theo nội dung "<mã nội dung>-<bảng><vị trí>", vd MS-A1 (null = chưa chia bảng). */
+  code: string | null;
   has_played: boolean;
   /** Hồ sơ VĐV (id — không phải dữ liệu cá nhân). */
   player1_athlete_id: string | null;
@@ -234,7 +256,8 @@ export interface TournamentEvent {
     | "referee_create" | "referee_update" | "referee_remove"
     | "rally_fix_server" | "rally_undo" | "score_confirm" | "start_match" | "score_correct" | "assign_referee"
     | "entries_add" | "entry_remove" | "knockout_create" | "match_reopen" | "staff_upsert" | "staff_remove"
-    | "tournament_update" | "tournament_delete" | "tournament_restore";
+    | "tournament_update" | "tournament_delete" | "tournament_restore" | "group_rename"
+    | "slot_edit" | "match_place";
   details: Record<string, unknown>;
   created_at: string;
   actor: string;

@@ -1,6 +1,6 @@
 'use strict';
 /**
- * CHỈ DEV: tạo giải demo "Smash Open Cup 2026" (2 nội dung, VĐV nhiều CLB, đã bốc thăm, xếp lịch vòng bảng,
+ * CHỈ DEV: tạo giải demo "Smash Open Cup 2026" (2 nội dung, VĐV nhiều CLB, đã bốc thăm, xếp vòng bảng vào lưới lịch sân,
  * vài trận đã có kết quả / đang đánh) để xem prototype. Chạy lại an toàn: giải đã có thì bỏ qua.
  * Dùng: npm run seed:demo
  */
@@ -10,6 +10,7 @@ const svc = require('../src/services/tournamentService');
 const categorySvc = require('../src/services/categoryService');
 const entrySvc = require('../src/services/entryService');
 const matchSvc = require('../src/services/matchService');
+const slotSvc = require('../src/services/slotService');
 const { hashPassword } = require('../src/auth');
 
 if (process.env.NODE_ENV === 'production') {
@@ -76,6 +77,35 @@ async function play(pool, admin, matchId, action, games) {
  * 3 trận tứ kết đã có kết quả, 1 trận đang đánh — để xem cây thi đấu có dữ liệu thật.
  * @returns {Promise<boolean>} true nếu vừa tạo
  */
+/**
+ * Xếp trận vào lưới lịch sân như BTC làm tay: tạo khung từ `startAt`, đặt từng trận vào ô trống đầu tiên
+ * không trùng VĐV (trùng thì sang khung sau).
+ * @param {import('../src/services/tournamentService').Pool} pool @param {any} admin @param {string} tid @param {string[]} ids
+ * @param {{ startAt: string, minutes: number, courts: number }} o
+ */
+async function fillGrid(pool, admin, tid, ids, o) {
+  const all = await slotSvc.createSlots(pool, admin, tid, { startAt: o.startAt, count: Math.ceil(ids.length / o.courts) * 2, minutes: o.minutes, kind: 'play' });
+  const slots = all.filter((s) => new Date(s.startsAt) >= new Date(o.startAt)); // createSlots trả MỌI khung của giải
+  const used = new Set();
+  for (const id of ids) {
+    let done = false;
+    for (const s of slots) {
+      if (done) break;
+      for (let c = 1; c <= o.courts; c += 1) {
+        if (used.has(`${s.id}:${c}`)) continue;
+        try {
+          await slotSvc.placeMatch(pool, admin, id, { slotId: s.id, court: c });
+          used.add(`${s.id}:${c}`);
+          done = true;
+        } catch (e) {
+          if (/** @type {any} */ (e).code !== 'PLAYER_TAKEN') throw e;
+        }
+        break; // đã đặt, hoặc VĐV bận ở khung này → khung sau
+      }
+    }
+  }
+}
+
 async function ensureKnockoutDemo(pool, admin, t) {
   const has = await pool.query(`SELECT 1 FROM categories WHERE tournament_id = $1 AND code = 'WS'`, [t.id]);
   if (has.rows[0]) return false;
@@ -89,7 +119,8 @@ async function ensureKnockoutDemo(pool, admin, t) {
   }
   await svc.generateKnockout(pool, admin, ws.id);
   const day2 = new Date(new Date(t.starts_at).getTime() + 86_400_000).toISOString().slice(0, 10);
-  await svc.scheduleTournament(pool, admin, t.id, { stage: 'knockout', startAt: `${day2}T08:00:00+07:00`, courts: 4, slotMinutes: 40 });
+  const bracket = await matchSvc.getBracket(pool, ws.id);
+  await fillGrid(pool, admin, t.id, bracket.rounds.flatMap((r) => r.matches.map((m) => m.id)), { startAt: `${day2}T08:00:00+07:00`, minutes: 40, courts: 4 });
   const qf = (await matchSvc.getBracket(pool, ws.id)).rounds[0].matches;
   const koScores = [[[21, 16], [21, 19]], [[21, 23], [21, 14], [21, 18]], [[15, 21], [12, 21]]];
   for (const [k, games] of koScores.entries()) {
@@ -126,7 +157,8 @@ async function main() {
     await entrySvc.addEntries(pool, admin, xd.id, MIXED.map(([player1Name, player2Name, club]) => ({ player1Name, player2Name, club })));
     await svc.drawGroups(pool, admin, ms.id);
     await svc.drawGroups(pool, admin, xd.id);
-    await svc.scheduleTournament(pool, admin, t.id, { stage: 'group' });
+    const groupIds = (await matchSvc.listMatches(pool, t.id)).map((m) => m.id);
+    await fillGrid(pool, admin, t.id, groupIds, { startAt: `${day}T08:00:00+07:00`, minutes: 30, courts: 4 });
     await svc.updateTournament(pool, admin, t.id, { status: 'published' });
 
     // Vài kết quả ở Đơn nam để bảng xếp hạng / "đang thi đấu" có dữ liệu.

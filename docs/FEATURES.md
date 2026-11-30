@@ -28,7 +28,7 @@ flowchart LR
   A[Tạo giải] --> B[Tạo nội dung<br/>MS, WS, XD...]
   B --> C[Nhập danh sách<br/>Excel hoặc dán]
   C --> D[Bốc thăm ngẫu nhiên<br/>chia bảng]
-  D --> E[Xếp lịch vòng bảng]
+  D --> E[Xếp lịch sân<br/>lưới khung giờ × sân]
   E --> F[Công bố giải]
   F --> G[Trọng tài nhập điểm]
   F --> K[Điều phối sân<br/>gọi trận vào sân trống]
@@ -132,7 +132,8 @@ Tìm nhanh: chạm / rê chuột vào ô tìm là tải sẵn dữ liệu cần 
 ### Màn hình chiếu `/t/<slug>/tv`
 Dành cho TV / máy chiếu tại nhà thi đấu (nền tối, chữ lớn, không thanh điều hướng, nút toàn màn hình):
 - Mỗi sân một ô: **ĐANG ĐÁNH** (tỉ số game hiện tại cỡ lớn + các game đã xong) · **MỜI RA SÂN** (nhấp nháy, tên 2 đội) · Sân trống.
-- Dải dưới: 8 trận **sắp tới** (giờ dự kiến, nội dung, 2 đội). Đồng hồ giờ Việt Nam; cập nhật trực tiếp như trang giải.
+- Dải dưới: 8 trận **sắp tới** xếp theo **giờ dự kiến** (sân, nội dung, 2 đội); lệch kế hoạch ≥ 5′ thì hiện giờ kế hoạch gạch ngang + nhãn **"trễ +N′"**. Đồng hồ giờ Việt Nam; cập nhật trực tiếp như trang giải, giờ dự kiến tính lại mỗi 15 giây.
+- Mỗi ô sân có dòng **Kế tiếp** (trận tiếp theo của sân theo lưới, giờ dự kiến); trận đang đánh quá thời lượng khung hiện **"QUÁ GIỜ +N′"**. Cách tính giờ dự kiến: [7.5](#75-xếp-lịch-sân).
 
 ### Tab Lịch thi đấu
 Cho biết **trận nào, đánh ở sân nào, lúc mấy giờ, tỉ số bao nhiêu**:
@@ -198,7 +199,7 @@ Trường bị khoá hiện mờ kèm lý do; server kiểm tra lại (lỗi 409
 - **Bốc thăm** chia bảng (xem [7.1](#71-bốc-thăm-ngẫu-nhiên)) — hỏi xác nhận trước khi bốc (số đội, số bảng; sau khi bốc không thêm / xoá đội được) — và **Bốc thăm lại** (xác nhận trong hộp thoại; cảnh báo số trận vòng bảng đã xếp giờ / sân sẽ mất lịch).
 - **Đổi bảng**: đổi chỗ 2 đội ở 2 bảng khác nhau; lịch vòng tròn của 2 bảng đó được tạo lại. Chỉ khi 2 bảng chưa có trận bắt đầu.
 - **Huỷ truất quyền** theo đội khi còn được phép. Quyết định truất quyền mới được thực hiện theo VĐV ở trang **Vận động viên** — xem [7.4](#74-truất-quyền-thi-đấu).
-- **Tạo nhánh loại trực tiếp** khi mọi bảng đã đánh xong.
+- **Tạo nhánh loại trực tiếp** khi mọi bảng đã đánh xong — tự xếp theo thứ hạng bảng, hoặc **Nhánh thủ công** (xem [7.3](#73-nhánh-loại-trực-tiếp)).
 - Bật **Tranh hạng Ba–Tư** trong cài đặt nội dung trước khi tạo nhánh (mặc định tắt). Không thay đổi cách chia bảng hay số đội đi tiếp.
 - Cột **Thăm**: số bốc thăm phụ của đội (dùng phá hoà cuối cùng ở bảng xếp hạng).
 
@@ -217,17 +218,20 @@ Màn hình BTC dùng suốt ngày thi đấu — **lịch giờ chỉ là dự k
 - Khán giả thấy trận đã gọi với nhãn vàng **"Mời ra sân"** trên lịch thi đấu.
 - Gọi trận **trước giờ khai mạc** → hỏi lại ("Giải chưa khai mạc — vẫn gọi?"). **Rút về** một trận đã có điểm → hỏi lại. Hộp **Chuyển sân** làm mờ sân hiện tại và sân đang có trận, chọn sẵn sân trống đầu tiên. Nhãn "Đã gọi / Đang đánh · x phút" tự cập nhật mỗi 30 giây.
 
-### 6.4 Xếp lịch sân (lịch dự kiến)
-Hai biểu mẫu độc lập (xem [7.5](#75-xếp-lịch-sân)):
-- **Vòng bảng**: giờ bắt đầu (bỏ trống = giờ khai mạc), số sân (không vượt quá số sân của giải), phút/trận.
-- **Loại trực tiếp**: **bắt buộc** ngày giờ (có thể khác ngày vòng bảng), số sân (không vượt quá số sân của giải), phút/trận.
-
-Số sân / phút mỗi trận chỉ áp cho lần xếp đó (và được lưu theo từng trận ở `matches.slot_minutes` qua migration 017 để lần xếp giai đoạn còn lại hoặc **Dời trận** không trùng giờ), không đổi cấu hình giải. Báo số trận đã xếp, giờ dự kiến xong và **số lượt VĐV không được nghỉ** (đánh 2 khung giờ liền nhau) — `noRest` trong kết quả `POST /tournaments/:id/schedule` và nhật ký.
+### 6.4 Xếp lịch sân (lưới khung giờ × sân)
+BTC **tự xếp mọi trận** trên một lưới giống bảng lịch Excel (không còn xếp tự động) — xem [7.5](#75-xếp-lịch-sân):
+- **Khung giờ** (hàng): tạo *N khung × X phút* từ giờ khai mạc, thêm **khung nghỉ** có nhãn (Khai mạc, Nghỉ trưa), **Thêm ngày** (mỗi ngày một tab), **Chèn khung sau**, **Xoá khung** (chỉ khung trống). Bấm vào giờ của khung để sửa giờ bắt đầu / số phút / nhãn — hộp thoại báo trước "N khung sau sẽ dời +X phút".
+- **Sân** (cột): 1 … số sân của giải.
+- **Đặt trận**: kéo trận từ khu *Chưa xếp* (phía trên lưới) vào ô, hoặc bấm chọn trận rồi bấm **Đặt vào đây**; bấm ô trống để chọn trận từ danh sách. Ô đã có trận chờ → **Đổi chỗ vào đây** (hai trận đổi ô). Trận đã chọn có nút **Gỡ khỏi lưới**. Ô trên lưới ghi tên gọn (2 chữ cuối của mỗi VĐV); rê chuột để xem tên đầy đủ.
+- **Tìm & lọc**: theo nội dung, mã đội (vd `MS-A1`), tên VĐV, bảng — trận không khớp bị làm mờ trên lưới.
+- **Trên mỗi ô**: mã hai đội + tên; nhãn *Đang đánh (quá giờ +N′)*, *Đã gọi · sân N*, *Đã xong*, hoặc giờ dự kiến *~HH:MM · trễ N′*; tam giác vàng khi một VĐV đánh 2 khung liền nhau.
+- **Lịch đang trễ**: lưới hiện dải vàng "trễ khoảng N phút từ khung HH:MM" với nút **Dời các khung từ HH:MM thêm N′** (làm tròn lên 5 phút) để báo giờ mới cho VĐV.
+- Điện thoại: lưới cuộn ngang, cột giờ cố định; chọn-rồi-bấm thay cho kéo thả.
 
 ### 6.5 Trận đấu & trọng tài
 - Lọc theo trạng thái (Tất cả / **Chưa chọn TT** / **Mời ra sân** — đã gọi vào sân, chưa có điểm / Đang đánh / Sắp đánh / Kết thúc / Đã huỷ) và nội dung.
 - **Phân công trọng tài** từng trận (nếu để trống thì theo trọng tài phụ trách sân nếu có; nếu không có cả hai thì chỉ BTC/admin mới vào chấm điểm được). Thao tác được ghi nhật ký `assign_referee`.
-- **Dời** một trận: đổi giờ dự kiến và/hoặc sân mà không phải xếp lại cả giai đoạn. Chặn trùng sân hoặc trùng VĐV trong cùng khung giờ (± số phút mỗi trận), và ở vòng loại trực tiếp phải giữ đúng thứ tự sau trận dẫn vào / trước trận kế tiếp (kể cả tranh hạng Ba–Tư). Trận đang ở sân chỉ **chuyển sân**.
+- **Dời** một trận chờ: chọn **khung giờ trên lưới + sân** (hoặc *Chưa xếp* để gỡ khỏi lưới); ô đã có trận chờ thì hai trận đổi chỗ. Chặn trùng VĐV trong cùng khung giờ. Trận đang ở sân chỉ **chuyển sân**.
 - **Nhập điểm** (mở bàn trọng tài) hoặc **Sửa kết quả** đã chốt kèm lý do — xem [7.7](#77-sửa-kết-quả-và-mở-lại-trận).
 
 ### 6.6 Ban tổ chức & trọng tài
@@ -313,6 +317,7 @@ Thua một trận vòng bảng không loại đội khỏi các trận còn lạ
 ### 7.3 Nhánh loại trực tiếp
 - Nhất bảng gặp nhì bảng khác; 2 đội cùng bảng nằm ở 2 nửa nhánh; thứ tự hạt giống chuẩn 1-8-4-5-2-7-3-6.
 - Số đội không phải luỹ thừa 2 → **miễn đấu (bye)** cho hạt giống cao, tự đi tiếp.
+- **Nhánh thủ công** (nút *Nhánh thủ công* cạnh *Tạo nhánh loại trực tiếp*): khi đã bốc thăm / sắp cặp ở nơi khác, BTC chọn vòng đầu (chung kết, bán kết, tứ kết… tối đa 32 trận) và chọn đội cho từng trận; ô **Miễn đấu** = đội còn lại đi thẳng vòng sau. Thắng trận 1 gặp thắng trận 2, trận 3 gặp trận 4… Danh sách đội lấy từ bảng xếp hạng (★ = đội đi tiếp theo bảng; có thể chọn đội khác nếu cần). Cũng chỉ khi mọi bảng đã đánh xong; mỗi đội tối đa 1 lần, không nhận đội bị truất quyền hay đội ngoài nội dung (`422`). Nội dung bật **Tranh hạng Ba–Tư** → tự tạo trận tranh 3–4 như cách tự động; cần đủ hai trận bán kết có đối thủ (`409 THIRD_PLACE_NEEDS_SEMIFINALS`). Nhật ký `knockout_create` ghi `manual: true`.
 - Đội thắng tự vào trận vòng sau; đội thua dừng ở nhánh tranh chức vô địch. Nhà vô địch hiển thị ngay khi chung kết có kết quả.
 - Nếu bật **Tranh hạng Ba–Tư**, nhánh cần đủ hai bán kết có đối thủ (ít nhất 4 đội vào nhánh). Khi tạo nhánh, hệ thống tạo thêm trận nhận đội thua của hai bán kết. Chỉ gọi sân khi đủ hai đội. Trận mặc định dùng chung luật điểm với bán kết hoặc đặt luật riêng trong *Luật điểm theo vòng*; đội thắng xếp Ba, đội thua xếp Tư, không đồng hạng Ba.
 - Khi có tranh hạng, nội dung chỉ chuyển sang **Đã xong** sau khi cả chung kết và trận tranh hạng được xử lý. Nếu một đội tranh hạng bị truất quyền, đối thủ thắng W.O. và xếp Ba, đội bị truất quyền không được xếp hạng; nếu cả hai bị truất quyền trước khi trận có kết quả thì huỷ trận, không trao hạng Ba–Tư.
@@ -326,15 +331,18 @@ Thua một trận vòng bảng không loại đội khỏi các trận còn lạ
 - Nếu trận phục hồi đang đánh hoặc đã gọi vào sân, phải kiểm tra sân/VĐV còn rảnh, kể cả VĐV ở nội dung khác và xung đột giữa các trận cùng đợt phục hồi. Xung đột → `409 COURT_BUSY` / `PLAYER_BUSY`, hoàn tác toàn bộ thao tác (đội vẫn bị truất quyền, các trận vẫn bị huỷ, không thêm nhật ký). Trận đã kết thúc hoặc chỉ có sân dự kiến không nhận sân nên không bị chặn bởi kiểm tra này.
 
 ### 7.5 Xếp lịch sân
-Bộ xếp lịch tham lam, tất định:
-- **Ràng buộc cứng**: một VĐV không đánh 2 sân cùng lúc (kể cả khác nội dung — so theo **hồ sơ VĐV**, xem [7.10](#710-nhận-diện-vđv)).
-- **Ràng buộc mềm**: cố cho nghỉ 1 lượt giữa 2 trận liên tiếp.
-- Vòng bảng xen kẽ các nội dung / bảng theo lượt.
-- Loại trực tiếp: xếp **cả nhánh một lần**, kể cả trận chưa biết đội; trận vòng sau bắt đầu sau khi các trận dẫn vào xong **+ nghỉ 1 lượt**.
-- Khi xếp cả nhánh, chung kết và tranh hạng Ba–Tư cùng phụ thuộc vào hai trận bán kết, kể cả khi chưa biết các đội.
-- Không nhận giờ bắt đầu trong quá khứ; sân và VĐV đang có trận diễn ra bị chặn ở khung đầu.
-- Chỉ xếp/xếp lại trận chưa có điểm **và chưa được gọi vào sân**; trận đã gọi / đang đánh giữ nguyên, sân và VĐV của chúng bị chặn ở khung đầu.
-- Khi xếp một giai đoạn (vòng bảng hoặc loại trực tiếp), mọi trận đã xếp lịch của giai đoạn còn lại và các trận chưa gọi đang giữ lịch vẫn được giữ làm ràng buộc theo khung giờ, sân và VĐV.
+**Lưới lịch sân** (migration `020_schedule_slots.sql`): bảng `schedule_slots` (giờ bắt đầu, số phút 5–240, loại `play` / `break`, nhãn) + `matches.slot_id`. Ngày thi đấu = ngày giờ Việt Nam của giờ bắt đầu khung. Không có xếp tự động.
+- **Kế hoạch** (BTC đặt, lưu máy chủ):
+  - Khung không được chồng lên nhau (`409 SLOT_OVERLAP`).
+  - Sửa giờ bắt đầu khung K → K và mọi khung sau **trong cùng ngày** dời cùng khoảng; sửa độ dài K → các khung sau dời theo phần chênh; chèn khung → các khung sau lùi đủ chỗ; xoá khung trống → khung kế tiếp bắt đầu đúng giờ khung bị xoá, các khung sau kéo lên theo. Tất cả trong một giao dịch.
+  - Trận **chờ** (chưa gọi, chưa có điểm) trong khung luôn có `scheduled_at` = giờ khung, `slot_minutes` = số phút khung. Trận đã gọi / đang đánh / đã xong vẫn thuộc khung nhưng giữ giờ đã ghi.
+  - Đặt trận vào ô (khung, sân): chỉ trận chờ (`409 MATCH_NOT_WAITING`), không vào khung nghỉ (422); VĐV không được có trận khác trùng giờ (`409 PLAYER_TAKEN`, so theo hồ sơ VĐV — [7.10](#710-nhận-diện-vđv)); ô đã có trận chờ → đổi chỗ (trận kia về ô cũ của trận này, hoặc *Chưa xếp*); ô có trận đã gọi / đang đánh / đã xong → `409 CELL_TAKEN`. Trận đã gọi sang sân khác vẫn giữ ô cũ (`plannedCourt`).
+  - Khoá theo giải: hai BTC sửa lưới cùng lúc được xử lý lần lượt.
+- **Giờ dự kiến** (tính ở trình duyệt, `lib/projection.ts`, không ghi máy chủ; lưới, màn chiếu và lịch công khai dùng chung):
+  1. Trận đang ở sân: bắt đầu lúc gọi; dự kiến xong = bắt đầu + số phút khung, đã quá giờ thì = bây giờ + 2′ (trận sau tiếp tục trượt khi trận này còn kéo dài).
+  2. Trận chờ, theo giờ kế hoạch rồi số sân: bắt đầu = muộn nhất trong (giờ kế hoạch, bây giờ, lúc sân trống, lúc cả 4 VĐV rảnh); kéo dài đúng số phút khung.
+  3. Không bao giờ sớm hơn giờ kế hoạch (trận xong sớm không kéo trận sau lên); trễ chỉ lan sang sân khác qua VĐV chung; khung nghỉ hấp thụ trễ.
+  4. Lệch ≥ 5′ mới hiện nhãn "trễ". BTC bấm **Dời các khung…** để chép độ trễ vào kế hoạch.
 
 ### 7.6 Tính điểm
 - Luật gồm: điểm thắng game (21 / 15 / 11 hoặc tuỳ chỉnh 5–50), trần (30 / 21 / 15, tuỳ chỉnh tới 60; thắng cách 2 điểm cho tới trần), số game: 1 game, thắng 2/3 hoặc thắng 3/5.
@@ -468,7 +476,10 @@ Tiền tố `/api`. Request ghi phải có header `X-Requested-With: fetch`. L�
 | DELETE | `/tournaments/:id` `{confirmSlug}` | Quản trị viên / người tạo giải | Xoá mềm (khôi phục 7 ngày); giải đang diễn ra → `409 TOURNAMENT_ONGOING` |
 | POST · GET | `/tournaments/:id/restore` · `/deleted-tournaments` | Quản trị viên / người tạo giải | Khôi phục (quá hạn → `409 RESTORE_EXPIRED`) · giải đã xoá còn khôi phục được |
 | GET | `/tournaments/:id/matches?court&status&categoryId` | công khai | Lịch / danh sách trận |
-| POST | `/tournaments/:id/schedule` `{stage, startAt?, courts?, slotMinutes?}` | BTC | Xếp lịch vòng bảng / loại trực tiếp |
+| GET | `/tournaments/:id/slots` | Như xem lịch | Khung giờ của lưới lịch sân `[{id, startsAt, minutes, kind, label}]` |
+| POST | `/tournaments/:id/slots` `{count, minutes, kind?, label?, afterSlotId? \| startAt?}` | BTC | Thêm khung (sau một khung / lúc `startAt` / nối cuối lịch; giải chưa có khung → giờ khai mạc); khung sau lùi đủ chỗ |
+| PATCH · DELETE | `/slots/:id` `{startAt?, minutes?, kind?, label?}` | BTC | Sửa khung (khung sau trong ngày dời theo) · xoá khung trống (khung sau kéo lên). `409 SLOT_OVERLAP` · `SLOT_NOT_EMPTY` |
+| PUT | `/matches/:id/placement` `{slotId, court}` · `{slotId: null}` | BTC | Đặt trận chờ vào ô / đổi chỗ / gỡ khỏi lưới. `409 PLAYER_TAKEN` · `CELL_TAKEN` · `MATCH_NOT_WAITING` |
 | GET | `/tournaments/:id/events` | BTC | Nhật ký thao tác |
 | GET · PUT · DELETE | `/tournaments/:id/staff[/:userId]` | BTC | BTC & trọng tài |
 | GET · POST | `/tournaments/:id/referees` `{username, fullName, password}` | BTC | Danh sách trọng tài kèm tài khoản (`can_manage`) · tạo tài khoản trọng tài + thêm vào giải |
@@ -484,8 +495,9 @@ Tiền tố `/api`. Request ghi phải có header `X-Requested-With: fetch`. L�
 | POST | `/athletes/:id/disqualify` `{scope, categoryId?, reason}` | BTC | Truất quyền VĐV ở một nội dung (`scope: category`, bắt buộc `categoryId`) hoặc `scope: tournament`; trả danh sách đội bị ảnh hưởng |
 | GET | `/tournaments/:id/stream` | công khai (Nháp: BTC) | Server-Sent Events: `event: changed` mỗi khi giải đổi; `data`: `{"kind":"match","matchIds":[…],"categoryIds"?:[…]}` hoặc `{"kind":"structure"}` |
 | POST | `/categories/:id/draw` `{groups?: [{name, entryIds}]}` | BTC | Bốc thăm ngẫu nhiên / bốc lại; có `groups` = chia bảng có sẵn |
-| POST | `/categories/:id/swap` `{entryA, entryB}` | BTC | Đổi bảng 2 đội |
-| POST | `/categories/:id/knockout` | BTC | Tạo nhánh loại trực tiếp, trả `thirdPlaceId` nếu có tranh hạng; `409 THIRD_PLACE_NEEDS_SEMIFINALS` khi đã bật mà không đủ hai trận bán kết |
+| POST | `/categories/:id/swap` `{entryA, entryB}` | BTC | Đổi bảng 2 đội (mỗi đội nhận vị trí / mã đội của đội kia) |
+| PATCH | `/categories/:id/groups/:groupId` `{name}` | BTC | Đổi tên bảng (bỏ tiền tố "Bảng", viết hoa, 1–4 chữ/số); trận giữ nguyên, mã đội đổi theo; trùng tên → `409 GROUP_NAME_TAKEN` |
+| POST | `/categories/:id/knockout` `{pairs?}` | BTC | Tạo nhánh loại trực tiếp, trả `thirdPlaceId` nếu có tranh hạng; `409 THIRD_PLACE_NEEDS_SEMIFINALS` khi đã bật mà không đủ hai trận bán kết. `pairs` = nhánh thủ công: `[[entryId \| null, entryId \| null], …]` các cặp vòng đầu theo thứ tự nhánh (1, 2, 4… tối đa 32 cặp; `null` = miễn đấu); bỏ trống = xếp theo bảng |
 | PATCH · DELETE | `/entries/:id` | BTC | Sửa · xoá đội; sửa trùng hồ sơ VĐV với đội khác cùng nội dung → `409 ATHLETE_ALREADY_ENTERED` |
 | POST | `/entries/:id/disqualify` `{reason}` · `/entries/:id/reinstate` | BTC | Truất quyền theo đội (API cũ) · huỷ truất quyền theo đội |
 | GET | `/matches/:id[?rallies=0]` · `/referee/queue` | công khai · trọng tài | Chi tiết trận (`isThirdPlace` cho trận tranh hạng; `rallies` là biên bản, dùng `?rallies=0` bỏ biên bản) · hàng đợi trọng tài |
@@ -498,7 +510,7 @@ Tiền tố `/api`. Request ghi phải có header `X-Requested-With: fetch`. L�
 | GET | `/tournaments/:id/courts` | BTC | Bảng điều phối: từng sân (trọng tài, trận đang chiếm, gợi ý) + hàng chờ |
 | PUT | `/tournaments/:id/courts/:court/referee` `{refereeUserId}` | BTC | Giao / bỏ trọng tài phụ trách sân |
 | POST | `/matches/:id/call` `{court, refereeUserId?}` · `/matches/:id/uncall` | BTC | Gọi trận vào sân (tuỳ chọn phân công trọng tài trận) · rút về hàng chờ |
-| PATCH | `/matches/:id` `{court?, scheduledAt?}` | BTC | Dời giờ / sân một trận; chuyển sân trận đang ở sân |
+| PATCH | `/matches/:id` `{court?, scheduledAt?}` | BTC | Chuyển sân trận đang ở sân. Với trận chờ vẫn nhận (API cũ): giờ trùng một khung → vào khung đó, không thì ra khỏi lưới — giao diện dùng `placement` |
 | GET | `/users?q=` | BTC | Tìm tài khoản (tên / tên đăng nhập) để thêm vào giải — BTC không thấy tài khoản quản trị viên |
 
 <sub>[↑ Back to contents](#contents)</sub>
@@ -586,7 +598,8 @@ erDiagram
     text status "pending scheduled live finished walkover bye cancelled"
     jsonb games
     int court
-    timestamptz scheduled_at
+    timestamptz scheduled_at "= giờ khung khi trận chờ"
+    uuid slot_id FK "ô trên lưới lịch sân"
     timestamptz called_at "đã gọi vào sân"
     int planned_court "sân dự kiến khi đang được gọi"
     uuid next_match_id FK

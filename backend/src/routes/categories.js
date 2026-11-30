@@ -29,6 +29,11 @@ module.exports = function registerCategoriesRoutes(api, { pool, id, me, touchCat
     await touchCategory(res, id(req.params.id));
     res.json(await categorySvc.setRoundRules(pool, me(req), id(req.params.id), rules));
   });
+  api.patch('/categories/:id/groups/:groupId', auth.requireAuth, async (req, res) => {
+    const { name } = schemas.renameGroup.parse(req.body);
+    await touchCategory(res, id(req.params.id));
+    res.json(await categorySvc.renameGroup(pool, me(req), id(req.params.id), id(req.params.groupId), name));
+  });
   api.delete('/categories/:id', auth.requireAuth, async (req, res) => {
     await touchCategory(res, id(req.params.id)); // lấy giải TRƯỚC khi xoá
     await categorySvc.deleteCategory(pool, me(req), id(req.params.id));
@@ -71,6 +76,7 @@ module.exports = function registerCategoriesRoutes(api, { pool, id, me, touchCat
   });
   api.post('/categories/:id/knockout', auth.requireAuth, async (req, res) => {
     await touchCategory(res, id(req.params.id));
-    res.json(await svc.generateKnockout(pool, me(req), id(req.params.id)));
+    const { pairs } = schemas.knockout.parse(req.body ?? {});
+    res.json(await svc.generateKnockout(pool, me(req), id(req.params.id), pairs ? { pairs } : {}));
   });
 };

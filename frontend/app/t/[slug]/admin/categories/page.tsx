@@ -2,14 +2,17 @@
 
 import { useState } from "react";
 import dynamic from "next/dynamic";
-import { ArrowLeftRight, ChevronDown, FileSpreadsheet, GitBranch, Pencil, Plus, RotateCcw, Shuffle, Trash2, Users } from "lucide-react";
+import { ArrowLeftRight, ChevronDown, FileSpreadsheet, GitBranch, Pencil, Plus, RotateCcw, Search, Shuffle, Trash2, Users } from "lucide-react";
 import { api } from "../../../../lib/api";
 import { usePoll } from "../../../../lib/usePoll";
+import { makeMatcher } from "../../../../lib/playerSearch";
 import type { Category, Entry, Match } from "../../../../lib/types";
 import { Button, Card, DqBadge, EmptyState, Field, Modal, PageHeader, Select, textInputClass } from "../../../../components/ui";
 import { STAGE_LABEL, useAdmin } from "../AdminContext";
 import { RoundRulesCard } from "./RoundRulesCard";
 import { ManualGroups } from "./ManualGroups";
+import { GroupRenamer } from "./GroupRenamer";
+import { ManualKnockout } from "./ManualKnockout";
 
 const ExcelPanel = dynamic(() => import("./ExcelPanel").then((m) => m.ExcelPanel), {
   loading: () => <p role="status" className="p-4 text-sm text-slate-500">Đang tải công cụ Excel…</p>,
@@ -66,6 +69,12 @@ export default function CategoriesPage() {
   const groupsStarted = (matches.data ?? []).some((m) => m.stage === "group" && started(m));
   const anyStarted = (matches.data ?? []).some(started);
   const swapA = list.find((x) => x.id === swap.a);
+  // Danh sách đội: thu gọn mặc định khi dài (> 8), tìm theo tên / CLB / mã đội.
+  const [listOpen, setListOpen] = useState<Record<string, boolean>>({});
+  const [listQuery, setListQuery] = useState("");
+  const open = listOpen[cid] ?? list.length <= 8;
+  const listMatcher = makeMatcher(listQuery);
+  const shown = listMatcher ? list.filter((e) => listMatcher.test(`${e.name} ${e.club} ${e.code ?? ""} ${e.group_name ? `bảng ${e.group_name}` : ""}`)) : list;
 
   return (
     <div className="space-y-6">
@@ -144,21 +153,38 @@ export default function CategoriesPage() {
             </form>
           )}
 
+          {cat.stage !== "setup" && <GroupRenamer key={cat.id} cat={cat} entries={list} />}
+
           {list.length === 0 ? <EmptyState icon={<Users className="w-10 h-10" />} title="Chưa có đội nào" desc={cat.stage === "setup" ? "Dán danh sách ở ô phía trên hoặc bấm Nhập từ Excel." : undefined} /> : (
-            <>
+            <section className="rounded-xl border border-slate-200">
+              <button type="button" aria-expanded={open} aria-controls="entry-list" onClick={() => setListOpen({ ...listOpen, [cid]: !open })}
+                className="flex min-h-12 w-full cursor-pointer items-center gap-3 px-4 py-2 text-left text-sm font-bold text-slate-800">
+                <Users className="h-5 w-5 shrink-0 text-primary" aria-hidden />
+                <span className="flex-1">Danh sách {cat.is_doubles ? "cặp" : "VĐV"} · {list.length}{open ? "" : " — bấm để mở"}</span>
+                <ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+              </button>
+              <div id="entry-list" hidden={!open} className="border-t border-slate-100 p-3">
+              <label className="relative mb-3 block">
+                <span className="sr-only">Tìm trong danh sách</span>
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
+                <input type="search" value={listQuery} onChange={(e) => setListQuery(e.target.value)}
+                  placeholder={`Tìm tên VĐV, cặp, CLB hoặc mã (vd ${cat.code}-A1)…`} className={`${textInputClass} pl-9 sm:pl-9`} />
+              </label>
+              {listMatcher && <p className="mb-2 text-xs text-slate-500">{shown.length}/{list.length} khớp</p>}
+              <div className="max-h-[32rem] overflow-y-auto">
               <ul className="space-y-2.5 md:hidden">
-                {list.map((e) => {
+                {shown.map((e) => {
                   const isDq = Boolean(e.disqualified_at);
                   const canEdit = !isDq && !e.has_played && cat.stage !== "completed";
                   return (
                     <li key={e.id} className={`flex flex-wrap items-start justify-between gap-2.5 rounded-xl border border-slate-100 p-3 text-sm ${isDq ? "text-slate-400" : ""}`}>
                       <div className="flex min-w-0 flex-1 items-start gap-2.5">
-                        {e.group_name && <span className="inline-grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-black text-xs font-bold text-white">{e.group_name}</span>}
+                        {e.group_name && <span className="inline-grid h-7 min-w-7 shrink-0 place-items-center rounded-lg bg-black px-1 text-xs font-bold text-white">{e.group_name}</span>}
                         <div className="min-w-0">
                           <p className={`font-semibold ${isDq ? "line-through" : "text-slate-900"}`}>{e.name}{isDq && <DqBadge reason={e.dq_reason} />}</p>
                           {isDq && e.dq_reason && <p className="text-xs">Lý do: {e.dq_reason}</p>}
                           <p className="mt-0.5 text-xs text-slate-500">
-                            {e.club || "Không CLB"}{e.draw_lot !== null && ` · Thăm #${e.draw_lot}`}
+                            {e.code && <strong className="text-slate-700">{e.code} · </strong>}{e.club || "Không CLB"}{e.draw_lot !== null && ` · Thăm #${e.draw_lot}`}
                           </p>
                         </div>
                       </div>
@@ -191,7 +217,7 @@ export default function CategoriesPage() {
                 <caption className="sr-only">Danh sách đội nội dung {cat.code}</caption>
                 <thead className="bg-slate-50 text-left text-xs font-bold uppercase tracking-wide text-slate-500">
                   <tr>
-                    <th scope="col" className="px-5 py-3 sm:px-6">Bảng</th>
+                    <th scope="col" className="px-5 py-3 sm:px-6">Bảng · Mã</th>
                     <th scope="col" className="py-3 pr-3">Đội / VĐV</th>
                     <th scope="col" className="py-3 pr-3">CLB</th>
                     <th scope="col" className="py-3 pr-3 text-right"><abbr title="Bốc thăm phụ — phá hoà cuối cùng ở bảng xếp hạng">Thăm</abbr></th>
@@ -199,13 +225,18 @@ export default function CategoriesPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {list.map((e) => {
+                  {shown.map((e) => {
                     const isDq = Boolean(e.disqualified_at);
                     const canEdit = !isDq && !e.has_played && cat.stage !== "completed";
                     return (
                       <tr key={e.id} className={`border-t border-slate-100 ${isDq ? "text-slate-400" : ""}`}>
                         <td className="px-5 py-3 sm:px-6">
-                          {e.group_name ? <span className="inline-grid h-7 w-7 place-items-center rounded-lg bg-black text-xs font-bold text-white">{e.group_name}</span> : "—"}
+                          {e.group_name ? (
+                            <span className="flex items-center gap-2">
+                              <span className="inline-grid h-7 min-w-7 place-items-center rounded-lg bg-black px-1 text-xs font-bold text-white">{e.group_name}</span>
+                              {e.code && <span className="tabular whitespace-nowrap text-xs font-bold text-slate-600">{e.code}</span>}
+                            </span>
+                          ) : "—"}
                         </td>
                         <th scope="row" className="py-3 pr-3 text-left font-semibold">
                           <span className={isDq ? "line-through" : "text-slate-900"}>{e.name}</span>
@@ -241,7 +272,9 @@ export default function CategoriesPage() {
                 </tbody>
               </table>
               </div>
-            </>
+              </div>
+              </div>
+            </section>
           )}
 
           {/* key: đổi nội dung / danh sách đội đổi (thêm, xoá, bốc thăm) → nạp lại bản nháp chia bảng */}
@@ -462,6 +495,7 @@ function CategoryActions({ cat, entryCount, groupsStarted }: { cat: Category; en
       <Button disabled={busy} onClick={() => act(() => api(`/categories/${cat.id}/knockout`, { method: "POST" }), "Đã tạo nhánh loại trực tiếp")}>
         <GitBranch className="w-4 h-4" aria-hidden />Tạo nhánh loại trực tiếp
       </Button>
+      <ManualKnockout cat={cat} />
       <Modal open={confirmRedraw} onClose={() => setConfirmRedraw(false)} title="Bốc thăm lại?">
         <p className="text-sm text-slate-600">Bảng đấu và lịch vòng bảng hiện tại của <strong>{cat.code}</strong> sẽ bị thay thế. Cách chia mới luôn khác lần trước.</p>
         {scheduled !== null && scheduled > 0 && (

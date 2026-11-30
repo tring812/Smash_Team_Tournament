@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { GroupStanding, Match, MatchStatus, StandingRow } from "../lib/types";
 import { fmtTime } from "../lib/api";
+import { LATE_MINUTES, type Projection } from "../lib/projection";
 import { DqBadge, EmptyState } from "./ui";
 
 /* Huy hiệu trạng thái luôn có chữ, không chỉ dựa vào màu. */
@@ -30,7 +31,13 @@ export function matchTitle(m: Match): string {
 }
 
 /** Thẻ trận: tên 2 bên + điểm từng game; bên thắng in đậm. */
-export function MatchCard({ m, compact = false, hideSheet = false }: { m: Match; compact?: boolean; hideSheet?: boolean }) {
+/** Giờ dự kiến khi lệch kế hoạch (trận trước quá giờ) — chỉ hiện với trận còn chờ. */
+export function EtaNote({ m, eta }: { m: Match; eta?: Projection }) {
+  if (!eta || eta.delay < LATE_MINUTES || m.status === "live" || m.calledAt) return null;
+  return <span className="tabular whitespace-nowrap rounded-full bg-amber-50 px-2 py-0.5 font-semibold text-amber-800">dự kiến ~{fmtTime(new Date(eta.start).toISOString()).slice(0, 5)} · trễ {eta.delay}′</span>;
+}
+
+export function MatchCard({ m, compact = false, hideSheet = false, eta }: { m: Match; compact?: boolean; hideSheet?: boolean; eta?: Projection }) {
   const row = (side: "a" | "b") => {
     const s = m[side];
     const won = m.winner === side;
@@ -55,6 +62,7 @@ export function MatchCard({ m, compact = false, hideSheet = false }: { m: Match;
           <span className="flex items-center gap-2">
             {m.court && <span className="whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">Sân {m.court}</span>}
             <span className="tabular">{fmtTime(m.scheduledAt)}</span>
+            <EtaNote m={m} eta={eta} />
             <StatusBadge status={m.status} called={Boolean(m.calledAt)} />
             {!hideSheet && ["live", "finished"].includes(m.status) && (
               <Link href={`/bien-ban/${m.id}`} className="inline-flex min-h-6 items-center font-semibold text-slate-700 underline underline-offset-2 hover:text-primary"

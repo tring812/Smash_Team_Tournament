@@ -6,6 +6,7 @@
 const svc = require('../services/tournamentService');
 const matchSvc = require('../services/matchService');
 const courts = require('../services/courtService');
+const slots = require('../services/slotService');
 const rallies = require('../services/rallyService');
 const auth = require('../auth');
 const { schemas } = require('../schemas');
@@ -111,6 +112,34 @@ module.exports = function registerMatchesRoutes(api, { pool, id, me, touch }) {
     const m = await matchSvc.getMatch(pool, mid);
     touch(res, m.tournamentId, mid); // chỉ trận này đổi giờ / sân
     res.json(m);
+  });
+  // ── Lưới lịch sân (BTC tự xếp từng trận vào ô khung giờ × sân) ──
+  api.get('/tournaments/:id/slots', async (req, res) => {
+    const tid = id(req.params.id);
+    await svc.assertVisible(pool, tid, me(req));
+    res.json(await slots.listSlots(pool, tid));
+  });
+  api.post('/tournaments/:id/slots', auth.requireAuth, async (req, res) => {
+    const tid = id(req.params.id);
+    const out = await slots.createSlots(pool, me(req), tid, schemas.createSlots.parse(req.body));
+    touch(res, tid);
+    res.status(201).json(out);
+  });
+  api.patch('/slots/:id', auth.requireAuth, async (req, res) => {
+    const out = await slots.updateSlot(pool, me(req), id(req.params.id), schemas.updateSlot.parse(req.body));
+    touch(res, out.tournamentId); // giờ các trận trong khung dời theo
+    res.json(out.slots);
+  });
+  api.delete('/slots/:id', auth.requireAuth, async (req, res) => {
+    const out = await slots.deleteSlot(pool, me(req), id(req.params.id));
+    touch(res, out.tournamentId);
+    res.json(out.slots);
+  });
+  api.put('/matches/:id/placement', auth.requireAuth, async (req, res) => {
+    const mid = id(req.params.id);
+    const out = await slots.placeMatch(pool, me(req), mid, schemas.placeMatch.parse(req.body));
+    if (out.matchIds.length) touch(res, out.tournamentId, out.matchIds); // chỉ trận này (và trận đổi chỗ)
+    res.json(await matchSvc.getMatch(pool, mid));
   });
   api.get('/referee/queue', auth.requireAuth, async (req, res) => res.json(await matchSvc.refereeQueue(pool, me(req))));
   api.get('/users', auth.requireAuth, async (req, res) => {
