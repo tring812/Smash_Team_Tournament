@@ -20,7 +20,7 @@ const fit = (n: number) => SIZES.find((s) => s * 2 >= n) ?? 32;
  * Ô "Miễn đấu" = đội còn lại đi thẳng vòng sau. Trận 1 + 2 gặp nhau ở vòng sau, trận 3 + 4… Nội dung có tranh hạng
  * Ba–Tư → máy chủ tự tạo trận tranh 3–4 cho hai đội thua bán kết. Dùng `POST /categories/:id/knockout { pairs }`.
  */
-export function ManualKnockout({ cat, entries }: { cat: Category; entries?: Entry[] }) {
+export function ManualKnockout({ cat, entries, disabled }: { cat: Category; entries?: Entry[]; disabled?: boolean }) {
   // Nội dung loại trực tiếp (không chia bảng): mọi đội còn thi đấu phải vào nhánh, lấy từ danh sách `entries`.
   const direct = cat.format === "knockout";
   const { busy, act, setError } = useAdmin();
@@ -42,7 +42,8 @@ export function ManualKnockout({ cat, entries }: { cat: Category; entries?: Entr
       const groups = await api<GroupStanding[]>(`/categories/${cat.id}/standings`);
       const list = groups.flatMap((g) => g.standings.filter((r) => !r.disqualified).map((r) => ({
         id: r.entryId, name: r.name, club: r.club, group: g.name, rank: r.rank,
-        qualified: r.rank !== null && r.rank <= cat.advance_per_group,
+        // ★ chỉ khi bảng đã đánh xong — trước đó thứ hạng chỉ theo thăm phụ, dễ gây hiểu lầm.
+        qualified: g.complete && r.rank !== null && r.rank <= cat.advance_per_group,
       })));
       setTeams(list);
       setPairs(Array.from({ length: fit(list.filter((x) => x.qualified).length) }, (): Pair => ["", ""]));
@@ -79,7 +80,7 @@ export function ManualKnockout({ cat, entries }: { cat: Category; entries?: Entr
   const pick = "min-h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-surface px-3 text-sm text-slate-800";
   return (
     <>
-      <Button variant="outline" disabled={busy} onClick={() => void start()}>
+      <Button variant="outline" disabled={busy || disabled} title={disabled ? "Các bảng chưa đánh xong" : undefined} onClick={() => void start()}>
         <ListOrdered className="h-4 w-4" aria-hidden />Nhánh thủ công
       </Button>
       <Modal open={open} onClose={() => setOpen(false)} title={`Tạo nhánh thủ công — ${cat.code}`} maxWidth="max-w-2xl">

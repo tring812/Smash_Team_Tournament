@@ -307,7 +307,7 @@ Giải **mở rộng** nên **không dùng ELO / hạt giống**:
 - **Bốc thăm lại**: chỉ khi chưa trận vòng bảng nào bắt đầu. Kết quả mới **luôn khác lần trước** (so ai chung bảng với ai, thử lại tối đa 50 lần); nếu chỉ tồn tại một cách chia (vd 1 bảng) thì báo giữ nguyên.
 
 ### 7.1a Hình thức loại trực tiếp (không chia bảng)
-Mỗi nội dung chọn **Hình thức thi đấu** khi tạo / sửa (chỉ đổi được khi chưa bốc thăm, `409 CATEGORY_LOCKED`):
+Mỗi nội dung chọn **Hình thức thi đấu** khi tạo / sửa. Đổi được khi **chưa trận nào của nội dung bắt đầu** (`409 CATEGORY_LOCKED` nếu đã có trận nhập điểm). Nếu đã bốc thăm, đổi hình thức sẽ **huỷ kết quả bốc thăm** (xoá bảng, lịch vòng bảng hoặc nhánh, số thăm phụ) và đưa nội dung về *nhận đăng ký*; nhật ký `category_update` ghi `resetDraw: true`:
 - **Vòng bảng → loại trực tiếp** (`format: "groups"`, mặc định): như 7.1–7.3.
 - **Loại trực tiếp, không chia bảng** (`format: "knockout"`): dùng khi ít đội, vd 8 đội đánh thẳng từ tứ kết. Số bảng / số đội đi tiếp bị bỏ qua.
   - Nút **Bốc thăm nhánh đấu** (`POST /categories/:id/draw`): xếp ngẫu nhiên **mọi đội** đang thi đấu vào nhánh (`crypto.randomInt`); đội cùng CLB được đặt **xa nhau nhất có thể** trên nhánh (2 đội → hai nửa nhánh, 4 đội → bốn phần tư). Số đội không phải luỹ thừa 2 → có ô **miễn đấu**, rải đều. Cần ≥ 2 đội (≥ 4 nếu bật tranh hạng Ba–Tư, `409 THIRD_PLACE_NEEDS_SEMIFINALS`). Không tạo bảng; nội dung chuyển thẳng sang giai đoạn loại trực tiếp. Nhật ký `knockout_create` ghi `direct: true`.

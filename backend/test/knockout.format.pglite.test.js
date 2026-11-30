@@ -157,13 +157,37 @@ describe('nội dung loại trực tiếp (PGlite)', { skip: hasPglite ? false :
     assert.deepEqual(rounds[0].matches.map((m) => [m.a.id, m.b.id]), [[ids[0], ids[3]], [ids[1], ids[2]]]);
   });
 
-  test('quyền & khoá: BTC giải khác không bốc được; tranh 3–4 cần ≥ 4 đội; đã bốc thì không đổi hình thức', async () => {
+  test('quyền: BTC giải khác không bốc / đổi hình thức được; tranh 3–4 cần ≥ 4 đội', async () => {
     const { cat } = await fixture({ n: 3, thirdPlace: true });
     await rejectsWith(tournaments.drawGroups(pool, OTHER, cat.id), 403);
+    await rejectsWith(categories.updateCategory(pool, OTHER, cat.id, { format: 'groups' }), 403);
     await rejectsWith(tournaments.drawGroups(pool, ORG, cat.id), 409, 'THIRD_PLACE_NEEDS_SEMIFINALS');
-    await categories.updateCategory(pool, ORG, cat.id, { thirdPlace: false });
+  });
+
+  test('đã chia bảng nhưng chưa trận nào có điểm → đổi sang loại trực tiếp huỷ bảng & lịch, về nhận đăng ký, bốc thẳng vào nhánh', async () => {
+    const t = await tournaments.createTournament(pool, ADMIN, { slug: `ko-thang-${++seq}`, name: 'Đổi hình thức', startsAt: future(5), courts: 4 });
+    const cat = await categories.createCategory(pool, ADMIN, t.id, { code: 'XDB', name: 'Đôi nam nữ B', isDoubles: false, groupCount: 4, advancePerGroup: 1 });
+    await entries.addEntries(pool, ADMIN, cat.id, Array.from({ length: 8 }, (_, i) => ({ player1Name: `VĐV ${i + 1}` })));
+    await tournaments.drawGroups(pool, ADMIN, cat.id);
+    const row = await categories.updateCategory(pool, ADMIN, cat.id, { format: 'knockout' });
+    assert.equal(row.format, 'knockout');
+    assert.equal(row.stage, 'setup');
+    assert.equal((await pool.query('SELECT 1 FROM groups WHERE category_id = $1', [cat.id])).rows.length, 0);
+    assert.equal((await pool.query('SELECT 1 FROM matches WHERE category_id = $1', [cat.id])).rows.length, 0);
+    const ev = await pool.query(`SELECT details FROM tournament_events WHERE category_id = $1 AND action = 'category_update'`, [cat.id]);
+    assert.equal(ev.rows.at(-1).details.resetDraw, true);
+    const out = await tournaments.drawGroups(pool, ADMIN, cat.id);
+    assert.equal(out.rounds, 3, 'tứ kết – bán kết – chung kết');
+  });
+
+  test('đã có trận nhập điểm → không đổi hình thức (409 CATEGORY_LOCKED), dữ liệu giữ nguyên', async () => {
+    const { t, cat } = await fixture({ n: 4 });
     await tournaments.drawGroups(pool, ORG, cat.id);
+    const playable = (await matches.listMatches(pool, t.id)).find((m) => m.status === 'pending' && m.a && m.b);
+    const cur = await matches.getMatch(pool, playable.id);
+    await matches.recordScore(pool, ORG, playable.id, { action: 'finish', version: cur.version, games: WIN_A });
     await rejectsWith(categories.updateCategory(pool, ORG, cat.id, { format: 'groups' }), 409, 'CATEGORY_LOCKED');
+    assert.equal(await stageOf(t, cat.id), 'knockout');
   });
 
   test('nội dung mặc định vẫn như cũ: format = groups, bốc thăm chia bảng', async () => {

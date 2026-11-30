@@ -70,6 +70,9 @@ export default function CategoriesPage() {
   const started = (m: Match) => !["bye", "cancelled"].includes(m.status) && (["live", "finished", "walkover"].includes(m.status) || m.games.length > 0);
   const groupsStarted = (matches.data ?? []).some((m) => m.stage === "group" && started(m));
   const anyStarted = (matches.data ?? []).some(started);
+  // Mọi trận vòng bảng đã có kết quả (hoặc bị huỷ) → mới tạo được nhánh loại trực tiếp.
+  const groupMatches = (matches.data ?? []).filter((m) => m.stage === "group");
+  const groupsDone = groupMatches.length > 0 && groupMatches.every((m) => ["finished", "walkover", "bye", "cancelled"].includes(m.status));
   const swapA = list.find((x) => x.id === swap.a);
   // Danh sách đội: thu gọn mặc định khi dài (> 8), tìm theo tên / CLB / mã đội.
   const [listOpen, setListOpen] = useState<Record<string, boolean>>({});
@@ -106,7 +109,7 @@ export default function CategoriesPage() {
 
       {cat && (
         <Card title={`${cat.code} — ${cat.name}`} actions={<>
-          <CategoryActions cat={cat} entries={list} groupsStarted={groupsStarted} anyStarted={anyStarted} />
+          <CategoryActions cat={cat} entries={list} groupsStarted={groupsStarted} groupsDone={groupsDone} anyStarted={anyStarted} />
           <CategoryCrud cat={cat} entryCount={list.length} anyStarted={anyStarted} onDeleted={() => setCatId("")} />
         </>}>
           <p className="-mt-2 mb-5 text-sm text-slate-500">
@@ -420,7 +423,12 @@ function CategoryCrud({ cat, entryCount, anyStarted, onDeleted }: { cat: Categor
             <Select label="Loại" value={edit.isDoubles ? "d" : "s"} disabled={lockDoubles} onChange={(e) => setEdit({ ...edit, isDoubles: e.target.value === "d" })}>
               <option value="s">Đơn</option><option value="d">Đôi</option>
             </Select>
-            <FormatSelect value={edit.format} disabled={drawn} onChange={(format) => setEdit({ ...edit, format })} />
+            <FormatSelect value={edit.format} disabled={anyStarted} onChange={(format) => setEdit({ ...edit, format })} />
+            {drawn && edit.format !== (cat.format ?? "groups") && (
+              <p role="alert" className="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 sm:col-span-2">
+                Đổi hình thức sẽ <strong>huỷ kết quả bốc thăm</strong> hiện tại ({cat.stage === "groups" ? "các bảng và lịch vòng bảng" : "nhánh đấu"}) và đưa nội dung về <strong>nhận đăng ký</strong>. Sau khi lưu, bấm bốc thăm lại.
+              </p>
+            )}
             {edit.format === "groups" && <>
               <Field label="Số bảng" type="number" inputMode="numeric" min={1} max={32} disabled={drawn} value={edit.groupCount}
                 onChange={(e) => setEdit({ ...edit, groupCount: Number(e.target.value) })} />
@@ -437,7 +445,8 @@ function CategoryCrud({ cat, entryCount, anyStarted, onDeleted }: { cat: Categor
             <ThirdPlaceOption checked={edit.thirdPlace} disabled={bracketCreated} onChange={(thirdPlace) => setEdit({ ...edit, thirdPlace })} />
             <ul className="space-y-1 text-xs text-slate-500 sm:col-span-2">
               {lockDoubles && <li>• Đơn/đôi chỉ đổi được khi nội dung chưa có đội nào.</li>}
-              {drawn && <li>• Đã bốc thăm: không đổi hình thức / số bảng / số đội đi tiếp.</li>}
+              {drawn && <li>• Đã bốc thăm: không đổi số bảng / số đội đi tiếp{anyStarted ? "" : " (đổi hình thức thì được — sẽ huỷ kết quả bốc thăm)"}.</li>}
+              {anyStarted && <li>• Đã có trận bắt đầu: không đổi hình thức thi đấu.</li>}
               {anyStarted && <li>• Đã có trận bắt đầu: không đổi luật điểm / thể thức.</li>}
             </ul>
             <div className="flex justify-end gap-2 sm:col-span-2">
@@ -468,10 +477,10 @@ function CategoryCrud({ cat, entryCount, anyStarted, onDeleted }: { cat: Categor
   );
 }
 
-function CategoryActions({ cat, entries, groupsStarted, anyStarted }: { cat: Category; entries: Entry[]; groupsStarted: boolean; anyStarted: boolean }) {
+function CategoryActions({ cat, entries, groupsStarted, groupsDone, anyStarted }: { cat: Category; entries: Entry[]; groupsStarted: boolean; groupsDone: boolean; anyStarted: boolean }) {
   const entryCount = entries.filter((e) => !e.disqualified_at).length;
   if (cat.format === "knockout") return <DirectKnockoutActions cat={cat} entries={entries} entryCount={entryCount} anyStarted={anyStarted} />;
-  return <GroupActions cat={cat} entryCount={entryCount} groupsStarted={groupsStarted} />;
+  return <GroupActions cat={cat} entryCount={entryCount} groupsStarted={groupsStarted} groupsDone={groupsDone} />;
 }
 
 /**
@@ -518,7 +527,7 @@ function DirectKnockoutActions({ cat, entries, entryCount, anyStarted }: { cat: 
   );
 }
 
-function GroupActions({ cat, entryCount, groupsStarted }: { cat: Category; entryCount: number; groupsStarted: boolean }) {
+function GroupActions({ cat, entryCount, groupsStarted, groupsDone }: { cat: Category; entryCount: number; groupsStarted: boolean; groupsDone: boolean }) {
   const { t, busy, act } = useAdmin();
   const [confirmDraw, setConfirmDraw] = useState(false);
   const [confirmRedraw, setConfirmRedraw] = useState(false);
@@ -566,10 +575,16 @@ function GroupActions({ cat, entryCount, groupsStarted }: { cat: Category; entry
         title={groupsStarted ? "Đã có trận được nhập điểm" : "Kết quả mới luôn khác lần trước"}>
         <Shuffle className="w-4 h-4" aria-hidden />Bốc thăm lại
       </Button>
-      <Button disabled={busy} onClick={() => act(() => api(`/categories/${cat.id}/knockout`, { method: "POST" }), "Đã tạo nhánh loại trực tiếp")}>
+      <Button disabled={busy || !groupsDone} title={groupsDone ? undefined : "Các bảng chưa đánh xong"}
+        onClick={() => act(() => api(`/categories/${cat.id}/knockout`, { method: "POST" }), "Đã tạo nhánh loại trực tiếp")}>
         <GitBranch className="w-4 h-4" aria-hidden />Tạo nhánh loại trực tiếp
       </Button>
-      <ManualKnockout cat={cat} />
+      <ManualKnockout cat={cat} disabled={!groupsDone} />
+      {!groupsDone && (
+        <p className="w-full text-xs text-slate-500">
+          Tạo nhánh khi mọi trận vòng bảng đã có kết quả.{!groupsStarted && " Muốn đánh loại trực tiếp ngay, không chia bảng? Bấm Sửa → Hình thức thi đấu."}
+        </p>
+      )}
       <Modal open={confirmRedraw} onClose={() => setConfirmRedraw(false)} title="Bốc thăm lại?">
         <p className="text-sm text-slate-600">Bảng đấu và lịch vòng bảng hiện tại của <strong>{cat.code}</strong> sẽ bị thay thế. Cách chia mới luôn khác lần trước.</p>
         {scheduled !== null && scheduled > 0 && (
