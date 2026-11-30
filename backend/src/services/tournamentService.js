@@ -20,7 +20,7 @@ const { randomDraw, knockoutDraw, partitionKey, shuffle } = require('../domain/d
 const { computeStandings } = require('../domain/standings');
 const { seedsFromGroups, buildBracket, bracketFromPairs } = require('../domain/bracket');
 const { notFound, forbidden, conflict, unprocessable } = require('../errors');
-const { STARTED_SQL, insertRoundRobin, entryPlayers, entryCode } = require('./shared');
+const { STARTED_SQL, insertRoundRobin, entryPlayers, entryCode, loadCategory, clearStaffAssignments } = require('./shared');
 
 /** @typedef {{ id: string, full_name: string, role: string }} Viewer */
 /** @typedef {{ query: (text: string, params?: unknown[]) => Promise<{ rows: any[], rowCount: number|null }> }} Queryable */
@@ -74,14 +74,6 @@ async function requireOrganizer(db, tid, viewer) {
   const role = await roleIn(db, tid, viewer);
   if (role !== 'admin' && role !== 'organizer') throw forbidden();
   return role;
-}
-
-/**
- * Nạp muộn loadCategory từ categoryService (categoryService require tệp này → tránh vòng require lúc nạp).
- * @param {Queryable} db @param {string} categoryId @param {boolean} [lock]
- */
-function loadCategory(db, categoryId, lock = false) {
-  return require('./categoryService').loadCategory(db, categoryId, lock);
 }
 
 /** Chuẩn hoá tên để làm khoá chống trùng lịch khi người chơi chưa liên kết tài khoản. */
@@ -329,7 +321,12 @@ async function removeStaff(pool, viewer, tid, userId) {
       `DELETE FROM tournament_staff s USING users u
         WHERE s.tournament_id = $1 AND s.user_id = $2 AND u.id = s.user_id RETURNING s.role, u.full_name`, [tid, userId],
     );
-    if (rows[0]) await logEvent(c, tid, null, viewer.id, 'staff_remove', { userId, name: rows[0].full_name, role: rows[0].role });
+    if (rows[0]) {
+      const unassignedMatches = await clearStaffAssignments(c, tid, userId, viewer.id);
+      await logEvent(c, tid, null, viewer.id, 'staff_remove', {
+        userId, name: rows[0].full_name, role: rows[0].role, ...(unassignedMatches ? { unassignedMatches } : {}),
+      });
+    }
   });
 }
 

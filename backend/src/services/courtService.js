@@ -14,7 +14,7 @@ const { notFound, conflict, unprocessable } = require('../errors');
 const {
   withTx, requireOrganizer, logEvent, participantKey, FINAL_STATUSES,
 } = require('./tournamentService');
-const { presentMatch, MATCH_SELECT, requireStaffName } = require('./matchService');
+const { presentMatch, MATCH_SELECT, requireStaffName } = require('./shared');
 
 /** @typedef {import('./tournamentService').Pool} Pool */
 /** @typedef {import('./tournamentService').Queryable} Queryable */

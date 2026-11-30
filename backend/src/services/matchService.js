@@ -11,8 +11,8 @@ const { effectiveRules } = require('../domain/roundRules');
 const { notFound, forbidden, conflict, unprocessable } = require('../errors');
 const rallies = require('./rallyStore');
 const { withTx, roleIn, requireOrganizer, logEvent, groupStandings, FINAL_STATUSES } = require('./tournamentService');
-const { playersOfEntry, entryCode } = require('./shared');
-const { loadCategory } = require('./categoryService');
+const { loadCategory, requireStaffName, matchSelectFrom, MATCH_SELECT, presentMatch } = require('./shared');
+const courts = require('./courtService');
 
 /** @typedef {import('./tournamentService').Pool} Pool */
 /** @typedef {import('./tournamentService').Queryable} Queryable */
@@ -109,6 +109,21 @@ async function assertDownstreamWaiting(c, ids) {
   }
 }
 
+/** Khoá giải, kiểm tra sân và VĐV rảnh trước khi nhận sân cho trận. */
+async function claimMatchCourt(c, m, role, { requireCourt = false } = {}) {
+  const t = (await c.query('SELECT status FROM tournaments WHERE id = $1 FOR UPDATE', [m.tournament_id])).rows[0];
+  if (t.status === 'completed') throw conflict('TOURNAMENT_CLOSED', 'Giải đã kết thúc');
+  if (t.status === 'draft' && role === 'referee') throw forbidden('Giải chưa công bố');
+  m.tournament_status = t.status;
+  if (requireCourt && !m.court) throw conflict('COURT_REQUIRED', 'Trận chưa có sân — liên hệ BTC để gán sân');
+  const occupancy = await courts.lockMatch(c, m.id);
+  if (m.court !== null) {
+    courts.checkCourt(m.court, occupancy.t_courts);
+    await courts.assertCourtFree(c, m.tournament_id, m.court, m.id);
+  }
+  await courts.assertPlayersFree(c, occupancy);
+}
+
 /**
  * Khoá trận để NHẬP ĐIỂM (lưu tỉ số / biên bản) + kiểm tra quyền và trạng thái chung:
  * trọng tài được phân công (trận hoặc sân) hoặc BTC; giải chưa kết thúc; trận đủ 2 đội, chưa huỷ, chưa xong.
@@ -147,17 +162,7 @@ async function lockScorable(c, matchId, viewer, opts = {}) {
   if (FINAL_STATUSES.has(m.status)) throw conflict('MATCH_CLOSED', 'Trận đã kết thúc');
   if (opts.claim !== false && m.status !== 'live') {
     // Ghi điểm/chọn giao đầu tiên tự nhận sân, cùng khoá với thao tác điều phối.
-    const t = (await c.query('SELECT status FROM tournaments WHERE id = $1 FOR UPDATE', [m.tournament_id])).rows[0];
-    if (t.status === 'completed') throw conflict('TOURNAMENT_CLOSED', 'Giải đã kết thúc');
-    if (t.status === 'draft' && role === 'referee') throw forbidden('Giải chưa công bố');
-    m.tournament_status = t.status;
-    const courts = require('./courtService');
-    const occupancy = await courts.lockMatch(c, m.id);
-    if (m.court !== null) {
-      courts.checkCourt(m.court, occupancy.t_courts);
-      await courts.assertCourtFree(c, m.tournament_id, m.court, m.id);
-    }
-    await courts.assertPlayersFree(c, occupancy);
+    await claimMatchCourt(c, m, role);
   }
   return { m, role, rules: effectiveRules(m, m.stage, m.round, m.ko_rounds, m.is_third_place) };
 }
@@ -173,16 +178,7 @@ async function startMatch(pool, viewer, matchId, input) {
       throw conflict('VERSION_CONFLICT', 'Trận vừa được cập nhật — tải lại trước khi bắt đầu');
     }
     if (m.status === 'live') throw conflict('MATCH_ALREADY_STARTED', 'Trận đã bắt đầu');
-    const t = (await c.query('SELECT status FROM tournaments WHERE id = $1 FOR UPDATE', [m.tournament_id])).rows[0];
-    if (t.status === 'completed') throw conflict('TOURNAMENT_CLOSED', 'Giải đã kết thúc');
-    if (t.status === 'draft' && role === 'referee') throw forbidden('Giải chưa công bố');
-    if (!m.court) throw conflict('COURT_REQUIRED', 'Trận chưa có sân — liên hệ BTC để gán sân');
-    // Nạp muộn vì courtService require tệp này (presentMatch, MATCH_SELECT) → tránh vòng require.
-    const courts = require('./courtService');
-    const occupancy = await courts.lockMatch(c, matchId);
-    courts.checkCourt(m.court, occupancy.t_courts);
-    await courts.assertCourtFree(c, m.tournament_id, m.court, m.id);
-    await courts.assertPlayersFree(c, occupancy);
+    await claimMatchCourt(c, m, role, { requireCourt: true });
     const { rows } = await c.query(
       `UPDATE matches SET status = 'live', called_at = COALESCE(called_at, now()),
               referee_user_id = COALESCE(referee_user_id, $2), version = version + 1, updated_at = now()
@@ -192,9 +188,9 @@ async function startMatch(pool, viewer, matchId, input) {
     await c.query('INSERT INTO match_score_events (match_id, actor_user_id, action, games) VALUES ($1, $2, $3, $4::jsonb)',
       [m.id, viewer.id, 'start', JSON.stringify(m.games)]);
     await logEvent(c, m.tournament_id, m.category_id, viewer.id, 'start_match', { matchId, court: m.court });
-    if (t.status === 'published') await c.query("UPDATE tournaments SET status = 'ongoing' WHERE id = $1", [m.tournament_id]);
+    if (m.tournament_status === 'published') await c.query("UPDATE tournaments SET status = 'ongoing' WHERE id = $1", [m.tournament_id]);
     // tournament_started: giải vừa chuyển sang "đang diễn ra" → kênh trực tiếp báo thay đổi toàn bộ (xem routes/matches).
-    return { ...rows[0], tournament_started: t.status === 'published' };
+    return { ...rows[0], tournament_started: m.tournament_status === 'published' };
   });
 }
 
@@ -348,7 +344,6 @@ async function correctResult(pool, viewer, matchId, input) {
  */
 async function reopenMatch(pool, viewer, matchId) {
   return withTx(pool, async (c) => {
-    const courts = require('./courtService');
     const m = (await c.query('SELECT * FROM matches WHERE id = $1 FOR UPDATE', [matchId])).rows[0];
     if (!m) throw notFound('Không tìm thấy trận');
     await requireOrganizer(c, m.tournament_id, viewer);
@@ -392,15 +387,7 @@ async function reopenMatch(pool, viewer, matchId) {
  * Kiểm tra người được chọn là trọng tài/BTC còn hoạt động của giải; trả về họ tên để ghi nhật ký.
  * @param {Queryable} c @param {string} tid @param {string} userId
  */
-async function requireStaffName(c, tid, userId) {
-  const { rows } = await c.query(
-    `SELECT u.full_name FROM tournament_staff s JOIN users u ON u.id = s.user_id
-      WHERE s.tournament_id = $1 AND s.user_id = $2 AND u.disabled_at IS NULL`,
-    [tid, userId],
-  );
-  if (!rows[0]) throw unprocessable('Người này chưa là trọng tài/BTC của giải (hoặc tài khoản đã bị khoá)');
-  return rows[0].full_name;
-}
+// ───────────────────────────── Đọc (công khai) ─────────────────────────────
 
 /**
  * Phân công trọng tài cho trận (null = bỏ phân công).
@@ -426,88 +413,6 @@ async function assignReferee(pool, viewer, matchId, refereeUserId) {
     await logEvent(c, m.tournament_id, m.category_id, viewer.id, 'assign_referee', { matchId, referee: name });
     return rows[0];
   });
-}
-
-// ───────────────────────────── Đọc (công khai) ─────────────────────────────
-
-/**
- * SELECT trận đầy đủ cho `presentMatch`, đọc từ `source` — bảng `matches` hoặc CTE `upd` có cùng cột
- * (UPDATE matches … RETURNING *) để câu ghi trả luôn trận đã cập nhật. `source` là hằng trong code, không phải input.
- * @param {'matches'|'upd'} source
- */
-const matchSelectFrom = (source) => `
-  SELECT m.id, m.tournament_id, m.category_id, cat.code AS category_code, cat.name AS category_name,
-         m.stage, g.name AS group_name, m.round, m.position, m.is_third_place, m.status, m.games, m.court, m.scheduled_at, m.called_at,
-         m.slot_id, m.planned_court, m.slot_minutes,
-         m.version, m.updated_at, m.referee_user_id, ru.full_name AS referee_name,
-         cr.user_id AS court_referee_id, cru.full_name AS court_referee_name,
-         m.entry_a_id, m.entry_b_id, m.winner_entry_id,
-         ga.name AS a_group, gma.position AS a_pos, gb.name AS b_group, gmb.position AS b_pos,
-         ea.player1_name AS a_p1, ea.player2_name AS a_p2, ea.club AS a_club, ea.disqualified_at IS NOT NULL AS a_dq,
-         eb.player1_name AS b_p1, eb.player2_name AS b_p2, eb.club AS b_club, eb.disqualified_at IS NOT NULL AS b_dq,
-         ea.player1_athlete_id AS a_p1_aid, ea.player2_athlete_id AS a_p2_aid,
-         eb.player1_athlete_id AS b_p1_aid, eb.player2_athlete_id AS b_p2_aid,
-         cat.points_to_win, cat.max_points, cat.games_to_win, cat.round_rules, mt.status AS tournament_status,
-         (SELECT max(k.round) FROM matches k WHERE k.category_id = m.category_id AND k.stage = 'knockout') AS ko_rounds
-    FROM ${source} m
-    JOIN categories cat ON cat.id = m.category_id
-    JOIN tournaments mt ON mt.id = m.tournament_id
-    LEFT JOIN groups g ON g.id = m.group_id
-    LEFT JOIN entries ea ON ea.id = m.entry_a_id
-    LEFT JOIN entries eb ON eb.id = m.entry_b_id
-    LEFT JOIN group_members gma ON gma.entry_id = m.entry_a_id
-    LEFT JOIN groups ga ON ga.id = gma.group_id
-    LEFT JOIN group_members gmb ON gmb.entry_id = m.entry_b_id
-    LEFT JOIN groups gb ON gb.id = gmb.group_id
-    LEFT JOIN users ru ON ru.id = m.referee_user_id
-    LEFT JOIN court_referees cr ON cr.tournament_id = m.tournament_id AND cr.court = m.court
-    LEFT JOIN users cru ON cru.id = cr.user_id`;
-const MATCH_SELECT = matchSelectFrom('matches');
-
-/** Định dạng trận cho client. */
-function presentMatch(r) {
-  const label = (p1, p2) => (p1 ? (p2 ? `${p1} / ${p2}` : p1) : null);
-  return {
-    id: r.id,
-    tournamentId: r.tournament_id,
-    // Giải đã kết thúc ('completed') → Bàn điểm khoá nhập điểm.
-    tournamentStatus: r.tournament_status,
-    category: { id: r.category_id, code: r.category_code, name: r.category_name },
-    stage: r.stage,
-    groupName: r.group_name,
-    round: r.round,
-    isThirdPlace: Boolean(r.is_third_place),
-    roundLabel: r.is_third_place ? 'Tranh hạng Ba–Tư' : r.stage === 'knockout' ? roundLabel(r.round, r.ko_rounds) : `Lượt ${r.round}`,
-    position: r.position,
-    status: r.status,
-    games: r.games,
-    court: r.court,
-    scheduledAt: r.scheduled_at,
-    // Ô trên lưới lịch sân: khung + sân dự kiến (trận đã gọi sang sân khác vẫn giữ ô cũ).
-    slotId: r.slot_id ?? null,
-    plannedCourt: r.called_at ? r.planned_court ?? r.court : r.court,
-    slotMinutes: r.slot_minutes ?? null,
-    // Đã gọi vào sân nhưng chưa có điểm (status vẫn pending/scheduled).
-    calledAt: ['pending', 'scheduled'].includes(r.status) ? r.called_at ?? null : null,
-    // Lúc trận được gọi vào sân (giữ cả khi đang đánh) → BTC biết sân đã chiếm bao lâu.
-    courtSince: r.called_at ?? null,
-    version: r.version,
-    updatedAt: r.updated_at,
-    referee: r.referee_user_id ? { id: r.referee_user_id, name: r.referee_name } : null,
-    courtReferee: r.court_referee_id ? { id: r.court_referee_id, name: r.court_referee_name } : null,
-    a: r.entry_a_id ? {
-      id: r.entry_a_id, name: label(r.a_p1, r.a_p2), club: r.a_club, disqualified: Boolean(r.a_dq),
-      code: entryCode(r.category_code, r.a_group, r.a_pos),
-      players: playersOfEntry(r.a_p1, r.a_p1_aid, r.a_p2, r.a_p2_aid),
-    } : null,
-    b: r.entry_b_id ? {
-      id: r.entry_b_id, name: label(r.b_p1, r.b_p2), club: r.b_club, disqualified: Boolean(r.b_dq),
-      code: entryCode(r.category_code, r.b_group, r.b_pos),
-      players: playersOfEntry(r.b_p1, r.b_p1_aid, r.b_p2, r.b_p2_aid),
-    } : null,
-    winner: r.winner_entry_id ? (r.winner_entry_id === r.entry_a_id ? 'a' : 'b') : null,
-    rules: effectiveRules(r, r.stage, r.round, r.ko_rounds, r.is_third_place),
-  };
 }
 
 /**

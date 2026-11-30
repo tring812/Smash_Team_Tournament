@@ -13,6 +13,7 @@
 const { HttpError } = require('../errors');
 const users = require('./userService');
 const { withTx, requireOrganizer, logEvent } = require('./tournamentService');
+const { clearStaffAssignments } = require('./shared');
 
 /** @typedef {import('./tournamentService').Pool} Pool */
 /** @typedef {{ id: string, role: string, full_name?: string }} Viewer */
@@ -157,26 +158,15 @@ async function removeReferee(pool, viewer, tid, userId) {
       manageable = false; // vẫn gỡ khỏi giải được, chỉ không khoá tài khoản của người khác
     }
     const { rows: u } = await c.query('SELECT full_name FROM users WHERE id = $1', [userId]);
-    await c.query('DELETE FROM court_referees WHERE tournament_id = $1 AND user_id = $2', [tid, userId]);
     await c.query(`DELETE FROM tournament_staff WHERE tournament_id = $1 AND user_id = $2 AND role = 'referee'`, [tid, userId]);
-    const { rows: unassigned } = await c.query(
-      `UPDATE matches SET referee_user_id = NULL, version = version + 1, updated_at = now()
-        WHERE tournament_id = $1 AND referee_user_id = $2 AND status IN ('pending', 'scheduled', 'live')
-        RETURNING id, games`, [tid, userId],
-    );
-    for (const m of unassigned) {
-      await c.query(
-        `INSERT INTO match_score_events (match_id, actor_user_id, action, games) VALUES ($1, $2, 'assign_referee', $3::jsonb)`,
-        [m.id, viewer.id, JSON.stringify(m.games)],
-      );
-    }
+    const unassignedMatches = await clearStaffAssignments(c, tid, userId, viewer.id);
     const { rows: rest } = await c.query('SELECT 1 FROM tournament_staff WHERE user_id = $1 LIMIT 1', [userId]);
     const disable = manageable && !rest[0];
     if (disable) await users.updateUser(c, viewer, userId, { disabled: true });
     await logEvent(c, tid, null, viewer.id, 'referee_remove', {
-      userId, name: u[0]?.full_name, disabled: disable, unassignedMatches: unassigned.length,
+      userId, name: u[0]?.full_name, disabled: disable, unassignedMatches,
     });
-    return { removed: true, disabled: disable, unassignedMatches: unassigned.length };
+    return { removed: true, disabled: disable, unassignedMatches };
   });
 }
 

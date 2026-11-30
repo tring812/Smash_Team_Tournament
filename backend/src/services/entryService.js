@@ -6,24 +6,14 @@
 
 const { notFound, conflict, unprocessable } = require('../errors');
 const { withTx, requireOrganizer, logEvent, entryLabel } = require('./tournamentService');
-const { STARTED_SQL, DISQUALIFIABLE_ENTRY_SQL, insertRoundRobin } = require('./shared');
-const { loadCategory } = require('./categoryService');
+const { STARTED_SQL, DISQUALIFIABLE_ENTRY_SQL, insertRoundRobin, loadCategory, pruneAthletes } = require('./shared');
 const { settleDisqualifiedMatch } = require('./matchService');
+const courts = require('./courtService');
+const { resolveAthlete, nameKeyOf } = require('./athleteService');
 
 /** @typedef {import('./tournamentService').Pool} Pool */
 /** @typedef {import('./tournamentService').Queryable} Queryable */
 /** @typedef {import('./tournamentService').Viewer} Viewer */
-
-/**
- * Xoá hồ sơ VĐV không còn ở đội nào (sau khi xoá đội / nội dung) — không giữ MSSV/SĐT không còn dùng.
- * @param {Queryable} c @param {string} tid
- */
-async function pruneAthletes(c, tid) {
-  await c.query(
-    `DELETE FROM athletes a WHERE a.tournament_id = $1
-       AND NOT EXISTS (SELECT 1 FROM entries e WHERE a.id IN (e.player1_athlete_id, e.player2_athlete_id))`, [tid],
-  );
-}
 
 /**
  * Nếu giải có giới hạn số nội dung mỗi VĐV, khoá hồ sơ VĐV và kiểm tra chưa vượt ngưỡng khi thêm vào `categoryId`.
@@ -70,8 +60,6 @@ async function assertAthleteCategoryLimit(c, tournamentId, categoryId, athletes,
  *                 player1NewAthlete?: boolean, player2NewAthlete?: boolean }>} list
  */
 async function addEntries(pool, viewer, categoryId, list) {
-  // eslint-disable-next-line global-require -- athleteService require tournamentService (vòng) → nạp muộn
-  const { resolveAthlete } = require('./athleteService');
   return withTx(pool, async (c) => {
     const cat = await loadCategory(c, categoryId, true);
     await requireOrganizer(c, cat.tournament_id, viewer);
@@ -251,7 +239,6 @@ async function disqualifyRegistration(c, viewer, e, reason, source) {
  */
 async function reinstateEntry(pool, viewer, entryId) {
   return withTx(pool, async (c) => {
-    const courts = require('./courtService');
     const e = await loadEntryForUpdate(c, entryId);
     await requireOrganizer(c, e.tournament_id, viewer);
     if (!e.disqualified_at) throw conflict('NOT_DISQUALIFIED', 'Đội này không bị truất quyền');
@@ -372,8 +359,6 @@ async function updateEntry(pool, viewer, entryId, input) {
       if (started.rows[0]) throw conflict('ENTRY_STARTED', 'Đội đã thi đấu, không thể thay VĐV');
     }
     // Đổi người → gắn lại hồ sơ (theo tên; muốn chắc chắn thì sửa MSSV/SĐT ở trang Vận động viên).
-    // eslint-disable-next-line global-require -- nạp muộn, tránh require vòng
-    const { resolveAthlete, nameKeyOf } = require('./athleteService');
     const relink = async (newName, oldName, oldId) => (oldId && newName && nameKeyOf(newName) === nameKeyOf(oldName ?? '')
       ? oldId : newName ? (await resolveAthlete(c, e.tournament_id, { name: newName, club: input.club ?? e.club })).id : null);
     const a1 = await relink(input.player1Name, e.player1_name, e.player1_athlete_id);

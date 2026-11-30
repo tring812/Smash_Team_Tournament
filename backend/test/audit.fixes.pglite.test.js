@@ -20,6 +20,7 @@ const users = require('../src/services/userService');
 const entries = require('../src/services/entryService');
 const matches = require('../src/services/matchService');
 const categories = require('../src/services/categoryService');
+const courts = require('../src/services/courtService');
 const { schemas } = require('../src/schemas');
 const { verifyPassword } = require('../src/auth');
 
@@ -110,6 +111,23 @@ describe('sửa lỗi rà soát backend 30/11/2026 (PGlite)', { skip: hasPglite 
     assert.equal(left.rows[0].n, 0);
     const ev = (await actions(t.id)).find((e) => e.action === 'referee_remove');
     assert.equal(ev.details.unassignedMatches, 2);
+  });
+
+  test('gỡ nhân sự qua removeStaff cũng dọn phân công sân và trận chưa kết thúc', async () => {
+    const t = await svc.createTournament(pool, ADMIN, { slug: 'giai-go-ns', name: 'Giải gỡ nhân sự', startsAt: future(9) });
+    await svc.upsertStaff(pool, ADMIN, t.id, { userId: ORG_A.id, role: 'organizer' });
+    const cat = await categories.createCategory(pool, ORG_A, t.id, { code: 'MS', name: 'Đơn nam', isDoubles: false, groupCount: 1 });
+    await entries.addEntries(pool, ORG_A, cat.id, [{ player1Name: 'An' }, { player1Name: 'Bình' }]);
+    await svc.drawGroups(pool, ORG_A, cat.id);
+    const r1 = await refs.createReferee(pool, ORG_A, t.id, { username: 'tt.staff', fullName: 'TT nhân sự', password: 'matkhau-123' });
+    await courts.setCourtReferee(pool, ORG_A, t.id, 1, r1.id);
+    const m = (await pool.query('SELECT id FROM matches WHERE category_id = $1 LIMIT 1', [cat.id])).rows[0];
+    await matches.assignReferee(pool, ORG_A, m.id, r1.id);
+    await svc.removeStaff(pool, ORG_A, t.id, r1.id);
+    const leftMatch = await pool.query('SELECT referee_user_id FROM matches WHERE id = $1', [m.id]);
+    assert.equal(leftMatch.rows[0].referee_user_id, null);
+    const leftCourt = await pool.query('SELECT count(*)::int AS n FROM court_referees WHERE tournament_id = $1 AND user_id = $2', [t.id, r1.id]);
+    assert.equal(leftCourt.rows[0].n, 0);
   });
 
   test('#3 thêm đội, xoá đội, mở lại trận, tạo nhánh, sửa / xoá / khôi phục giải đều có nhật ký (không ghi MSSV / SĐT)', async () => {
