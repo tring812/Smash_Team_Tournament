@@ -381,7 +381,7 @@ function AccountMenu({ viewer, tournaments, isReferee, onLogout }: {
 
       {open && (
         <div id={panelId}
-           className="absolute right-0 top-[calc(100%+10px)] w-[min(20rem,calc(100vw-2rem))] origin-top-right animate-fade-up rounded-3xl border border-line bg-surface p-2 text-slate-900 shadow-2xl">
+           className="absolute right-0 top-[calc(100%+10px)] w-[min(20rem,calc(100vw-2rem))] max-h-[calc(100dvh-5.5rem-env(safe-area-inset-top,0px))] overflow-y-auto overscroll-contain origin-top-right animate-fade-up rounded-3xl border border-line bg-surface p-2 text-slate-900 shadow-2xl">
           <div className="flex items-center gap-3 px-3 py-3">
             <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-black text-sm font-bold text-white">{initials(viewer.full_name)}</span>
             <div className="min-w-0">

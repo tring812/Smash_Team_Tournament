@@ -251,7 +251,7 @@ export function ScheduleGrid() {
       )}
 
       {selectedMatch && (
-        <div className="sticky top-2 z-20 flex flex-wrap items-center gap-3 rounded-2xl border border-primary/40 bg-surface px-4 py-3 text-sm shadow-lg">
+        <div className="sticky top-[calc(var(--atlas-nav-height)+0.5rem)] z-20 flex flex-wrap items-center gap-3 rounded-2xl border border-primary/40 bg-surface px-4 py-3 text-sm shadow-lg">
           <span className="min-w-0 flex-1">Đang chọn <strong className="font-mono">{short(selectedMatch.a)} – {short(selectedMatch.b)}</strong> ({selectedMatch.category.code} · {where(selectedMatch)}). Bấm một ô để đặt vào; ô đã có trận chờ thì hai trận đổi chỗ.</span>
           {selectedMatch.slotId && <Button variant="ghost" disabled={busy} onClick={() => void place(selectedMatch, null)}><Undo2 className="h-4 w-4" aria-hidden />Gỡ khỏi lưới</Button>}
           <Button variant="ghost" onClick={() => setSelected(null)}><X className="h-4 w-4" aria-hidden />Bỏ chọn</Button>
@@ -267,11 +267,11 @@ export function ScheduleGrid() {
       </Card>
 
       <Card>
-          <div className="max-h-[75dvh] overflow-auto">
-            <table className="w-full border-separate border-spacing-0 text-sm" style={{ minWidth: `${8 + courts.length * 11}rem` }}>
+          <div className="max-h-[75dvh] overflow-auto overscroll-x-contain">
+            <table className="w-full border-separate border-spacing-0 text-sm" style={{ minWidth: `${6 + courts.length * 11}rem` }}>
               <thead className="sticky top-0 z-10 bg-slate-50 text-xs font-bold uppercase tracking-wide text-slate-500">
                 <tr>
-                  <th scope="col" className="sticky left-0 z-20 w-32 border-b border-r border-slate-200 bg-slate-50 px-3 py-2 text-left">Khung giờ</th>
+                  <th scope="col" className="sticky left-0 z-20 w-24 sm:w-32 border-b border-r border-slate-200 bg-slate-50 px-2.5 sm:px-3 py-2 text-left">Khung giờ</th>
                   {courts.map((c) => <th key={c} scope="col" className="border-b border-r border-slate-200 px-3 py-2 text-left last:border-r-0">Sân {c}</th>)}
                 </tr>
               </thead>

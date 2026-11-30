@@ -275,7 +275,7 @@ async function reinstateEntry(pool, viewer, entryId) {
         const outOfRange = m.court !== null && m.court > m.t_courts;
         if (outOfRange || await courts.findScheduleConflict(c, m, m.court, restored.scheduled_at)) {
           await c.query(
-            `UPDATE matches SET status = 'pending', court = NULL, scheduled_at = NULL, slot_minutes = NULL,
+            `UPDATE matches SET status = 'pending', court = NULL, slot_id = NULL, scheduled_at = NULL, slot_minutes = NULL,
                     version = version + 1, updated_at = now()
               WHERE id = $1`,
             [restored.id],
