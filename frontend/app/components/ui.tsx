@@ -114,7 +114,7 @@ function ModalBase({ open, onClose, title, children, maxWidth = "max-w-md" }: {
   return (
     <div className="fixed inset-0 z-50 bg-black/60 flex items-end justify-center p-0 sm:items-center sm:p-4" onClick={onClose}>
       <div ref={box} role="dialog" aria-modal="true" aria-label={title}
-        className={`w-full ${maxWidth} bg-surface rounded-t-2xl rounded-b-none sm:rounded-xl border border-line border-t-4 border-t-primary shadow-2xl p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:p-6 max-h-[92dvh] overflow-y-auto animate-fade-up`}
+        className={`w-full ${maxWidth} bg-surface rounded-t-2xl rounded-b-none sm:rounded-xl border border-line border-t-4 border-t-primary shadow-2xl p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:p-6 max-h-[92dvh] overflow-y-auto overscroll-contain animate-fade-up`}
         onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between gap-3 mb-4">
           <h3 className="text-lg font-bold">{title}</h3>

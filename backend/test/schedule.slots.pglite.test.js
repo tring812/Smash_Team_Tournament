@@ -194,5 +194,13 @@ describe('Lưới lịch sân (PGlite)', { skip: hasPglite ? false : 'chưa cài
     assert.equal((await matchSvc.getMatch(pool, m2.id)).slotId, null);
     await courts.moveMatch(pool, ADMIN, m1.id, { court: 2, scheduledAt: new Date(at(40)).toISOString() });
     assert.equal((await matchSvc.getMatch(pool, m1.id)).slotId, made[1].id);
+    // Giảm số sân xuống 1 → trận chờ ở sân 2 được gỡ khỏi khung (xoá khung được, không mồ côi).
+    await svc.updateTournament(pool, ADMIN, legacy.id, { courts: 1 });
+    const afterReduce = await matchSvc.getMatch(pool, m1.id);
+    assert.equal(afterReduce.status, 'pending');
+    assert.equal(afterReduce.court, null);
+    assert.equal(afterReduce.slotId, null);
+    assert.equal(afterReduce.scheduledAt, null);
+    await slots.deleteSlot(pool, ADMIN, made[1].id);
   });
 });

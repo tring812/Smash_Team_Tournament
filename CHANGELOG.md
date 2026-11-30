@@ -27,6 +27,8 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
 - **Xếp lịch tự động** (hai thẻ *Vòng bảng* / *Loại trực tiếp* và `POST /tournaments/:id/schedule`): thay bằng lưới lịch sân, BTC tự xếp từng trận. Thẻ *Xếp tay từng trận* (bản trước) cũng được thay bằng lưới.
 
 ### Fixed
+- **Giao diện máy tính, iPhone và Android**: loại bỏ trễ chạm 300ms / phóng to nhầm trên toàn bộ nút, tab và liên kết; chống trượt nền khi cuộn modal/menu tài khoản trên màn hình ngang; dời thanh "Đang chọn trận" trên lưới lịch sân xuống dưới thanh điều hướng cố định và thu gọn cột giờ trên điện thoại.
+- **Giảm số sân / huỷ truất quyền trả trận về hàng chờ** cũng gỡ sạch `slot_id`, giờ dự kiến và trạng thái `scheduled` → `pending` cho các trận bị dọn sân, tránh kẹt không xoá được khung giờ trên lưới lịch.
 - **Gỡ nhân sự khỏi giải (`removeStaff`)** cũng tự động xoá phân công sân và bỏ gán các trận chưa kết thúc đang giao cho người đó (tránh chặn trọng tài khác vào trận).
 - **Đổi hình thức thi đấu sau khi đã bốc thăm**: nội dung đã chia bảng (vd 8 đội thành 4 bảng) mà chưa trận nào có điểm giờ đổi được sang *Loại trực tiếp, không chia bảng* ở **Sửa → Hình thức thi đấu** (và ngược lại). Kết quả bốc thăm cũ bị huỷ, nội dung về *nhận đăng ký* để bốc lại; có cảnh báo trước khi lưu. Đã có trận nhập điểm thì vẫn khoá (`409 CATEGORY_LOCKED`).
 - **Tạo nhánh loại trực tiếp / Nhánh thủ công** bị khoá cho tới khi mọi trận vòng bảng có kết quả (trước đây bấm được rồi mới báo *Bảng … chưa đánh xong*); dấu ★ "đội đi tiếp" chỉ hiện khi bảng đã đánh xong (trước đó thứ hạng chỉ theo thăm phụ).
