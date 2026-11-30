@@ -105,18 +105,32 @@ const schemas = {
       player2NewAthlete: z.boolean().optional(),
     })).min(1).max(256),
   }),
-  schedule: z.object({
-    stage: z.enum(['group', 'knockout']).default('group'),
+  // Lưới lịch sân: thêm khung (sau một khung / lúc startAt / nối cuối lịch), sửa khung, đặt trận vào ô.
+  createSlots: z.object({
+    afterSlotId: z.uuid().optional(),
     startAt: z.iso.datetime({ offset: true }).optional(),
-    courts: z.number().int().min(1).max(50).optional(),
-    slotMinutes: z.number().int().min(5).max(240).optional(),
-  }),
+    count: z.number().int().min(1).max(60).default(1),
+    minutes: z.number().int().min(5).max(240),
+    kind: z.enum(['play', 'break']).default('play'),
+    label: z.string().trim().max(60).nullable().optional(),
+  }).refine((o) => !(o.afterSlotId && o.startAt), { message: 'Chọn chèn sau một khung HOẶC giờ bắt đầu, không cả hai' }),
+  updateSlot: z.object({
+    startAt: z.iso.datetime({ offset: true }).optional(),
+    minutes: z.number().int().min(5).max(240).optional(),
+    kind: z.enum(['play', 'break']).optional(),
+    label: z.string().trim().max(60).nullable().optional(),
+  }).refine((o) => Object.values(o).some((v) => v !== undefined), { message: 'Không có gì để cập nhật' }),
+  placeMatch: z.object({
+    slotId: z.uuid().nullable(),
+    court: z.number().int().min(1).max(50).optional(),
+  }).refine((o) => o.slotId === null || o.court !== undefined, { message: 'Chọn sân' }),
   disqualify: z.object({ reason }),
   disqualifyAthlete: z.discriminatedUnion('scope', [
     z.object({ scope: z.literal('category'), categoryId: z.uuid(), reason }),
     z.object({ scope: z.literal('tournament'), reason }),
   ]),
   swap: z.object({ entryA: z.uuid(), entryB: z.uuid() }),
+  renameGroup: z.object({ name: z.string().trim().min(1).max(20) }),
   updateEntry: z.object({
     player1Name: name(120),
     player2Name: name(120).nullable().optional(),
@@ -158,6 +172,10 @@ const schemas = {
       maxPoints: z.number().int().min(5).max(60),
       gamesToWin: z.number().int().min(1).max(3),
     })).max(9),
+  }),
+  // Nhánh thủ công: các cặp vòng đầu theo thứ tự trên nhánh, null = miễn đấu. Bỏ trống = xếp tự động theo bảng.
+  knockout: z.object({
+    pairs: z.array(z.tuple([z.uuid().nullable(), z.uuid().nullable()])).min(1).max(32).optional(),
   }),
   draw: z.object({
     // Bảng có sẵn (từ file / lễ bốc thăm). Bỏ trống = bốc thăm ngẫu nhiên.

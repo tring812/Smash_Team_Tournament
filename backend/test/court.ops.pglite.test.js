@@ -235,17 +235,6 @@ describe('Điều phối sân (PGlite)', { skip: hasPglite ? false : 'chưa cài
     for (const a of ['call_match', 'uncall_match', 'move_match', 'court_referee']) assert.ok(actions.includes(a), a);
   });
 
-  test('xếp lịch lại không đụng trận đã gọi vào sân', async () => {
-    const m = (await board()).queue.find((q) => !q.busyWith.length).match;
-    await courts.callMatch(pool, ADMIN, m.id, { court: 3 });
-    const before = await matchSvc.getMatch(pool, m.id);
-    await svc.scheduleTournament(pool, ADMIN, t.id, { stage: 'group', startAt: future(3) });
-    const after = await matchSvc.getMatch(pool, m.id);
-    assert.equal(after.court, 3);
-    assert.equal(after.scheduledAt.toString(), before.scheduledAt.toString());
-    assert.ok(after.calledAt);
-  });
-
   test('người ngoài BTC không xem/điều phối được', async () => {
     await rejectsWith(courts.courtBoard(pool, REF, t.id), 403);
     const m = (await matchesOf()).find((x) => x.status === 'scheduled' && !x.calledAt);

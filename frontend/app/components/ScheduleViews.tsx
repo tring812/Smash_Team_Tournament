@@ -4,7 +4,11 @@ import { CalendarClock, Check, Clock, LayoutGrid, MapPin, Table2 } from "lucide-
 import type { ComponentType } from "react";
 import { fmtTime } from "../lib/api";
 import type { Match, Side } from "../lib/types";
-import { MatchCard, StatusBadge, matchTitle } from "./MatchViews";
+import type { Projection } from "../lib/projection";
+import { EtaNote, MatchCard, StatusBadge, matchTitle } from "./MatchViews";
+
+/** Giờ dự kiến theo diễn biến thực tế (lib/projection), theo id trận. */
+type Eta = Map<string, Projection> | undefined;
 import { DqBadge, EmptyState } from "./ui";
 
 export type ScheduleView = "time" | "court" | "table";
@@ -58,7 +62,7 @@ function Unscheduled({ matches }: { matches: Match[] }) {
 }
 
 /** Theo giờ: mỗi khung giờ một hàng thẻ trận. */
-export function TimeView({ matches }: { matches: Match[] }) {
+export function TimeView({ matches, eta }: { matches: Match[]; eta?: Eta }) {
   const slots = groupBySlot(matches);
   if (!matches.length) return <div className="atlas-empty"><EmptyState icon={<CalendarClock className="w-10 h-10" />} title="Chưa có trận nào" /></div>;
   return (
@@ -71,7 +75,7 @@ export function TimeView({ matches }: { matches: Match[] }) {
               <span className="h-px flex-1 bg-(--atlas-line)" aria-hidden />
             </h3>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {[...ms].sort((a, b) => (a.court ?? 99) - (b.court ?? 99)).map((m) => <MatchCard key={m.id} m={m} />)}
+              {[...ms].sort((a, b) => (a.court ?? 99) - (b.court ?? 99)).map((m) => <MatchCard key={m.id} m={m} eta={eta?.get(m.id)} />)}
             </div>
           </li>
         ))}
@@ -82,7 +86,7 @@ export function TimeView({ matches }: { matches: Match[] }) {
 }
 
 /** Theo sân: cột = sân, hàng = khung giờ — đọc như bảng phân sân dán tại nhà thi đấu. */
-export function CourtView({ matches, courts }: { matches: Match[]; courts: number }) {
+export function CourtView({ matches, courts, eta }: { matches: Match[]; courts: number; eta?: Eta }) {
   const slots = groupBySlot(matches);
   const maxCourt = Math.max(courts, ...matches.map((m) => m.court ?? 0));
   const cols = Array.from({ length: maxCourt }, (_, i) => i + 1);
@@ -113,7 +117,7 @@ export function CourtView({ matches, courts }: { matches: Match[]; courts: numbe
                   const m = ms.find((x) => x.court === c);
                   return (
                     <td key={c} className="align-top">
-                      {m ? <MatchCard m={m} /> : <div className="h-full min-h-20 rounded-2xl border border-dashed border-(--atlas-control-line)" aria-label="Sân trống" />}
+                      {m ? <MatchCard m={m} eta={eta?.get(m.id)} /> : <div className="h-full min-h-20 rounded-2xl border border-dashed border-(--atlas-control-line)" aria-label="Sân trống" />}
                     </td>
                   );
                 })}
@@ -139,7 +143,7 @@ function Team({ m, side }: { m: Match; side: "a" | "b" }) {
 }
 
 /** Dạng bảng: mọi trận (vòng bảng + loại trực tiếp); màn hẹp chuyển sang thẻ. */
-export function AllMatchesTable({ matches }: { matches: Match[] }) {
+export function AllMatchesTable({ matches, eta }: { matches: Match[]; eta?: Eta }) {
   if (!matches.length) return <div className="atlas-empty"><EmptyState icon={<Table2 className="w-10 h-10" />} title="Chưa có trận nào" /></div>;
   // Trận chưa xếp lịch xuống cuối. So chuỗi ISO bằng < / > (localeCompare xếp ký tự đặc biệt trước chữ số).
   const rows = [...matches].sort((a, b) => {
@@ -165,7 +169,8 @@ export function AllMatchesTable({ matches }: { matches: Match[] }) {
           <tbody>
             {rows.map((m) => (
               <tr key={m.id} className={`border-t border-slate-100 ${m.status === "live" ? "bg-red-50/60" : ""}`}>
-                <td className="tabular whitespace-nowrap px-4 py-3 font-semibold text-slate-900">{m.scheduledAt ? fmtTime(m.scheduledAt) : "—"}</td>
+                <td className="tabular whitespace-nowrap px-4 py-3 font-semibold text-slate-900">{m.scheduledAt ? fmtTime(m.scheduledAt) : "—"}
+                  <span className="block text-xs"><EtaNote m={m} eta={eta?.get(m.id)} /></span></td>
                 <td className="whitespace-nowrap py-3 pr-3">{m.court ? <span className="inline-flex items-center whitespace-nowrap rounded-full bg-surface-2 px-2.5 py-0.5 text-xs font-bold text-fg">Sân {m.court}</span> : <span className="text-slate-400">—</span>}</td>
                 <td className="py-3 pr-3 text-xs text-slate-500">{matchTitle(m)}</td>
                 <td className="py-3 pr-3"><Team m={m} side="a" /></td>
@@ -187,7 +192,8 @@ export function AllMatchesTable({ matches }: { matches: Match[] }) {
             <div className="space-y-1 text-sm"><div><Team m={m} side="a" /></div><div><Team m={m} side="b" /></div></div>
             <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-100 pt-3 text-xs">
               <div><dt className="text-slate-500">Sân</dt><dd className="font-bold text-slate-900">{m.court ?? "—"}</dd></div>
-              <div><dt className="text-slate-500">Giờ</dt><dd className="tabular font-bold text-slate-900">{m.scheduledAt ? fmtTime(m.scheduledAt) : "—"}</dd></div>
+              <div><dt className="text-slate-500">Giờ</dt><dd className="tabular font-bold text-slate-900">{m.scheduledAt ? fmtTime(m.scheduledAt) : "—"}
+                <span className="block text-[11px]"><EtaNote m={m} eta={eta?.get(m.id)} /></span></dd></div>
               <div><dt className="text-slate-500">Tỉ số</dt><dd className="tabular font-bold text-slate-900">{scoreLine(m) || "—"}</dd></div>
             </dl>
           </li>

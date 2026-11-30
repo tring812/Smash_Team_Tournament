@@ -112,33 +112,6 @@ describe('tournament service (real Postgres)', { skip }, () => {
     await rejectsWith(entrySvc.addEntries(pool, ADMIN, ms.id, [{ player1Name: 'Muộn' }]), 409, 'ALREADY_DRAWN');
   });
 
-  test('schedule never puts the same player on two courts at once, across categories', async () => {
-    const xd = await categorySvc.createCategory(pool, ADMIN, t.id, { code: 'XD', name: 'Đôi nam nữ', isDoubles: true, groupCount: 1, advancePerGroup: 2 });
-    // An và Bình cũng đánh Đơn nam (khớp theo tên chuẩn hoá, kể cả khác hoa/thường & khoảng trắng).
-    await entrySvc.addEntries(pool, ADMIN, xd.id, [
-      { player1Name: 'an', player2Name: 'Chi', rating: 1200 },
-      { player1Name: '  Bình ', player2Name: 'Dung', rating: 1100 },
-      { player1Name: 'Khoa', player2Name: 'Linh', rating: 1000 },
-      { player1Name: 'Mạnh', player2Name: 'Ngọc', rating: 900 },
-    ]);
-    await svc.drawGroups(pool, ADMIN, xd.id);
-    const out = await svc.scheduleTournament(pool, ADMIN, t.id);
-    assert.equal(out.scheduled, 18);
-    const all = await matchSvc.listMatches(pool, t.id);
-    const slotPeople = new Map();
-    for (const m of all) {
-      assert.ok(m.court >= 1 && m.court <= 3);
-      const people = [m.a.name, m.b.name].flatMap((n) => n.split(' / ')).map((n) => n.trim().toLowerCase());
-      const k = m.scheduledAt;
-      const set = slotPeople.get(k) ?? new Set();
-      for (const p of people) {
-        assert.ok(!set.has(p), `${p} double-booked at ${k}`);
-        set.add(p);
-      }
-      slotPeople.set(k, set);
-    }
-  });
-
   test('referee scoring: authz, validation, optimistic locking', async () => {
     await svc.updateTournament(pool, ADMIN, t.id, { status: 'published' });
     const [pending] = await matchSvc.listMatches(pool, t.id, { categoryId: ms.id });

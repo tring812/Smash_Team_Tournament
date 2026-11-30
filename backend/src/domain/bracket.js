@@ -125,6 +125,41 @@ function buildBracket(seeds) {
  * Tên vòng hiển thị.
  * @param {number} round @param {number} totalRounds @returns {string}
  */
+/**
+ * Nhánh THỦ CÔNG: BTC nhập các cặp vòng đầu theo đúng thứ tự trên nhánh (cặp 1 và 2 → trận 1 vòng sau…).
+ * `null` = ô miễn đấu, đội còn lại đi thẳng. Cùng dạng kết quả với buildBracket.
+ * @param {[string|null, string|null][]} pairs số cặp là luỹ thừa của 2 (1 = chỉ có chung kết)
+ */
+function bracketFromPairs(pairs) {
+  const size = pairs.length;
+  if (size < 1 || (size & (size - 1)) !== 0) throw new RangeError('Số trận vòng đầu phải là 1, 2, 4, 8, 16 hoặc 32 (luỹ thừa của 2)');
+  const seen = new Set();
+  pairs.forEach(([a, b], i) => {
+    if (a === null && b === null) throw new RangeError(`Trận ${i + 1} chưa có đội nào`);
+    for (const id of [a, b]) {
+      if (id === null) continue;
+      if (seen.has(id)) throw new RangeError(`Một đội được xếp 2 lần (trận ${i + 1})`);
+      seen.add(id);
+    }
+  });
+  if (seen.size < 2) throw new RangeError('Cần ít nhất 2 đội vào vòng loại trực tiếp');
+  const rounds = Math.log2(size) + 1;
+  const out = [];
+  for (let r = 1; r <= rounds; r += 1) {
+    const count = size / 2 ** (r - 1);
+    for (let p = 0; p < count; p += 1) {
+      const next = r < rounds ? { round: r + 1, position: Math.floor(p / 2), slot: /** @type {'a'|'b'} */ (p % 2 === 0 ? 'a' : 'b') } : null;
+      if (r === 1) {
+        const [a, b] = pairs[p];
+        out.push({ round: r, position: p, a, b, bye: a === null || b === null, next });
+      } else {
+        out.push({ round: r, position: p, a: null, b: null, bye: false, next });
+      }
+    }
+  }
+  return out;
+}
+
 function roundLabel(round, totalRounds) {
   const left = totalRounds - round;
   if (left === 0) return 'Chung kết';
@@ -133,4 +168,4 @@ function roundLabel(round, totalRounds) {
   return `Vòng 1/${2 ** left}`;
 }
 
-module.exports = { seedOrder, seedsFromGroups, buildBracket, roundLabel };
+module.exports = { seedOrder, seedsFromGroups, buildBracket, bracketFromPairs, roundLabel };

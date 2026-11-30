@@ -80,10 +80,6 @@ module.exports = function registerTournamentsRoutes(api, { pool, id, me, touch }
   api.post('/tournaments/:id/categories', auth.requireAuth, async (req, res) => {
     res.status(201).json(await categorySvc.createCategory(pool, me(req), id(req.params.id), schemas.createCategory.parse(req.body)));
   });
-  api.post('/tournaments/:id/schedule', auth.requireAuth, async (req, res) => {
-    touch(res, req.params.id);
-    res.json(await svc.scheduleTournament(pool, me(req), id(req.params.id), schemas.schedule.parse(req.body ?? {})));
-  });
   api.get('/tournaments/:id/events', auth.requireAuth, async (req, res) => {
     res.json(await svc.listEvents(pool, me(req), id(req.params.id)));
   });

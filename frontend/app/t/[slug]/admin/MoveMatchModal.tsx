@@ -1,24 +1,16 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { api, vnLocalToIso } from "../../../lib/api";
-import type { Match } from "../../../lib/types";
-import { Button, Field, Modal, Notice, Select } from "../../../components/ui";
+import { api, fmtTime } from "../../../lib/api";
+import { usePoll } from "../../../lib/usePoll";
+import type { Match, ScheduleSlot } from "../../../lib/types";
+import { Button, Modal, Notice, Select } from "../../../components/ui";
 import { matchTitle } from "../../../components/MatchViews";
 import { useAdmin } from "./AdminContext";
 
-/** ISO → "YYYY-MM-DDTHH:mm" giờ Việt Nam cho input datetime-local. */
-function isoToVnLocal(iso: string | null): string {
-  if (!iso) return "";
-  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-  }).formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
-  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
-}
-
 /**
- * Dời MỘT trận: đổi sân và/hoặc giờ dự kiến (server chặn trùng sân / trùng VĐV trong cùng khung giờ).
- * Trận đang ở sân (đang đánh / đã gọi) chỉ đổi được sân — "chuyển sân".
+ * Dời MỘT trận: trận chờ → chọn ô trên lưới lịch sân (khung giờ + sân, `PUT /matches/:id/placement`; ô đã có trận chờ
+ * thì hai trận đổi chỗ). Trận đang ở sân (đang đánh / đã gọi) chỉ đổi được sân — "chuyển sân" (`PATCH /matches/:id`).
  */
 export function MoveMatchModal({ match, courts, busyCourts = [], onClose, onDone }: {
   match: Match | null; courts: number;
@@ -37,20 +29,23 @@ export function MoveMatchModal({ match, courts, busyCourts = [], onClose, onDone
     const free = Array.from({ length: courts }, (_, i) => i + 1).find((n) => n !== match.court && !busyCourts.includes(n));
     return free ? String(free) : "";
   });
-  const [at, setAt] = useState<string>(isoToVnLocal(match?.scheduledAt ?? null));
+  const [slotId, setSlotId] = useState<string>(match?.slotId ?? "");
+  const slots = usePoll((sig) => (match && !onCourt
+    ? api<ScheduleSlot[]>(`/tournaments/${match.tournamentId}/slots`, { signal: sig }) : Promise.resolve([] as ScheduleSlot[])), [match?.id, onCourt], 60_000);
   const [err, setErr] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!match) return;
-    const body: { court: number | null; scheduledAt?: string | null } = { court: court ? Number(court) : null };
-    if (!onCourt) body.scheduledAt = at ? vnLocalToIso(at) : null;
+    if (!onCourt && slotId && !court) { setErr("Chọn sân"); return; }
     // Lỗi (trùng sân / trùng VĐV) hiện NGAY TRONG hộp thoại, giữ nguyên lựa chọn để sửa.
     setSaving(true);
     setErr(null);
     try {
-      const moved = await api<Match>(`/matches/${match.id}`, { method: "PATCH", body });
+      const moved = onCourt
+        ? await api<Match>(`/matches/${match.id}`, { method: "PATCH", body: { court: Number(court) } })
+        : await api<Match>(`/matches/${match.id}/placement`, { method: "PUT", body: slotId ? { slotId, court: Number(court) } : { slotId: null } });
       await act(async () => moved, onCourt ? `Đã chuyển sang sân ${court}` : "Đã dời trận", onDone ? { local: onDone } : undefined);
       onClose();
     } catch (e) {
@@ -85,8 +80,15 @@ export function MoveMatchModal({ match, courts, busyCourts = [], onClose, onDone
           {onCourt ? (
             <p className="text-xs text-slate-500">Trận đang ở sân: chỉ chuyển sân (sân mới phải đang trống), điểm số giữ nguyên.</p>
           ) : (
-            <Field label="Giờ dự kiến" type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)}
-              hint="Bỏ trống = chưa xếp giờ. Không cho trùng sân hoặc trùng VĐV trong cùng khung giờ." />
+            <>
+              <Select label="Khung giờ (lưới lịch sân)" value={slotId} onChange={(e) => setSlotId(e.target.value)}>
+                <option value="">— Chưa xếp (gỡ khỏi lưới) —</option>
+                {(slots.data ?? []).filter((x) => x.kind === "play").map((x) => (
+                  <option key={x.id} value={x.id}>{fmtTime(x.startsAt)} · {x.minutes} phút{x.label ? ` · ${x.label}` : ""}</option>
+                ))}
+              </Select>
+              <p className="text-xs text-slate-500">Ô đã có trận chờ thì hai trận đổi chỗ. Không cho VĐV đánh 2 sân trong cùng khung. Thêm / sửa khung ở trang Xếp lịch sân.</p>
+            </>
           )}
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={onClose}>Huỷ</Button>

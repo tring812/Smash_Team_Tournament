@@ -357,9 +357,13 @@ async function moveMatch(pool, viewer, matchId, input) {
     }
     // Trận chờ: có giờ → 'scheduled', bỏ giờ → về 'pending'. Trận đang đánh giữ nguyên trạng thái.
     const status = m.status === 'live' ? 'live' : at ? 'scheduled' : 'pending';
+    // Lưới lịch sân: đổi giờ → trận về khung bắt đầu đúng giờ đó (nếu có), không thì ra khỏi lưới.
     await c.query(
       `UPDATE matches SET court = $2, scheduled_at = $3,
               slot_minutes = CASE WHEN $3::timestamptz IS NULL THEN NULL ELSE slot_minutes END,
+              slot_id = CASE WHEN $3::timestamptz IS NOT DISTINCT FROM scheduled_at THEN slot_id
+                ELSE (SELECT s.id FROM schedule_slots s WHERE s.tournament_id = matches.tournament_id
+                         AND s.starts_at = $3::timestamptz AND s.kind = 'play') END,
               status = $4, version = version + 1, updated_at = now() WHERE id = $1`,
       [m.id, court, at, status],
     );
