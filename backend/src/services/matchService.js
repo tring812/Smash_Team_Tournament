@@ -11,7 +11,7 @@ const { effectiveRules } = require('../domain/roundRules');
 const { notFound, forbidden, conflict, unprocessable } = require('../errors');
 const rallies = require('./rallyStore');
 const { withTx, roleIn, requireOrganizer, logEvent, groupStandings, FINAL_STATUSES } = require('./tournamentService');
-const { playersOfEntry } = require('./shared');
+const { playersOfEntry, entryCode } = require('./shared');
 const { loadCategory } = require('./categoryService');
 
 /** @typedef {import('./tournamentService').Pool} Pool */
@@ -438,9 +438,11 @@ async function assignReferee(pool, viewer, matchId, refereeUserId) {
 const matchSelectFrom = (source) => `
   SELECT m.id, m.tournament_id, m.category_id, cat.code AS category_code, cat.name AS category_name,
          m.stage, g.name AS group_name, m.round, m.position, m.is_third_place, m.status, m.games, m.court, m.scheduled_at, m.called_at,
+         m.slot_id, m.planned_court, m.slot_minutes,
          m.version, m.updated_at, m.referee_user_id, ru.full_name AS referee_name,
          cr.user_id AS court_referee_id, cru.full_name AS court_referee_name,
          m.entry_a_id, m.entry_b_id, m.winner_entry_id,
+         ga.name AS a_group, gma.position AS a_pos, gb.name AS b_group, gmb.position AS b_pos,
          ea.player1_name AS a_p1, ea.player2_name AS a_p2, ea.club AS a_club, ea.disqualified_at IS NOT NULL AS a_dq,
          eb.player1_name AS b_p1, eb.player2_name AS b_p2, eb.club AS b_club, eb.disqualified_at IS NOT NULL AS b_dq,
          ea.player1_athlete_id AS a_p1_aid, ea.player2_athlete_id AS a_p2_aid,
@@ -453,6 +455,10 @@ const matchSelectFrom = (source) => `
     LEFT JOIN groups g ON g.id = m.group_id
     LEFT JOIN entries ea ON ea.id = m.entry_a_id
     LEFT JOIN entries eb ON eb.id = m.entry_b_id
+    LEFT JOIN group_members gma ON gma.entry_id = m.entry_a_id
+    LEFT JOIN groups ga ON ga.id = gma.group_id
+    LEFT JOIN group_members gmb ON gmb.entry_id = m.entry_b_id
+    LEFT JOIN groups gb ON gb.id = gmb.group_id
     LEFT JOIN users ru ON ru.id = m.referee_user_id
     LEFT JOIN court_referees cr ON cr.tournament_id = m.tournament_id AND cr.court = m.court
     LEFT JOIN users cru ON cru.id = cr.user_id`;
@@ -477,6 +483,10 @@ function presentMatch(r) {
     games: r.games,
     court: r.court,
     scheduledAt: r.scheduled_at,
+    // Ô trên lưới lịch sân: khung + sân dự kiến (trận đã gọi sang sân khác vẫn giữ ô cũ).
+    slotId: r.slot_id ?? null,
+    plannedCourt: r.called_at ? r.planned_court ?? r.court : r.court,
+    slotMinutes: r.slot_minutes ?? null,
     // Đã gọi vào sân nhưng chưa có điểm (status vẫn pending/scheduled).
     calledAt: ['pending', 'scheduled'].includes(r.status) ? r.called_at ?? null : null,
     // Lúc trận được gọi vào sân (giữ cả khi đang đánh) → BTC biết sân đã chiếm bao lâu.
@@ -487,10 +497,12 @@ function presentMatch(r) {
     courtReferee: r.court_referee_id ? { id: r.court_referee_id, name: r.court_referee_name } : null,
     a: r.entry_a_id ? {
       id: r.entry_a_id, name: label(r.a_p1, r.a_p2), club: r.a_club, disqualified: Boolean(r.a_dq),
+      code: entryCode(r.category_code, r.a_group, r.a_pos),
       players: playersOfEntry(r.a_p1, r.a_p1_aid, r.a_p2, r.a_p2_aid),
     } : null,
     b: r.entry_b_id ? {
       id: r.entry_b_id, name: label(r.b_p1, r.b_p2), club: r.b_club, disqualified: Boolean(r.b_dq),
+      code: entryCode(r.category_code, r.b_group, r.b_pos),
       players: playersOfEntry(r.b_p1, r.b_p1_aid, r.b_p2, r.b_p2_aid),
     } : null,
     winner: r.winner_entry_id ? (r.winner_entry_id === r.entry_a_id ? 'a' : 'b') : null,

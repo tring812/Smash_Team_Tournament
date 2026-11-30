@@ -81,12 +81,6 @@ describe('Tranh hạng Ba–Tư (PGlite)', { skip: hasPglite ? false : 'chưa c�
     assert.equal(final.isThirdPlace, false);
     assert.deepEqual(bronze.rules, semis[0].rules);
     assert.notDeepEqual(bronze.rules, final.rules);
-    const startsAt = future(5);
-    const scheduled = await tournaments.scheduleTournament(pool, ADMIN, t.id, { stage: 'knockout', startAt: startsAt, slotMinutes: 20 });
-    assert.equal(scheduled.scheduled, 4);
-    for (const medal of [final.id, bronze.id]) {
-      assert.ok(+new Date((await matches.getMatch(pool, medal)).scheduledAt) >= +new Date(startsAt) + 40 * 60_000);
-    }
     await assert.rejects(courts.callMatch(pool, ADMIN, bronze.id, { court: 1 }), pastCode('MISSING_ENTRY'));
     const first = await finish(semis[0].id, [[15, 8]]);
     assert.deepEqual(new Set(first.changed_match_ids), new Set([semis[0].id, final.id, bronze.id]));

@@ -4,7 +4,6 @@ const assert = require('node:assert/strict');
 
 const { BWF_RULES, gameState, evaluateMatch } = require('../src/domain/scoring');
 const { snakeDraw, roundRobin, groupName } = require('../src/domain/draw');
-const { scheduleMatches, countNoRest } = require('../src/domain/schedule');
 const { computeStandings } = require('../src/domain/standings');
 const { seedOrder, seedsFromGroups, buildBracket, roundLabel } = require('../src/domain/bracket');
 
@@ -98,56 +97,6 @@ describe('draw', () => {
       }
     });
   }
-});
-
-describe('schedule.countNoRest', () => {
-  test('đếm mỗi lần một VĐV đánh 2 khung liền nhau', () => {
-    const ms = [
-      { id: 'm1', participants: ['an', 'binh'] },
-      { id: 'm2', participants: ['an', 'chi'] },
-      { id: 'm3', participants: ['binh', 'dung'] },
-      { id: 'm4', participants: ['an', 'dung'] },
-    ];
-    const slots = [{ id: 'm1', slot: 0 }, { id: 'm2', slot: 1 }, { id: 'm3', slot: 2 }, { id: 'm4', slot: 3 }];
-    // Khung: m1=0, m2=1, m3=2, m4=3 → an: 0,1,3 (1 lượt) · binh: 0,2 (0) · chi: 1 · dung: 2,3 (1 lượt)
-    assert.equal(countNoRest(ms, slots), 2);
-    assert.equal(countNoRest(ms, []), 0);
-  });
-});
-
-describe('schedule', () => {
-  const start = new Date('2026-12-05T01:00:00Z');
-  test('never books a player on two courts in the same slot (cross-category)', () => {
-    const ms = [
-      { id: 'm1', participants: ['an', 'binh'], priority: 1 },
-      { id: 'm2', participants: ['an', 'chi'], priority: 2 }, // An cũng đánh nội dung khác
-      { id: 'm3', participants: ['dung', 'em'], priority: 3 },
-    ];
-    const s = scheduleMatches(ms, { courts: 3, startAt: start, slotMinutes: 30 });
-    const slotOf = Object.fromEntries(s.map((x) => [x.id, x.slot]));
-    assert.notEqual(slotOf.m1, slotOf.m2);
-    assert.equal(slotOf.m3, 0);
-  });
-  test('prefers a rest slot between a player\'s consecutive matches when possible', () => {
-    const ms = [
-      { id: 'm1', participants: ['a', 'b'], priority: 1 },
-      { id: 'm2', participants: ['a', 'c'], priority: 2 },
-      { id: 'm3', participants: ['d', 'e'], priority: 3 },
-      { id: 'm4', participants: ['f', 'g'], priority: 4 },
-    ];
-    const s = scheduleMatches(ms, { courts: 1, startAt: start, slotMinutes: 30 });
-    const order = s.sort((x, y) => x.slot - y.slot).map((x) => x.id);
-    assert.equal(order[0], 'm1');
-    assert.notEqual(order[1], 'm2');
-  });
-  test('computes start times from slot index', () => {
-    const s = scheduleMatches([{ id: 'a', participants: ['x'], priority: 0 }, { id: 'b', participants: ['x'], priority: 1 }],
-      { courts: 2, startAt: start, slotMinutes: 25 });
-    assert.equal(s[1].startsAt.toISOString(), '2026-12-05T01:25:00.000Z');
-  });
-  test('rejects nonsensical court counts', () => {
-    assert.throws(() => scheduleMatches([], { courts: 0, startAt: start, slotMinutes: 30 }), RangeError);
-  });
 });
 
 describe('standings', () => {

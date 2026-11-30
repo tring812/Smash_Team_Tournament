@@ -47,4 +47,13 @@ function playersOfEntry(p1, p1Aid, p2, p2Aid) {
 /** @param {any} e entries row */
 const entryPlayers = (e) => (e ? playersOfEntry(e.player1_name, e.player1_athlete_id, e.player2_name, e.player2_athlete_id) : []);
 
-module.exports = { STARTED_SQL, DISQUALIFIABLE_ENTRY_SQL, insertRoundRobin, playersOfEntry, entryPlayers };
+/**
+ * Mã đội theo nội dung: "<mã nội dung>-<bảng><vị trí trong bảng>", vd MS-A1. Chưa chia bảng → null.
+ * BTC dùng mã này để tìm cặp đấu khi xếp sân tay.
+ * @param {string} catCode @param {string|null} groupName @param {number|null} position
+ */
+function entryCode(catCode, groupName, position) {
+  return groupName && position ? `${catCode}-${groupName}${position}` : null;
+}
+
+module.exports = { STARTED_SQL, DISQUALIFIABLE_ENTRY_SQL, insertRoundRobin, playersOfEntry, entryPlayers, entryCode };

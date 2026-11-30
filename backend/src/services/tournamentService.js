@@ -17,11 +17,10 @@
 
 const crypto = require('node:crypto');
 const { randomDraw, partitionKey, shuffle } = require('../domain/draw');
-const { scheduleMatches, countNoRest } = require('../domain/schedule');
 const { computeStandings } = require('../domain/standings');
 const { seedsFromGroups, buildBracket, bracketFromPairs } = require('../domain/bracket');
 const { notFound, forbidden, conflict, unprocessable } = require('../errors');
-const { STARTED_SQL, insertRoundRobin, entryPlayers } = require('./shared');
+const { STARTED_SQL, insertRoundRobin, entryPlayers, entryCode } = require('./shared');
 
 /** @typedef {{ id: string, full_name: string, role: string }} Viewer */
 /** @typedef {{ query: (text: string, params?: unknown[]) => Promise<{ rows: any[], rowCount: number|null }> }} Queryable */
@@ -424,8 +423,9 @@ async function drawGroups(pool, viewer, categoryId, opts = {}) {
         'INSERT INTO groups (category_id, name, sort_order) VALUES ($1, $2, $3) RETURNING id',
         [categoryId, g.name, idx],
       );
-      for (const eid of g.entryIds) {
-        await c.query('INSERT INTO group_members (group_id, entry_id) VALUES ($1, $2)', [rows[0].id, eid]);
+      // Vị trí trong bảng (1, 2…) theo thứ tự BTC xếp → mã đội "<nội dung>-<bảng><vị trí>".
+      for (const [pos, eid] of g.entryIds.entries()) {
+        await c.query('INSERT INTO group_members (group_id, entry_id, position) VALUES ($1, $2, $3)', [rows[0].id, eid, pos + 1]);
       }
       matchCount += await insertRoundRobin(c, cat, rows[0].id, g.entryIds);
     }
@@ -440,162 +440,6 @@ async function drawGroups(pool, viewer, categoryId, opts = {}) {
       groups: result.groups.map((g) => ({ name: g.name, size: g.entryIds.length })),
       matchCount,
     };
-  });
-}
-
-/**
- * Xếp sân & giờ cho các trận chưa đánh của MỘT giai đoạn trong toàn giải (chống trùng VĐV giữa các nội dung).
- *  - 'group': bỏ trống startAt = giờ khai mạc.
- *  - 'knockout': BẮT BUỘC startAt (vòng loại trực tiếp có thể khác ngày); xếp cả nhánh một lần, kể cả trận
- *    chưa biết đội — trận vòng sau bắt đầu sau khi các trận dẫn vào xong + nghỉ 1 khung.
- * Không cho giờ bắt đầu trong quá khứ; sân/VĐV đang có trận 'live' bị chặn ở khung đầu tiên.
- * courts/slotMinutes: ghi đè cho lần xếp này (vd ngày đánh nhánh thuê ít sân hơn), không đổi cấu hình giải.
- *
- * @param {Pool} pool @param {Viewer} viewer @param {string} tid
- * @param {{ stage?: 'group'|'knockout', startAt?: string, courts?: number, slotMinutes?: number, now?: Date }} [opts]
- */
-async function scheduleTournament(pool, viewer, tid, opts = {}) {
-  return withTx(pool, async (c) => {
-    await requireOrganizer(c, tid, viewer);
-    const t = (await c.query('SELECT * FROM tournaments WHERE id = $1 FOR UPDATE', [tid])).rows[0];
-    if (!t) throw notFound('Không tìm thấy giải');
-    const stage = opts.stage ?? 'group';
-    if (stage === 'knockout' && !opts.startAt) throw unprocessable('Vòng loại trực tiếp: hãy chọn ngày giờ bắt đầu');
-    const now = opts.now ?? new Date();
-    const startAt = new Date(opts.startAt ?? t.starts_at);
-    if (startAt.getTime() < now.getTime() - 60_000) {
-      throw unprocessable(opts.startAt ? 'Giờ bắt đầu đã qua' : 'Giờ khai mạc đã qua — hãy chọn giờ bắt đầu');
-    }
-    const courts = opts.courts ?? t.courts;
-    if (courts > t.courts) throw unprocessable(`Số sân xếp lịch không được vượt quá ${t.courts} sân của giải`);
-    const slotMinutes = opts.slotMinutes ?? t.slot_minutes;
-
-    const PLAYERS = `ea.player1_athlete_id AS a1a, ea.player1_user_id AS a1u, ea.player1_name AS a1n,
-                     ea.player2_athlete_id AS a2a, ea.player2_user_id AS a2u, ea.player2_name AS a2n,
-                     eb.player1_athlete_id AS b1a, eb.player1_user_id AS b1u, eb.player1_name AS b1n,
-                     eb.player2_athlete_id AS b2a, eb.player2_user_id AS b2u, eb.player2_name AS b2n`;
-    const people = (r) => [participantKey(r.a1a, r.a1u, r.a1n), participantKey(r.a2a, r.a2u, r.a2n),
-      participantKey(r.b1a, r.b1u, r.b1n), participantKey(r.b2a, r.b2u, r.b2n)].filter(Boolean);
-
-    const { rows } = await c.query(
-      `SELECT m.id, m.round, m.position, g.sort_order AS group_order, ${PLAYERS}
-         FROM matches m
-         LEFT JOIN entries ea ON ea.id = m.entry_a_id
-         LEFT JOIN entries eb ON eb.id = m.entry_b_id
-         LEFT JOIN groups g ON g.id = m.group_id
-        WHERE m.tournament_id = $1 AND m.stage = $2 AND m.status IN ('pending', 'scheduled') AND m.games = '[]'::jsonb
-          AND m.called_at IS NULL
-          AND ($2 = 'knockout' OR (m.entry_a_id IS NOT NULL AND m.entry_b_id IS NOT NULL))
-        FOR UPDATE OF m`,
-      [tid, stage],
-    );
-    if (!rows.length) throw unprocessable(stage === 'group' ? 'Không còn trận vòng bảng nào cần xếp' : 'Chưa có trận loại trực tiếp nào cần xếp');
-
-    const scheduledIds = rows.map((r) => r.id);
-    const scheduledSet = new Set(scheduledIds);
-    /** @type {Map<string, string[]>} */
-    const feeders = new Map();
-    /** @type {Map<string, number>} */
-    const minSlotById = new Map();
-    if (stage === 'knockout') {
-      const { rows: ko } = await c.query(
-        `SELECT id, status, called_at, scheduled_at, slot_minutes, next_match_id, loser_next_match_id
-           FROM matches WHERE tournament_id = $1 AND stage = 'knockout'
-          AND (next_match_id IS NOT NULL OR loser_next_match_id IS NOT NULL)`, [tid],
-      );
-      const liveCutoff = now.getTime() + slotMinutes * 60_000;
-      const slotMs = slotMinutes * 60_000;
-      for (const k of ko) {
-        let reqSlot = null;
-        if (!scheduledSet.has(k.id) && ['pending', 'scheduled', 'live'].includes(k.status)) {
-          if ((k.status === 'live' || k.called_at) && startAt.getTime() < liveCutoff) {
-            reqSlot = 2;
-          } else if (!k.called_at && k.scheduled_at) {
-            const kStart = new Date(k.scheduled_at).getTime();
-            const kDur = (k.slot_minutes ?? t.slot_minutes) * 60_000;
-            const needed = Math.ceil((kStart + kDur + slotMs - startAt.getTime()) / slotMs);
-            if (needed > 0) reqSlot = needed;
-          }
-        }
-        for (const target of [k.next_match_id, k.loser_next_match_id].filter(Boolean)) {
-          feeders.set(target, [...(feeders.get(target) ?? []), k.id]);
-          if (reqSlot !== null) {
-            minSlotById.set(target, Math.max(minSlotById.get(target) ?? 0, reqSlot));
-          }
-        }
-      }
-    }
-
-    // Trận đang đánh: nếu lịch mới bắt đầu trước khi trận đó kịp xong (1 khung), chặn sân & VĐV của nó ở khung đầu.
-    const blocked = { courts: /** @type {number[]} */ ([]), participants: /** @type {string[]} */ ([]) };
-    if (startAt.getTime() < now.getTime() + slotMinutes * 60_000) {
-      const { rows: live } = await c.query(
-        `SELECT m.court, ${PLAYERS} FROM matches m
-           LEFT JOIN entries ea ON ea.id = m.entry_a_id LEFT JOIN entries eb ON eb.id = m.entry_b_id
-          WHERE m.tournament_id = $1 AND (m.status = 'live' OR (m.called_at IS NOT NULL AND m.status IN ('pending', 'scheduled')))`, [tid],
-      );
-      for (const r of live) {
-        if (r.court) blocked.courts.push(r.court);
-        blocked.participants.push(...people(r));
-      }
-    }
-
-    // Các trận đã xếp lịch ngoài đợt này (giai đoạn khác hoặc trận đã giữ lịch) là ràng buộc cứng theo giờ, sân và VĐV.
-    const { rows: fixedRows } = await c.query(
-      `SELECT m.court, m.scheduled_at, COALESCE(m.slot_minutes, $3) AS eff_slot_minutes, ${PLAYERS}
-         FROM matches m
-         LEFT JOIN entries ea ON ea.id = m.entry_a_id
-         LEFT JOIN entries eb ON eb.id = m.entry_b_id
-        WHERE m.tournament_id = $1 AND m.status IN ('pending', 'scheduled')
-          AND m.called_at IS NULL AND m.scheduled_at IS NOT NULL
-          AND NOT (m.id = ANY($2::uuid[]))`,
-      [tid, scheduledIds, t.slot_minutes],
-    );
-    const fixed = fixedRows.map((r) => {
-      const sAt = new Date(r.scheduled_at);
-      return {
-        startsAt: sAt,
-        endsAt: new Date(sAt.getTime() + r.eff_slot_minutes * 60_000),
-        court: r.court,
-        participants: people(r),
-      };
-    });
-
-    const input = rows.map((r) => ({
-      id: r.id,
-      participants: people(r),
-      after: feeders.get(r.id) ?? [],
-      minSlot: minSlotById.get(r.id) ?? 0,
-      // Vòng bảng: xen kẽ các nội dung/bảng theo lượt. Nhánh: theo vòng rồi vị trí (các nội dung đan xen).
-      priority: stage === 'group' ? r.round * 10_000 + (r.group_order ?? 0) * 100 + r.position : r.round * 10_000 + r.position,
-    }));
-    let slots;
-    try {
-      slots = scheduleMatches(input, { courts, startAt, slotMinutes, blocked, fixed });
-    } catch (err) {
-      if (err instanceof RangeError) throw unprocessable(err.message);
-      throw err;
-    }
-    for (const s of slots) {
-      await c.query(
-        `UPDATE matches SET court = $2, scheduled_at = $3, slot_minutes = $4, status = 'scheduled', version = version + 1, updated_at = now()
-         WHERE id = $1`,
-        [s.id, s.court, s.startsAt.toISOString(), slotMinutes],
-      );
-    }
-    const last = slots.reduce((mx, s) => Math.max(mx, s.slot), -1);
-    const result = {
-      stage,
-      scheduled: slots.length,
-      courts,
-      slotMinutes,
-      startsAt: startAt.toISOString(),
-      endsAt: new Date(startAt.getTime() + (last + 1) * slotMinutes * 60_000).toISOString(),
-      // Lượt VĐV phải đánh 2 khung giờ liền nhau (không được nghỉ) trong lịch vừa xếp.
-      noRest: countNoRest(input, slots),
-    };
-    await logEvent(c, tid, null, viewer.id, 'schedule', result);
-    return result;
   });
 }
 
@@ -891,13 +735,17 @@ async function listEntries(db, categoryId) {
   const { rows } = await db.query(
     `SELECT e.id, e.player1_name, e.player2_name, e.club, e.draw_lot, e.disqualified_at, e.dq_reason,
             e.player1_athlete_id, e.player2_athlete_id,
-            g.id AS group_id, g.name AS group_name,
+            g.id AS group_id, g.name AS group_name, gm.position AS group_position, cat.code AS category_code,
             EXISTS (SELECT 1 FROM matches m WHERE e.id IN (m.entry_a_id, m.entry_b_id) AND ${STARTED_SQL}) AS has_played
-       FROM entries e LEFT JOIN group_members gm ON gm.entry_id = e.id LEFT JOIN groups g ON g.id = gm.group_id
-      WHERE e.category_id = $1 ORDER BY g.sort_order NULLS LAST, e.draw_lot NULLS LAST, e.created_at, e.player1_name`,
+       FROM entries e JOIN categories cat ON cat.id = e.category_id
+       LEFT JOIN group_members gm ON gm.entry_id = e.id LEFT JOIN groups g ON g.id = gm.group_id
+      WHERE e.category_id = $1
+      ORDER BY g.sort_order NULLS LAST, gm.position NULLS LAST, e.draw_lot NULLS LAST, e.created_at, e.player1_name`,
     [categoryId],
   );
-  return rows.map((e) => ({ ...e, name: entryLabel(e) }));
+  return rows.map(({ category_code: catCode, ...e }) => ({
+    ...e, name: entryLabel(e), code: entryCode(catCode, e.group_name, e.group_position),
+  }));
 }
 
 /** @param {Queryable} db @param {Viewer} viewer @param {string} tid */
@@ -934,6 +782,6 @@ module.exports = {
   tournamentStandings, assertVisible, assertCategoryVisible, tournamentOfCategory, listEntries, listStaff, searchUsers, listEvents,
   withTx, roleIn, requireOrganizer, logEvent, nameKey, participantKey, entryLabel, FINAL_STATUSES,
   createTournament, updateTournament, deleteTournament, restoreTournament, listDeletedTournaments, purgeDeletedTournaments, upsertStaff, removeStaff,
-  drawGroups, scheduleTournament, groupStandings, generateKnockout,
+  drawGroups, groupStandings, generateKnockout,
   getTournament, listTournaments,
 };

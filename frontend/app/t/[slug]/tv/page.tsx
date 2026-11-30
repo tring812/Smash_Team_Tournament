@@ -7,15 +7,17 @@ import { api, fmtTime } from "../../../lib/api";
 import { usePoll } from "../../../lib/usePoll";
 import { useLive } from "../../../lib/useLive";
 import { useMatchPatches } from "../../../lib/useMatchPatches";
+import { LATE_MINUTES, projectSchedule } from "../../../lib/projection";
 import type { Match, Tournament } from "../../../lib/types";
 import { matchTitle } from "../../../components/MatchViews";
 
 const clockFmt = new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit" });
+const fmtClock = (ms: number) => clockFmt.format(new Date(ms));
 
 /**
  * MÀN HÌNH CHIẾU TẠI NHÀ THI ĐẤU (TV / máy chiếu) — công khai, không cần đăng nhập.
  * Mỗi sân một ô chữ lớn: đang đánh (tỉ số game hiện tại + các game đã xong) hoặc "MỜI RA SÂN" nhấp nháy;
- * dải dưới: các trận sắp tới. Cập nhật tức thì qua SSE, polling 15s dự phòng. Nền tối cố định (dễ đọc từ xa,
+ * dải dưới: các trận sắp tới theo GIỜ DỰ KIẾN (trận trước quá giờ thì trận sau tự lùi, có nhãn "trễ" — lib/projection). Cập nhật tức thì qua SSE, polling 15s dự phòng. Nền tối cố định (dễ đọc từ xa,
  * không chói), độ tương phản chữ ≥ 7:1.
  */
 export default function TvPage() {
@@ -31,14 +33,22 @@ export default function TvPage() {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const i = setInterval(() => setNow(new Date()), 15_000); return () => clearInterval(i); }, []);
 
-  const { courts, upcoming } = useMemo(() => {
+  const { courts, upcoming, proj } = useMemo(() => {
     const all = (matches.data ?? []).map(patch).filter((m) => m.status !== "bye" && m.status !== "cancelled");
+    const proj = projectSchedule(all, now.getTime(), t.data?.slot_minutes ?? 30);
+    const at = (m: Match) => proj.get(m.id)?.start ?? Infinity;
     const n = Math.max(t.data?.courts ?? 0, ...all.map((m) => m.court ?? 0));
     const onCourt = (c: number) => all.find((m) => m.court === c && (m.status === "live" || m.calledAt));
     const waiting = all.filter((m) => (m.status === "scheduled" || m.status === "pending") && !m.calledAt && m.a && m.b)
-      .sort((a, b) => (a.scheduledAt ?? "~").localeCompare(b.scheduledAt ?? "~"));
-    return { courts: Array.from({ length: n }, (_, i) => ({ court: i + 1, m: onCourt(i + 1) })), upcoming: waiting.slice(0, 8) };
-  }, [matches.data, t.data?.courts, patch]);
+      .sort((a, b) => at(a) - at(b) || (a.scheduledAt ?? "~").localeCompare(b.scheduledAt ?? "~"));
+    return {
+      proj,
+      courts: Array.from({ length: n }, (_, i) => ({ court: i + 1, m: onCourt(i + 1), next: waiting.find((w) => w.court === i + 1 && w.scheduledAt) })),
+      upcoming: waiting.slice(0, 8),
+    };
+  }, [matches.data, t.data?.courts, t.data?.slot_minutes, patch, now]);
+  const late = (m: Match) => { const d = proj.get(m.id)?.delay ?? 0; return d >= LATE_MINUTES ? d : 0; };
+  const when = (m: Match) => { const p = proj.get(m.id); return p ? fmtClock(p.start) : m.scheduledAt ? fmtTime(m.scheduledAt) : "—"; };
 
   if (t.error) return <main id="main" className="atlas-screen theme-fixed grid min-h-dvh place-items-center p-6 text-xl"><p role="alert">{t.error}</p></main>;
   const cols = courts.length <= 2 ? "lg:grid-cols-2" : courts.length <= 4 ? "lg:grid-cols-2" : courts.length <= 6 ? "lg:grid-cols-3" : "lg:grid-cols-4";
@@ -61,7 +71,7 @@ export default function TvPage() {
       </header>
 
       <main id="main" className={`grid gap-4 p-4 sm:grid-cols-2 ${cols}`} aria-live="polite">
-        {courts.map(({ court, m }) => {
+        {courts.map(({ court, m, next }) => {
           const called = Boolean(m && m.status !== "live");
           const last = m?.games[m.games.length - 1];
           return (
@@ -71,7 +81,7 @@ export default function TvPage() {
                 <h2 className="headline text-4xl">Sân {court}</h2>
                 {m && (called
                   ? <span className="flex animate-pulse items-center gap-2 rounded-full bg-amber-400 px-4 py-1.5 text-lg font-black text-black"><Megaphone className="h-5 w-5" aria-hidden />MỜI RA SÂN</span>
-                  : <span className="rounded-full bg-red-600 px-4 py-1.5 text-lg font-black">ĐANG ĐÁNH</span>)}
+                  : <span className="rounded-full bg-red-600 px-4 py-1.5 text-lg font-black">ĐANG ĐÁNH{proj.get(m.id)?.overrun ? ` · QUÁ GIỜ +${proj.get(m.id)?.overrun}′` : ""}</span>)}
               </div>
               {!m ? <p className="mt-auto text-2xl text-neutral-400">Sân trống</p> : (
                 <>
@@ -89,6 +99,14 @@ export default function TvPage() {
                   ))}
                 </>
               )}
+              {next && (
+                <p className="mt-auto flex min-w-0 items-baseline gap-2 border-t border-white/10 pt-3 text-lg text-neutral-300">
+                  <span className="shrink-0 text-sm font-bold uppercase tracking-widest text-neutral-400">Kế tiếp</span>
+                  <span className="tabular shrink-0 font-bold text-white">{when(next)}</span>
+                  {late(next) > 0 && <span className="shrink-0 rounded-full bg-amber-400 px-2 text-sm font-black text-black">trễ {late(next)}′</span>}
+                  <span className="truncate">{next.a?.code ?? next.a?.name} – {next.b?.code ?? next.b?.name}</span>
+                </p>
+              )}
             </section>
           );
         })}
@@ -100,9 +118,12 @@ export default function TvPage() {
           <ol className="grid gap-x-8 gap-y-2 text-lg md:grid-cols-2">
             {upcoming.map((m) => (
               <li key={m.id} className="flex min-w-0 gap-3">
-                <span className="tabular shrink-0 text-neutral-400">{m.scheduledAt ? fmtTime(m.scheduledAt) : "—"}</span>
+                <span className="tabular shrink-0 text-neutral-200">{when(m)}
+                  {late(m) > 0 && m.scheduledAt && <span className="ml-1 text-sm text-neutral-500 line-through">{fmtClock(new Date(m.scheduledAt).getTime())}</span>}</span>
+                {m.court && <span className="shrink-0 text-neutral-400">Sân {m.court}</span>}
                 <span className="shrink-0 font-bold text-red-400">{m.category.code}</span>
                 <span className="truncate">{m.a?.name} <span className="text-neutral-400">vs</span> {m.b?.name}</span>
+                {late(m) > 0 && <span className="ml-auto shrink-0 rounded-full bg-amber-400 px-2 text-sm font-black text-black">trễ +{late(m)}′</span>}
               </li>
             ))}
           </ol>

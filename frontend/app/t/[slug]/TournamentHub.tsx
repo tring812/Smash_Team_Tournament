@@ -9,6 +9,7 @@ import { api, fmtTime } from "../../lib/api";
 import { usePoll } from "../../lib/usePoll";
 import { useLive } from "../../lib/useLive";
 import { useMatchPatches } from "../../lib/useMatchPatches";
+import { projectSchedule } from "../../lib/projection";
 import { createStandingsLoader } from "../../lib/standingsLoader";
 import type { Bracket, Match, StandingRow, Tournament } from "../../lib/types";
 import { MatchCard, StandingsTables } from "../../components/MatchViews";
@@ -122,6 +123,10 @@ export function TournamentHub({ tab }: { tab: HubTab }) {
   useEffect(() => { if (matches.data || standingsRaw.data || bracket.data) setUpdatedAt(new Date()); }, [matches.data, standingsRaw.data, bracket.data, patch]);
 
   const all = useMemo(() => (matches.data ?? []).map(patch).filter((m) => m.status !== "bye" && m.status !== "cancelled"), [matches.data, patch]);
+  // Giờ dự kiến (trận trước quá giờ → trận sau lùi), tính lại mỗi 30 giây.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const i = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(i); }, []);
+  const eta = useMemo(() => projectSchedule(all, now, t.data?.slot_minutes ?? 30), [all, now, t.data?.slot_minutes]);
   const bracketData = useMemo(() => (bracket.data
     ? {
         rounds: bracket.data.rounds.map((r) => ({ ...r, matches: r.matches.map(patch) })),
@@ -339,9 +344,9 @@ export function TournamentHub({ tab }: { tab: HubTab }) {
 
       {mode === "browse" && tab === "schedule" && (!matches.data ? <CardSkeleton rows={4} /> : (
         <section aria-label="Trận đấu">
-          {scheduleView === "time" && <TimeView matches={shown} />}
-          {scheduleView === "court" && <CourtView matches={shown} courts={t.data.courts} />}
-          {scheduleView === "table" && <AllMatchesTable matches={shown} />}
+          {scheduleView === "time" && <TimeView matches={shown} eta={eta} />}
+          {scheduleView === "court" && <CourtView matches={shown} courts={t.data.courts} eta={eta} />}
+          {scheduleView === "table" && <AllMatchesTable matches={shown} eta={eta} />}
         </section>
       ))}
 

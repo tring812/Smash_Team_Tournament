@@ -186,6 +186,29 @@ async function deleteCategory(pool, viewer, categoryId) {
   });
 }
 
+/**
+ * Đổi tên MỘT bảng (A → 1, B → VIP…) ở bất kỳ giai đoạn nào: trận, điểm, xếp hạng giữ nguyên; chỉ tên bảng và mã đội
+ * (vd MS-A1 → MS-11) đổi theo. Tên: bỏ tiền tố "Bảng", viết hoa, 1–4 chữ/số, không trùng bảng khác của nội dung.
+ * @param {Pool} pool @param {Viewer} viewer @param {string} categoryId @param {string} groupId @param {string} rawName
+ */
+async function renameGroup(pool, viewer, categoryId, groupId, rawName) {
+  return withTx(pool, async (c) => {
+    const cat = await loadCategory(c, categoryId, true);
+    await requireOrganizer(c, cat.tournament_id, viewer);
+    const name = String(rawName).replace(/^\s*bảng\s*/i, '').trim().toUpperCase();
+    if (!/^[\p{L}0-9]{1,4}$/u.test(name)) throw unprocessable(`Tên bảng "${rawName}" không hợp lệ (1–4 chữ/số, vd A, B, 1)`);
+    const { rows } = await c.query('SELECT id, name FROM groups WHERE id = $1 AND category_id = $2', [groupId, categoryId]);
+    if (!rows[0]) throw notFound('Không tìm thấy bảng trong nội dung này');
+    const from = rows[0].name;
+    if (from === name) return { id: groupId, name };
+    const dup = await c.query('SELECT 1 FROM groups WHERE category_id = $1 AND name = $2 AND id <> $3', [categoryId, name, groupId]);
+    if (dup.rows[0]) throw conflict('GROUP_NAME_TAKEN', `Nội dung ${cat.code} đã có bảng ${name}`);
+    await c.query('UPDATE groups SET name = $2 WHERE id = $1', [groupId, name]);
+    await logEvent(c, cat.tournament_id, categoryId, viewer.id, 'group_rename', { groupId, from, to: name });
+    return { id: groupId, name };
+  });
+}
+
 module.exports = {
-  createCategory, updateCategory, deleteCategory, setRoundRules, assertRulesChangeAllowed, categoryStarted, loadCategory,
+  createCategory, updateCategory, deleteCategory, setRoundRules, assertRulesChangeAllowed, categoryStarted, loadCategory, renameGroup,
 };
