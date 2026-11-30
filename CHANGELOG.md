@@ -27,6 +27,8 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
 - **Xếp lịch tự động** (hai thẻ *Vòng bảng* / *Loại trực tiếp* và `POST /tournaments/:id/schedule`): thay bằng lưới lịch sân, BTC tự xếp từng trận. Thẻ *Xếp tay từng trận* (bản trước) cũng được thay bằng lưới.
 
 ### Fixed
+- **Đổi hình thức thi đấu sau khi đã bốc thăm**: nội dung đã chia bảng (vd 8 đội thành 4 bảng) mà chưa trận nào có điểm giờ đổi được sang *Loại trực tiếp, không chia bảng* ở **Sửa → Hình thức thi đấu** (và ngược lại). Kết quả bốc thăm cũ bị huỷ, nội dung về *nhận đăng ký* để bốc lại; có cảnh báo trước khi lưu. Đã có trận nhập điểm thì vẫn khoá (`409 CATEGORY_LOCKED`).
+- **Tạo nhánh loại trực tiếp / Nhánh thủ công** bị khoá cho tới khi mọi trận vòng bảng có kết quả (trước đây bấm được rồi mới báo *Bảng … chưa đánh xong*); dấu ★ "đội đi tiếp" chỉ hiện khi bảng đã đánh xong (trước đó thứ hạng chỉ theo thăm phụ).
 - **Rà soát backend 30/11/2026** (`docs/AUDIT_BACKEND_2026-11-30.md`, migration `017_audit_fixes.sql`):
   - **Bảo mật:** BTC không còn chiếm được tài khoản có sẵn (do quản trị viên tạo, hoặc BTC phụ bị hạ xuống trọng tài) bằng cách thêm vào giải mình làm trọng tài rồi đặt lại mật khẩu. BTC chỉ đổi tên / đặt lại mật khẩu / khoá tài khoản trọng tài do giải mình tạo (`users.created_for_tournament_id`; tài khoản BTC đã tạo trước đây được điền lại từ nhật ký).
   - Gỡ trọng tài khỏi giải → các trận chưa xong đang phân công riêng cho người đó trở về *chưa phân công*, không còn chặn trọng tài khác (`DELETE /tournaments/:id/referees/:userId` trả thêm `unassignedMatches`).
