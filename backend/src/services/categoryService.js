@@ -7,21 +7,11 @@
 const { effectiveRules, buildRoundRules, sameRules, scopeKey, fromEndLabel } = require('../domain/roundRules');
 const { notFound, conflict, unprocessable } = require('../errors');
 const { withTx, requireOrganizer, logEvent } = require('./tournamentService');
-const { STARTED_SQL } = require('./shared');
+const { STARTED_SQL, loadCategory, pruneAthletes } = require('./shared');
 
 /** @typedef {import('./tournamentService').Pool} Pool */
 /** @typedef {import('./tournamentService').Queryable} Queryable */
 /** @typedef {import('./tournamentService').Viewer} Viewer */
-
-/** @param {Queryable} db @param {string} categoryId */
-async function loadCategory(db, categoryId, lock = false) {
-  const { rows } = await db.query(
-    `SELECT * FROM categories WHERE id = $1 ${lock ? 'FOR UPDATE' : ''}`,
-    [categoryId],
-  );
-  if (!rows[0]) throw notFound('Không tìm thấy nội dung thi đấu');
-  return rows[0];
-}
 
 /**
  * Tạo nội dung thi đấu (ghi nhật ký).
@@ -198,8 +188,6 @@ async function deleteCategory(pool, viewer, categoryId) {
     const { rows } = await c.query('SELECT count(*)::int AS n FROM entries WHERE category_id = $1', [categoryId]);
     await logEvent(c, cat.tournament_id, categoryId, viewer.id, 'category_delete', { code: cat.code, name: cat.name, entries: rows[0].n });
     await c.query('DELETE FROM categories WHERE id = $1', [categoryId]);
-    // Nạp muộn: entryService require categoryService (loadCategory) → tránh vòng require.
-    const { pruneAthletes } = require('./entryService');
     await pruneAthletes(c, cat.tournament_id);
     return { deleted: categoryId, code: cat.code };
   });
