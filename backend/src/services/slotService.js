@@ -206,7 +206,7 @@ async function deleteSlot(pool, viewer, slotId) {
     const slots = await allSlots(c, tid);
     const slot = slots.find((s) => s.id === slotId);
     if (!slot) throw notFound('Không tìm thấy khung giờ');
-    const used = await c.query('SELECT 1 FROM matches WHERE slot_id = $1 LIMIT 1', [slotId]);
+    const used = await c.query(`SELECT 1 FROM matches WHERE slot_id = $1 AND status NOT IN ('cancelled', 'bye') LIMIT 1`, [slotId]);
     if (used.rows.length) throw conflict('SLOT_NOT_EMPTY', 'Khung đang có trận — gỡ hoặc chuyển trận sang khung khác trước khi xoá');
     const later = laterSameDay(slots, slot);
     await c.query('DELETE FROM schedule_slots WHERE id = $1', [slotId]);

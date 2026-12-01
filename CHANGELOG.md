@@ -28,6 +28,7 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
 - **Xếp lịch tự động** (hai thẻ *Vòng bảng* / *Loại trực tiếp* và `POST /tournaments/:id/schedule`): thay bằng lưới lịch sân, BTC tự xếp từng trận. Thẻ *Xếp tay từng trận* (bản trước) cũng được thay bằng lưới.
 
 ### Fixed
+- **Dời trận & xoá khung giờ (`moveMatch` / `deleteSlot`):** đồng bộ lại `slot_minutes` theo khung giờ đích (hoặc `NULL` khi dời ra ngoài lưới) để tránh kiểm tra trùng giờ sai thời lượng; cho phép xoá khung giờ trên lưới khi chỉ còn trận `cancelled` hoặc `bye`.
 - **Hiển thị trên điện thoại (bảng xếp hạng & tìm VĐV):** chuyển bảng xếp hạng vòng bảng sang dạng thẻ dọc trên màn hình nhỏ để tên VĐV/CLB không bị bóp xuống nhiều dòng hay cắt mất cột điểm; thêm `min-w-0` ở danh sách gợi ý VĐV (`PersonPicker`) và `flex-wrap` ở dòng thông tin thẻ trận (`MatchCard`) để vừa khít khung màn hình.
 - **Cây loại trực tiếp:** bỏ cắt chữ `…` ở thẻ trận và ô *Nhà vô địch*, tăng chiều cao/rộng thẻ (`308×132`) để hiển thị đủ họ tên cả 2 VĐV ở nội dung đôi khi vào vòng trong.
 - **Ô tìm VĐV & ô mật khẩu:** thêm `sm:pl-12` / `sm:pr-12` để `sm:px-4` của `textInputClass` không ghi đè khoảng chừa icon kính lúp / nút xoá / nút hiện mật khẩu từ màn hình `sm` trở lên.
