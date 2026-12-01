@@ -65,8 +65,13 @@ module.exports = function registerAuthRoutes(api, { pool, config, id, me }) {
   });
   api.patch('/admin/users/:id', auth.requireAdmin, async (req, res) => {
     const patch = schemas.updateUser.parse(req.body);
-    const u = await users.updateUser(pool, me(req), id(req.params.id), patch);
+    const u = await referees.updateAccount(pool, me(req), id(req.params.id), patch);
     log('info', 'user_updated', { request_id: req.id, user_id: u.id, by: me(req).id, fields: Object.keys(patch) });
     res.json(u);
+  });
+  api.delete('/admin/users/:id', auth.requireAdmin, async (req, res) => {
+    const out = await referees.deleteAccount(pool, me(req), id(req.params.id));
+    log('info', 'user_deleted', { request_id: req.id, user_id: out.deleted, by: me(req).id });
+    res.json(out);
   });
 };

@@ -10,6 +10,7 @@ import { useMatchPatches } from "../../../lib/useMatchPatches";
 import { LATE_MINUTES, projectSchedule } from "../../../lib/projection";
 import type { Match, Tournament } from "../../../lib/types";
 import { matchTitle } from "../../../components/MatchViews";
+import { shortTeamName } from "../../../lib/playerSearch";
 
 const clockFmt = new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit" });
 const fmtClock = (ms: number) => clockFmt.format(new Date(ms));
@@ -88,7 +89,10 @@ export default function TvPage() {
                   <p className="text-lg text-neutral-300">{matchTitle(m)}</p>
                   {(["a", "b"] as const).map((side, i) => (
                     <div key={side} className="mt-2 flex items-center justify-between gap-4">
-                      <span className={`min-w-0 truncate text-2xl font-bold lg:text-3xl ${m.winner === side ? "text-emerald-400" : ""}`}>{m[side]?.name}</span>
+                      <span className={`min-w-0 break-words text-lg sm:text-2xl font-bold leading-tight lg:text-3xl ${m.winner === side ? "text-emerald-400" : ""}`}>
+                        <span className="sm:hidden">{shortTeamName(m[side] ?? null, "—")}</span>
+                        <span className="hidden sm:inline">{m[side]?.name}</span>
+                      </span>
                       {!called && (
                         <span className="flex shrink-0 items-baseline gap-3 tabular">
                           {m.games.slice(0, -1).map((g, k) => <span key={k} className="text-xl text-neutral-400">{g[i]}</span>)}
@@ -104,7 +108,7 @@ export default function TvPage() {
                   <span className="shrink-0 text-sm font-bold uppercase tracking-widest text-neutral-400">Kế tiếp</span>
                   <span className="tabular shrink-0 font-bold text-white">{when(next)}</span>
                   {late(next) > 0 && <span className="shrink-0 rounded-full bg-amber-400 px-2 text-sm font-black text-black">trễ {late(next)}′</span>}
-                  <span className="truncate">{next.a?.code ?? next.a?.name} – {next.b?.code ?? next.b?.name}</span>
+                  <span className="min-w-0 truncate">{next.a?.code ?? shortTeamName(next.a)} – {next.b?.code ?? shortTeamName(next.b)}</span>
                 </p>
               )}
             </section>
@@ -117,13 +121,16 @@ export default function TvPage() {
           <h2 className="mb-2 text-sm font-bold uppercase tracking-widest text-neutral-400">Trận sắp tới</h2>
           <ol className="grid gap-x-8 gap-y-2 text-lg md:grid-cols-2">
             {upcoming.map((m) => (
-              <li key={m.id} className="flex min-w-0 gap-3">
+              <li key={m.id} className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5 text-sm sm:text-lg">
                 <span className="tabular shrink-0 text-neutral-200">{when(m)}
-                  {late(m) > 0 && m.scheduledAt && <span className="ml-1 text-sm text-neutral-500 line-through">{fmtClock(new Date(m.scheduledAt).getTime())}</span>}</span>
+                  {late(m) > 0 && m.scheduledAt && <span className="ml-1 text-xs sm:text-sm text-neutral-500 line-through">{fmtClock(new Date(m.scheduledAt).getTime())}</span>}</span>
                 {m.court && <span className="shrink-0 text-neutral-400">Sân {m.court}</span>}
                 <span className="shrink-0 font-bold text-red-400">{m.category.code}</span>
-                <span className="truncate">{m.a?.name} <span className="text-neutral-400">vs</span> {m.b?.name}</span>
-                {late(m) > 0 && <span className="ml-auto shrink-0 rounded-full bg-amber-400 px-2 text-sm font-black text-black">trễ +{late(m)}′</span>}
+                {late(m) > 0 && <span className="ml-auto shrink-0 rounded-full bg-amber-400 px-2 text-xs sm:text-sm font-black text-black sm:order-last">trễ +{late(m)}′</span>}
+                <span className="basis-full min-w-0 break-words sm:basis-auto sm:flex-1 sm:truncate">
+                  <span className="sm:hidden">{shortTeamName(m.a)} <span className="text-neutral-400">vs</span> {shortTeamName(m.b)}</span>
+                  <span className="hidden sm:inline">{m.a?.name} <span className="text-neutral-400">vs</span> {m.b?.name}</span>
+                </span>
               </li>
             ))}
           </ol>

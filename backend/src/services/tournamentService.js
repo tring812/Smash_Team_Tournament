@@ -259,18 +259,27 @@ const canDelete = (t, viewer) => Boolean(viewer) && (viewer?.role === 'admin' ||
 
 /**
  * XOÁ giải (mềm): giải biến khỏi mọi danh sách / đường dẫn; khôi phục được trong 7 ngày, sau đó xoá hẳn.
- * Phải gõ lại đúng slug để xác nhận. Không xoá giải "Đang diễn ra".
- * @param {Pool} pool @param {Viewer} viewer @param {string} tid @param {string} confirmSlug
+ * Mặc định phải gõ lại đúng slug và không xoá giải "Đang diễn ra"; truyền `{ force: true }` để xoá không cần điều kiện.
+ * @param {Pool} pool @param {Viewer} viewer @param {string} tid
+ * @param {string | { confirmSlug?: string, force?: boolean }} confirmSlugOrOpts
  */
-async function deleteTournament(pool, viewer, tid, confirmSlug) {
+async function deleteTournament(pool, viewer, tid, confirmSlugOrOpts) {
+  const opts = typeof confirmSlugOrOpts === 'string'
+    ? { confirmSlug: confirmSlugOrOpts, force: false }
+    : (confirmSlugOrOpts ?? {});
+  const force = Boolean(opts.force);
   return withTx(pool, async (c) => {
     const t = (await c.query('SELECT * FROM tournaments WHERE id = $1 AND deleted_at IS NULL FOR UPDATE', [tid])).rows[0];
     if (!t) throw notFound('Không tìm thấy giải');
     if (!canDelete(t, viewer)) throw forbidden('Chỉ quản trị viên hoặc người tạo giải được xoá giải');
-    if (t.status === 'ongoing') throw conflict('TOURNAMENT_ONGOING', 'Giải đang diễn ra — chuyển trạng thái khác rồi mới xoá được');
-    if (confirmSlug !== t.slug) throw unprocessable(`Gõ đúng đường dẫn "${t.slug}" để xác nhận xoá`);
+    if (!force) {
+      if (t.status === 'ongoing') throw conflict('TOURNAMENT_ONGOING', 'Giải đang diễn ra — chuyển trạng thái khác rồi mới xoá được');
+      if (opts.confirmSlug !== t.slug) throw unprocessable(`Gõ đúng đường dẫn "${t.slug}" để xác nhận xoá`);
+    }
     await c.query('UPDATE tournaments SET deleted_at = now(), deleted_by = $2 WHERE id = $1', [tid, viewer.id]);
-    await logEvent(c, tid, null, viewer.id, 'tournament_delete', { slug: t.slug, name: t.name });
+    await logEvent(c, tid, null, viewer.id, 'tournament_delete', {
+      slug: t.slug, name: t.name, ...(force ? { force: true, status: t.status } : {}),
+    });
     return { id: t.id, slug: t.slug, restoreDays: RESTORE_DAYS };
   });
 }

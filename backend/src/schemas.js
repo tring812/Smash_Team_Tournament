@@ -20,7 +20,7 @@ const schemas = {
     role: z.enum(['admin', 'user']).default('user'),
     // Thêm ngay làm trọng tài của các giải này (cùng giao dịch) — để tài khoản tạo ở trang Tài khoản
     // xuất hiện trong ô phân công trọng tài mà không phải vào Ban tổ chức thêm lần nữa.
-    refereeTournamentIds: z.array(z.uuid()).max(20).optional(),
+    refereeTournamentIds: z.array(z.uuid()).max(50).optional(),
   }),
   updateUser: z.object({
     username: username.optional(), // chỉ đặt được cho tài khoản CHƯA có (user từ bản SSO cũ)
@@ -28,6 +28,7 @@ const schemas = {
     role: z.enum(['admin', 'user']).optional(),
     password: password.optional(),
     disabled: z.boolean().optional(),
+    refereeTournamentIds: z.array(z.uuid()).max(50).optional(),
   }).refine((o) => Object.values(o).some((v) => v !== undefined), { message: 'Không có gì để cập nhật' }),
   // Tài khoản trọng tài do BTC tạo trong trang quản trị giải (luôn là tài khoản thường).
   createReferee: z.object({ username, fullName: name(255), password }),
@@ -60,7 +61,7 @@ const schemas = {
     maxCategoriesPerAthlete: z.number().int().min(1).max(20).nullable().optional(),
     status: z.enum(['draft', 'published', 'ongoing', 'completed']).optional(),
   }),
-  deleteTournament: z.object({ confirmSlug: z.string().max(80) }),
+  deleteTournament: z.object({ confirmSlug: z.string().max(80).optional(), force: z.boolean().optional() }),
   staff: z.object({ role: z.enum(['organizer', 'referee']) }),
 
   createCategory: z.object({

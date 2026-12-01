@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ChevronRight, LayoutGrid, MapPin, X } from "lucide-react";
 import type { Category, GroupStanding, Match, StandingRow } from "../lib/types";
-import { nextMatch, peopleOf, type Appearance, type Person } from "../lib/playerSearch";
+import { nextMatch, peopleOf, shortTeamName, type Appearance, type Person } from "../lib/playerSearch";
 import { StandingsTables, StatusBadge } from "./MatchViews";
 
 const hhmm = new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit" });
@@ -32,8 +32,10 @@ function MatchRow({ m, personKey }: { m: Match; personKey: string }) {
         <span className="block text-xs text-slate-500">{m.scheduledAt ? ddmm.format(new Date(m.scheduledAt)) : "Chưa xếp"}</span>
       </span>
       <span className="min-w-0">
-        <span className="block truncate text-sm text-slate-800">
-          gặp <span className="font-semibold">{opp ? opp.name : "Chờ đối thủ"}</span>
+        <span className="block text-[13px] sm:text-sm leading-snug break-words text-slate-800">
+          gặp <span className="font-semibold" title={opp?.name}>
+            {opp ? (<><span className="sm:hidden">{shortTeamName(opp)}</span><span className="hidden sm:inline">{opp.name}</span></>) : "Chờ đối thủ"}
+          </span>
         </span>
         <span className="flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
           <span>{m.roundLabel}</span>
@@ -88,7 +90,7 @@ function PersonOption({ p, onPick }: { p: Person; onPick: () => void }) {
         className="flex w-full min-w-0 min-h-12 cursor-pointer items-center gap-3 rounded-xl bg-surface px-3 py-2 text-left ring-1 ring-amber-200 transition-colors hover:ring-amber-500 focus-visible:ring-2 focus-visible:ring-amber-600">
         <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-amber-100 text-xs font-bold text-amber-900">{initials(p.name)}</span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-bold text-slate-900">{p.name}</span>
+          <span className="block text-sm font-bold leading-snug break-words text-slate-900">{p.name}</span>
           <span className="block truncate text-xs text-slate-500">
             {p.club || "Chưa có CLB"}{cats && ` · ${cats}`}{p.viaClub && " · khớp CLB"}
           </span>
@@ -147,8 +149,8 @@ export function PlayerProfile({ p, standings, highlight, onClear }: {
       <header className="flex flex-wrap items-center gap-3 border-b border-slate-100 p-3 sm:p-4">
         <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-amber-500 text-sm font-bold text-black">{initials(p.name)}</span>
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-lg font-bold text-slate-900">{p.name}</h2>
-          <p className="truncate text-xs text-slate-500">
+          <h2 className="text-base sm:text-lg font-bold leading-snug break-words text-slate-900">{p.name}</h2>
+          <p className="text-xs leading-snug break-words text-slate-500">
             {p.club || "Chưa có CLB"} · {p.appearances.length} nội dung · {total} trận
             {p.sameNameAsOther && <span className="ml-1.5 rounded bg-slate-100 px-1.5 py-px font-semibold text-slate-600">trùng tên — xem CLB</span>}
           </p>

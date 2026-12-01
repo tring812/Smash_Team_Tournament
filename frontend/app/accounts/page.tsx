@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { KeyRound, Lock, LockOpen, Pencil, Search, ShieldCheck, UserPlus, Users } from "lucide-react";
+import { KeyRound, Lock, LockOpen, Pencil, Search, ShieldCheck, Trash2, UserPlus, Users } from "lucide-react";
 import { api, fmtTime, loginUrl } from "../lib/api";
 import { tempPassword } from "../lib/password";
 import { usePoll } from "../lib/usePoll";
@@ -27,6 +27,7 @@ export default function AccountsPage() {
   const [query, setQuery] = useState("");
   const [version, setVersion] = useState(0);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [delTarget, setDelTarget] = useState<Account | null>(null);
   const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -40,10 +41,10 @@ export default function AccountsPage() {
     (s) => (viewer?.role === "admin" ? api<Account[]>(`/admin/users${query ? `?q=${encodeURIComponent(query)}` : ""}`, { signal: s }) : Promise.resolve([])),
     [viewer?.role, query, version], 120_000,
   );
-  // Giải còn mở (chưa kết thúc) để chọn "làm trọng tài giải" ngay khi tạo tài khoản.
+  // Mọi giải chưa xoá để chọn và sửa quyền trọng tài theo giải (giải đang mở ưu tiên xếp trên).
   const tournaments = usePoll(
     (s) => (viewer?.role === "admin"
-      ? api<TournamentSummary[]>("/tournaments", { signal: s }).then((ts) => sortTournaments(ts).filter((x) => x.status !== "completed"))
+      ? api<TournamentSummary[]>("/tournaments", { signal: s }).then(sortTournaments)
       : Promise.resolve([])),
     [viewer?.role], 300_000,
   );
@@ -69,8 +70,15 @@ export default function AccountsPage() {
     if (!draft) return;
     const d = draft;
     const ok = d.id
-      ? await run(() => api(`/admin/users/${d.id}`, { method: "PATCH", body: { fullName: d.fullName, role: d.role, ...(d.password ? { password: d.password } : {}), ...(!d.hadUsername && d.username ? { username: d.username } : {}) } }),
-        `Đã cập nhật ${d.fullName}${d.password ? " — mật khẩu mới có hiệu lực, các phiên cũ bị đăng xuất" : ""}`)
+      ? await run(() => api(`/admin/users/${d.id}`, {
+        method: "PATCH",
+        body: {
+          fullName: d.fullName, role: d.role, ...(d.password ? { password: d.password } : {}),
+          ...(!d.hadUsername && d.username ? { username: d.username } : {}),
+          ...(d.role === "user" ? { refereeTournamentIds: d.refereeOf ?? [] } : {}),
+        },
+      }),
+      `Đã cập nhật ${d.fullName}${d.password ? " — mật khẩu mới có hiệu lực, các phiên cũ bị đăng xuất" : ""}`)
       : await run(() => api("/admin/users", {
         method: "POST",
         body: { username: d.username, fullName: d.fullName, role: d.role, password: d.password, refereeTournamentIds: d.refereeOf ?? [] },
@@ -142,7 +150,10 @@ export default function AccountsPage() {
                       <td className="py-3">
                         <div className="flex justify-end gap-1">
                           <Button variant="ghost" className="px-3" disabled={busy} aria-label={`Sửa ${u.full_name}`}
-                            onClick={() => setDraft({ id: u.id, username: u.username ?? "", hadUsername: Boolean(u.username), fullName: u.full_name, role: u.role, password: "" })}>
+                            onClick={() => setDraft({
+                              id: u.id, username: u.username ?? "", hadUsername: Boolean(u.username),
+                              fullName: u.full_name, role: u.role, password: "", refereeOf: u.referee_tournament_ids ?? [],
+                            })}>
                             <Pencil className="h-4 w-4" aria-hidden />
                           </Button>
                           {u.id !== viewer.id && (
@@ -151,6 +162,12 @@ export default function AccountsPage() {
                               onClick={() => run(() => api(`/admin/users/${u.id}`, { method: "PATCH", body: { disabled: !u.disabled_at } }),
                                 u.disabled_at ? `Đã mở khoá ${u.full_name}` : `Đã khoá ${u.full_name} và đăng xuất mọi phiên`)}>
                               {u.disabled_at ? <LockOpen className="h-4 w-4" aria-hidden /> : <Lock className="h-4 w-4" aria-hidden />}
+                            </Button>
+                          )}
+                          {u.role !== "admin" && u.id !== viewer.id && (
+                            <Button variant="danger" className="px-3" disabled={busy} aria-label={`Xoá ${u.full_name}`}
+                              onClick={() => setDelTarget(u)}>
+                              <Trash2 className="h-4 w-4" aria-hidden />
                             </Button>
                           )}
                         </div>
@@ -179,11 +196,11 @@ export default function AccountsPage() {
               <option value="user">Người dùng — được gán làm BTC / trọng tài từng giải</option>
               <option value="admin">Quản trị viên — tạo giải, quản lý tài khoản, toàn quyền</option>
             </Select>
-            {!draft.id && draft.role === "user" && (
+            {draft.role === "user" && (
               <fieldset className="space-y-2 text-sm">
                 <legend className="font-bold text-slate-600">Làm trọng tài giải (tuỳ chọn)</legend>
                 {!tournaments.data ? <p className="text-xs text-slate-500">Đang tải danh sách giải…</p>
-                  : !tournaments.data.length ? <p className="text-xs text-slate-500">Chưa có giải nào đang mở.</p> : (
+                  : !tournaments.data.length ? <p className="text-xs text-slate-500">Chưa có giải nào.</p> : (
                   <ul className="max-h-40 space-y-1 overflow-y-auto rounded-xl border border-slate-200 p-2">
                     {tournaments.data.map((x) => {
                       const on = draft.refereeOf?.includes(x.id) ?? false;
@@ -192,14 +209,14 @@ export default function AccountsPage() {
                           <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 hover:bg-slate-50">
                             <input type="checkbox" checked={on} className="h-4 w-4 accent-primary"
                               onChange={() => setDraft({ ...draft, refereeOf: on ? (draft.refereeOf ?? []).filter((v) => v !== x.id) : [...(draft.refereeOf ?? []), x.id] })} />
-                            <span className="min-w-0 truncate">{x.name}</span>
+                            <span className="min-w-0 truncate">{x.name}{x.status === "completed" ? " (Đã kết thúc)" : ""}</span>
                           </label>
                         </li>
                       );
                     })}
                   </ul>
                 )}
-                <p className="text-xs text-slate-500">Tài khoản chỉ hiện trong ô phân công trọng tài của giải đã chọn. Thêm sau ở Quản lý giải › Ban tổ chức.</p>
+                <p className="text-xs text-slate-500">Tài khoản chỉ hiện trong ô phân công trọng tài của các giải được chọn (có thể sửa lại bất kỳ lúc nào).</p>
               </fieldset>
             )}
             <div className="flex items-end gap-2">
@@ -217,6 +234,26 @@ export default function AccountsPage() {
               <Button type="submit" variant="primary" loading={busy}>{draft.id ? "Lưu" : "Tạo tài khoản"}</Button>
             </div>
           </form>
+        )}
+      </Modal>
+      <Modal open={Boolean(delTarget)} onClose={() => setDelTarget(null)} title={`Xoá tài khoản ${delTarget?.full_name ?? ""}?`}>
+        {delTarget && (
+          <div className="space-y-4">
+            <p className="text-sm text-slate-600">
+              Xoá hẳn tài khoản <strong>@{delTarget.username}</strong> khỏi hệ thống và gỡ mọi phân công trọng tài/sân hiện tại. Nhật ký thi đấu và điểm đã chấm vẫn được giữ lại.
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setDelTarget(null)}>Huỷ</Button>
+              <Button variant="primary" loading={busy} onClick={async () => {
+                const target = delTarget;
+                if (await run(() => api(`/admin/users/${target.id}`, { method: "DELETE" }), `Đã xoá tài khoản ${target.full_name}`)) {
+                  setDelTarget(null);
+                }
+              }}>
+                <Trash2 className="h-4 w-4" aria-hidden />Xoá tài khoản
+              </Button>
+            </div>
+          </div>
         )}
       </Modal>
     </div>

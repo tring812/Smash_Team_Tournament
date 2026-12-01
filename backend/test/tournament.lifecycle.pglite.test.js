@@ -144,4 +144,14 @@ describe('Sửa / xoá / khôi phục giải (PGlite)', { skip: hasPglite ? fals
     assert.equal((await svc.getTournament(pool, 'slug-moi', ORG)).name, 'Tên mới');
     await rejectsWith(svc.updateTournament(pool, REF, t.id, { name: 'Trọng tài sửa' }), 403);
   });
+
+  test('xoá giải không cần điều kiện ({ force: true }): xoá được cả giải đang diễn ra và không cần slug, vẫn chặn người không có quyền', async () => {
+    const { t } = await fullTournament('xoa-nhanh');
+    await svc.updateTournament(pool, ADMIN, t.id, { status: 'ongoing' });
+    await rejectsWith(svc.deleteTournament(pool, ORG, t.id, { force: true }), 403);
+    await rejectsWith(svc.deleteTournament(pool, REF, t.id, { force: true }), 403);
+    const res = await svc.deleteTournament(pool, CREATOR, t.id, { force: true });
+    assert.equal(res.slug, 'xoa-nhanh');
+    await rejectsWith(svc.getTournament(pool, 'xoa-nhanh', ADMIN), 404);
+  });
 });
