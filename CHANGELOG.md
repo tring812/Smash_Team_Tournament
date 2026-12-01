@@ -36,6 +36,7 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
 - **Tối ưu tốc độ phản hồi API (gộp song song truy vấn & batch SQL):** chạy song song kiểm tra quyền xem và truy vấn dữ liệu trên pool (`GET /tournaments/:slug`, `standings`, `matches`, `slots`, `courts`, `/categories/:id/*`, `/matches/:id`, `start`), đồng thời batch hoá `drawGroups` / `insertRoundRobin` bằng `unnest(...)` để giảm số vòng mạng với PostgreSQL (từ tối đa 4 RTT còn 1 RTT ở các endpoint đọc chính).
 
 ### Fixed
+- **Bảng chỉ còn 1 đội không còn bị tính là "Đã xong":** khi một đội của bảng 2 đội bị truất quyền, bảng không có trận nào được đánh nên không hiện nhãn *Đã xong* nữa (`complete: false`, thêm `solo: true` trong BXH bảng); đội còn lại vẫn đứng đầu bảng và đi tiếp vào nhánh (thắng W.O.), và bảng này không chặn *Tạo nhánh loại trực tiếp*.
 - **Thanh thông báo tự tắt:** thông báo kết quả thao tác ở khu quản trị giải, trang Tài khoản và *Giải đã xoá* tự ẩn sau 4 giây (lỗi giữ 8 giây), có nút **×** để đóng ngay; thông báo mới đếm lại từ đầu thay vì nằm mãi trên đầu trang.
 - **Hiển thị tên VĐV trên điện thoại (`UI Name`):** tách helper dùng chung `shortTeamName` (2 chữ cuối của mỗi VĐV) và bỏ `truncate` ở hồ sơ VĐV, hàng trận đấu, thẻ trận và màn hình TV để VĐV trên điện thoại đọc rõ tên mình và đối thủ.
 - **Lưới lịch sân & cập nhật trận trực tiếp (frontend):** dùng ngày theo múi giờ Việt Nam (`dayOf`) khi chọn tab sau khi thêm ngày mới trên lưới lịch sân, và tạo mới `AbortController` khi mount `useMatchPatches` để tránh huỷ nhầm request cập nhật trận sau remount.
