@@ -109,7 +109,7 @@ export default function CategoriesPage() {
 
       {cat && (
         <Card title={`${cat.code} — ${cat.name}`} actions={<>
-          <CategoryActions cat={cat} entries={list} groupsStarted={groupsStarted} groupsDone={groupsDone} anyStarted={anyStarted} />
+          <CategoryActions cat={cat} entries={list} matches={matches.data ?? []} groupsStarted={groupsStarted} groupsDone={groupsDone} anyStarted={anyStarted} />
           <CategoryCrud cat={cat} entryCount={list.length} anyStarted={anyStarted} onDeleted={() => setCatId("")} />
         </>}>
           <p className="-mt-2 mb-5 text-sm text-slate-500">
@@ -477,17 +477,17 @@ function CategoryCrud({ cat, entryCount, anyStarted, onDeleted }: { cat: Categor
   );
 }
 
-function CategoryActions({ cat, entries, groupsStarted, groupsDone, anyStarted }: { cat: Category; entries: Entry[]; groupsStarted: boolean; groupsDone: boolean; anyStarted: boolean }) {
+function CategoryActions({ cat, entries, matches, groupsStarted, groupsDone, anyStarted }: { cat: Category; entries: Entry[]; matches: Match[]; groupsStarted: boolean; groupsDone: boolean; anyStarted: boolean }) {
   const entryCount = entries.filter((e) => !e.disqualified_at).length;
-  if (cat.format === "knockout") return <DirectKnockoutActions cat={cat} entries={entries} entryCount={entryCount} anyStarted={anyStarted} />;
+  if (cat.format === "knockout") return <DirectKnockoutActions cat={cat} entries={entries} matches={matches} entryCount={entryCount} anyStarted={anyStarted} />;
   return <GroupActions cat={cat} entryCount={entryCount} groupsStarted={groupsStarted} groupsDone={groupsDone} />;
 }
 
 /**
  * Nội dung loại trực tiếp (không chia bảng): bốc thăm xếp thẳng mọi đội vào nhánh (hoặc nhánh thủ công);
- * bốc lại được khi chưa trận nào của nhánh có điểm — `POST /categories/:id/draw`.
+ * bốc lại (ngẫu nhiên hoặc xếp lại cặp bằng nhánh thủ công) được khi chưa trận nào của nhánh có điểm — `POST /categories/:id/draw`.
  */
-function DirectKnockoutActions({ cat, entries, entryCount, anyStarted }: { cat: Category; entries: Entry[]; entryCount: number; anyStarted: boolean }) {
+function DirectKnockoutActions({ cat, entries, matches, entryCount, anyStarted }: { cat: Category; entries: Entry[]; matches: Match[]; entryCount: number; anyStarted: boolean }) {
   const { busy, act } = useAdmin();
   const [confirm, setConfirm] = useState(false);
   if (cat.stage !== "setup" && cat.stage !== "knockout") return null;
@@ -503,7 +503,8 @@ function DirectKnockoutActions({ cat, entries, entryCount, anyStarted }: { cat: 
         onClick={() => setConfirm(true)}>
         <Shuffle className="w-4 h-4" aria-hidden />{redraw ? "Bốc thăm lại" : "Bốc thăm nhánh đấu"}
       </Button>
-      {!redraw && <ManualKnockout cat={cat} entries={entries} />}
+      <ManualKnockout cat={cat} entries={entries} current={redraw ? matches : undefined}
+        disabled={redraw && anyStarted} disabledReason="Đã có trận được nhập điểm" />
       <Modal open={confirm} onClose={() => setConfirm(false)} title={`${redraw ? "Bốc thăm lại" : "Bốc thăm"} ${cat.code}?`}>
         <p className="text-sm text-slate-600">
           Xếp ngẫu nhiên <strong>{entryCount} {cat.is_doubles ? "cặp" : "VĐV"}</strong> thẳng vào nhánh loại trực tiếp, đánh từ <strong>{firstRound}</strong>
