@@ -203,4 +203,30 @@ describe('Lưới lịch sân (PGlite)', { skip: hasPglite ? false : 'chưa cài
     assert.equal(afterReduce.scheduledAt, null);
     await slots.deleteSlot(pool, ADMIN, made[1].id);
   });
+
+  test('moveMatch cập nhật slot_minutes theo khung mới và deleteSlot xoá được khung chỉ còn trận đã huỷ', async () => {
+    const t2 = await svc.createTournament(pool, ADMIN, { slug: 'slot-sync-cup', name: 'Slot Sync', startsAt: start.toISOString(), courts: 2 });
+    const cat2 = await categorySvc.createCategory(pool, ADMIN, t2.id, { code: 'MS', name: 'Đơn nam', isDoubles: false, groupCount: 1 });
+    const entries = await entrySvc.addEntries(pool, ADMIN, cat2.id, ['An', 'Bình', 'Chi'].map((n) => ({ player1Name: n })));
+    await svc.drawGroups(pool, ADMIN, cat2.id);
+    const [m1] = await matchSvc.listMatches(pool, t2.id);
+    await slots.createSlots(pool, ADMIN, t2.id, { startAt: new Date(at(0)).toISOString(), count: 1, minutes: 45, kind: 'play' });
+    await slots.createSlots(pool, ADMIN, t2.id, { startAt: new Date(at(60)).toISOString(), count: 1, minutes: 20, kind: 'play' });
+    const [longSlot, shortSlot] = await slots.listSlots(pool, t2.id);
+    await slots.placeMatch(pool, ADMIN, m1.id, { slotId: longSlot.id, court: 1 });
+    assert.equal((await pool.query('SELECT slot_minutes FROM matches WHERE id = $1', [m1.id])).rows[0].slot_minutes, 45);
+    await courts.moveMatch(pool, ADMIN, m1.id, { court: 1, scheduledAt: shortSlot.startsAt });
+    const moved = (await pool.query('SELECT slot_id, slot_minutes FROM matches WHERE id = $1', [m1.id])).rows[0];
+    assert.equal(moved.slot_id, shortSlot.id);
+    assert.equal(moved.slot_minutes, 20);
+    await courts.moveMatch(pool, ADMIN, m1.id, { court: 1, scheduledAt: new Date(at(120)).toISOString() });
+    const offGrid = (await pool.query('SELECT slot_id, slot_minutes FROM matches WHERE id = $1', [m1.id])).rows[0];
+    assert.equal(offGrid.slot_id, null);
+    assert.equal(offGrid.slot_minutes, null);
+    // Đặt lại vào shortSlot rồi truất quyền 1 VĐV của trận → trận bị huỷ, vẫn xoá được khung trống.
+    await courts.moveMatch(pool, ADMIN, m1.id, { court: 1, scheduledAt: shortSlot.startsAt });
+    const dqId = entries.find((e) => e.id === m1.a?.id || e.id === m1.b?.id)?.id ?? entries[0].id;
+    await entrySvc.disqualifyEntry(pool, ADMIN, dqId, 'Test huỷ');
+    await slots.deleteSlot(pool, ADMIN, shortSlot.id);
+  });
 });

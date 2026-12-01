@@ -352,26 +352,32 @@ async function moveMatch(pool, viewer, matchId, input) {
     const court = input.court === undefined ? m.court : input.court;
     const at = input.scheduledAt === undefined ? m.scheduled_at : input.scheduledAt;
     if (court !== null) checkCourt(court, m.t_courts);
+    const atMs = at ? new Date(at).getTime() : null;
+    const prevAtMs = m.scheduled_at ? new Date(m.scheduled_at).getTime() : null;
+    const timeChanged = atMs !== prevAtMs;
+    const targetSlot = timeChanged && at
+      ? (await c.query(
+        `SELECT id, minutes FROM schedule_slots WHERE tournament_id = $1 AND starts_at = $2::timestamptz AND kind = 'play'`,
+        [m.tournament_id, at],
+      )).rows[0] ?? null
+      : null;
+    const slotId = !timeChanged ? m.slot_id : (targetSlot?.id ?? null);
+    const slotMinutes = !at ? null : !timeChanged ? m.slot_minutes : (targetSlot?.minutes ?? null);
     if (occupying) {
       if (input.scheduledAt !== undefined) throw unprocessable('Trận đang ở sân — chỉ chuyển sân được, không đổi giờ');
       if (court === null) throw unprocessable('Trận đang ở sân — chọn sân mới');
       if (court !== m.court) await assertCourtFree(c, m.tournament_id, court, m.id);
     } else if (at) {
-      await assertBracketOrder(c, m, new Date(at).getTime(), (m.slot_minutes ?? m.t_slot_minutes) * 60_000);
-      const issue = await findScheduleConflict(c, m, court, at);
+      await assertBracketOrder(c, m, atMs, (slotMinutes ?? m.t_slot_minutes) * 60_000);
+      const issue = await findScheduleConflict(c, { ...m, slot_minutes: slotMinutes }, court, at);
       if (issue) throw conflict(issue.code, issue.message);
     }
     // Trận chờ: có giờ → 'scheduled', bỏ giờ → về 'pending'. Trận đang đánh giữ nguyên trạng thái.
     const status = m.status === 'live' ? 'live' : at ? 'scheduled' : 'pending';
-    // Lưới lịch sân: đổi giờ → trận về khung bắt đầu đúng giờ đó (nếu có), không thì ra khỏi lưới.
     await c.query(
-      `UPDATE matches SET court = $2, scheduled_at = $3,
-              slot_minutes = CASE WHEN $3::timestamptz IS NULL THEN NULL ELSE slot_minutes END,
-              slot_id = CASE WHEN $3::timestamptz IS NOT DISTINCT FROM scheduled_at THEN slot_id
-                ELSE (SELECT s.id FROM schedule_slots s WHERE s.tournament_id = matches.tournament_id
-                         AND s.starts_at = $3::timestamptz AND s.kind = 'play') END,
-              status = $4, version = version + 1, updated_at = now() WHERE id = $1`,
-      [m.id, court, at, status],
+      `UPDATE matches SET court = $2, scheduled_at = $3, slot_id = $4, slot_minutes = $5,
+              status = $6, version = version + 1, updated_at = now() WHERE id = $1`,
+      [m.id, court, at, slotId, slotMinutes, status],
     );
     await logEvent(c, m.tournament_id, m.category_id, viewer.id, 'move_match',
       { matchId: m.id, from: { court: m.court, at: m.scheduled_at }, to: { court, at } });
