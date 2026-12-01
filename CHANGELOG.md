@@ -27,7 +27,12 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
 ### Removed
 - **Xếp lịch tự động** (hai thẻ *Vòng bảng* / *Loại trực tiếp* và `POST /tournaments/:id/schedule`): thay bằng lưới lịch sân, BTC tự xếp từng trận. Thẻ *Xếp tay từng trận* (bản trước) cũng được thay bằng lưới.
 
+### Changed
+- **Tối ưu tốc độ phản hồi API (gộp song song truy vấn & batch SQL):** chạy song song kiểm tra quyền xem và truy vấn dữ liệu trên pool (`GET /tournaments/:slug`, `standings`, `matches`, `slots`, `courts`, `/categories/:id/*`, `/matches/:id`, `start`), đồng thời batch hoá `drawGroups` / `insertRoundRobin` bằng `unnest(...)` để giảm số vòng mạng với PostgreSQL (từ tối đa 4 RTT còn 1 RTT ở các endpoint đọc chính).
+
 ### Fixed
+- **Lưới lịch sân & cập nhật trận trực tiếp (frontend):** dùng ngày theo múi giờ Việt Nam (`dayOf`) khi chọn tab sau khi thêm ngày mới trên lưới lịch sân, và tạo mới `AbortController` khi mount `useMatchPatches` để tránh huỷ nhầm request cập nhật trận sau remount.
+- **Sửa đội & nội dung khi trận đang gọi sân / trùng lịch:** `updateEntry` sau bốc thăm chặn sửa khi đội có trận đang gọi sân (`MATCH_CALLED`) và chặn đổi sang VĐV bị trùng giờ thi đấu ở nội dung khác (`PLAYER_TAKEN`); `updateCategory` (đổi hình thức) và `deleteCategory` chặn thao tác khi nội dung còn trận đang gọi sân.
 - **Dời trận & xoá khung giờ (`moveMatch` / `deleteSlot`):** đồng bộ lại `slot_minutes` theo khung giờ đích (hoặc `NULL` khi dời ra ngoài lưới) để tránh kiểm tra trùng giờ sai thời lượng; cho phép xoá khung giờ trên lưới khi chỉ còn trận `cancelled` hoặc `bye`.
 - **Hiển thị trên điện thoại (bảng xếp hạng & tìm VĐV):** chuyển bảng xếp hạng vòng bảng sang dạng thẻ dọc trên màn hình nhỏ để tên VĐV/CLB không bị bóp xuống nhiều dòng hay cắt mất cột điểm; thêm `min-w-0` ở danh sách gợi ý VĐV (`PersonPicker`) và `flex-wrap` ở dòng thông tin thẻ trận (`MatchCard`) để vừa khít khung màn hình.
 - **Cây loại trực tiếp:** bỏ cắt chữ `…` ở thẻ trận và ô *Nhà vô địch*, tăng chiều cao/rộng thẻ (`308×132`) để hiển thị đủ họ tên cả 2 VĐV ở nội dung đôi khi vào vòng trong.
@@ -126,6 +131,9 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
 - Trang chủ: banner gọn hơn, danh sách giải lên ngay dưới banner (trước phần giới thiệu tính năng), cùng thứ tự với bảng chọn giải.
 - Bỏ bộ chọn giao diện ở chân trang và ở trang Tài khoản (đã có trong menu tài khoản).
 - `GET /tournaments` trả thêm `my_role` (`organizer` | `referee` | `null`) và `is_referee` theo người xem.
+
+### Changed
+- **Tối ưu tốc độ phản hồi API (gộp song song truy vấn & batch SQL):** chạy song song kiểm tra quyền xem và truy vấn dữ liệu trên pool (`GET /tournaments/:slug`, `standings`, `matches`, `slots`, `courts`, `/categories/:id/*`, `/matches/:id`, `start`), đồng thời batch hoá `drawGroups` / `insertRoundRobin` bằng `unnest(...)` để giảm số vòng mạng với PostgreSQL (từ tối đa 4 RTT còn 1 RTT ở các endpoint đọc chính).
 
 ### Fixed
 - **Nhập Excel bỏ qua nhầm người "trùng"**: trước đây người ở tab này bị so với mọi tab khác cùng vào một nội dung (vd "ĐƠN NAM A" và "ĐƠN NAM B" gộp vào "Đơn nam") rồi âm thầm "đã đăng ký — bỏ qua". Nay trùng trong file **chỉ xét trong cùng tab**; trùng ở tab khác → báo lỗi chỉ rõ tab + dòng. Người đã có trên hệ thống vẫn tự bỏ qua như cũ.

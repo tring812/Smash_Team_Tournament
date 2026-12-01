@@ -6,7 +6,7 @@
 
 const { effectiveRules, buildRoundRules, sameRules, scopeKey, fromEndLabel } = require('../domain/roundRules');
 const { notFound, conflict, unprocessable } = require('../errors');
-const { withTx, requireOrganizer, logEvent } = require('./tournamentService');
+const { withTx, requireOrganizer, logEvent, assertNoCalledMatch } = require('./tournamentService');
 const { STARTED_SQL, loadCategory, pruneAthletes } = require('./shared');
 
 /** @typedef {import('./tournamentService').Pool} Pool */
@@ -130,6 +130,7 @@ async function updateCategory(pool, viewer, categoryId, patch) {
         `SELECT 1 FROM matches WHERE category_id = $1 AND ${STARTED_SQL} LIMIT 1`, [categoryId],
       )).rows;
       if (started.length) throw conflict('CATEGORY_LOCKED', 'Đã có trận được nhập điểm — không đổi được hình thức thi đấu');
+      await assertNoCalledMatch(c, 'category_id = $1', [categoryId]);
       await c.query('DELETE FROM matches WHERE category_id = $1', [categoryId]);
       await c.query('DELETE FROM groups WHERE category_id = $1', [categoryId]);
       await c.query('UPDATE entries SET draw_lot = NULL WHERE category_id = $1', [categoryId]);
@@ -185,6 +186,7 @@ async function deleteCategory(pool, viewer, categoryId) {
     if (await categoryStarted(c, categoryId)) {
       throw conflict('CATEGORY_STARTED', 'Nội dung đã có trận được nhập điểm — không thể xoá');
     }
+    await assertNoCalledMatch(c, 'category_id = $1', [categoryId]);
     const { rows } = await c.query('SELECT count(*)::int AS n FROM entries WHERE category_id = $1', [categoryId]);
     await logEvent(c, cat.tournament_id, categoryId, viewer.id, 'category_delete', { code: cat.code, name: cat.name, entries: rows[0].n });
     await c.query('DELETE FROM categories WHERE id = $1', [categoryId]);

@@ -15,10 +15,10 @@ const { schemas } = require('../schemas');
  */
 module.exports = function registerCategoriesRoutes(api, { pool, id, me, touchCategory, touchEntry }) {
   // ── Nội dung ──
-  const visibleCategory = async (req) => {
+  const readCategory = async (req, load) => {
     const cid = id(req.params.id);
-    await svc.assertCategoryVisible(pool, cid, me(req));
-    return cid;
+    const [, out] = await Promise.all([svc.assertCategoryVisible(pool, cid, me(req)), load(cid)]);
+    return out;
   };
   api.patch('/categories/:id', auth.requireAuth, async (req, res) => {
     await touchCategory(res, id(req.params.id));
@@ -39,9 +39,9 @@ module.exports = function registerCategoriesRoutes(api, { pool, id, me, touchCat
     await categorySvc.deleteCategory(pool, me(req), id(req.params.id));
     res.status(204).end();
   });
-  api.get('/categories/:id/entries', async (req, res) => res.json(await svc.listEntries(pool, await visibleCategory(req))));
-  api.get('/categories/:id/standings', async (req, res) => res.json(await svc.groupStandings(pool, await visibleCategory(req))));
-  api.get('/categories/:id/bracket', async (req, res) => res.json(await matchSvc.getBracket(pool, await visibleCategory(req))));
+  api.get('/categories/:id/entries', async (req, res) => res.json(await readCategory(req, (cid) => svc.listEntries(pool, cid))));
+  api.get('/categories/:id/standings', async (req, res) => res.json(await readCategory(req, (cid) => svc.groupStandings(pool, cid))));
+  api.get('/categories/:id/bracket', async (req, res) => res.json(await readCategory(req, (cid) => matchSvc.getBracket(pool, cid))));
   api.post('/categories/:id/entries', auth.requireAuth, async (req, res) => {
     const { entries } = schemas.addEntries.parse(req.body);
     await touchCategory(res, id(req.params.id));

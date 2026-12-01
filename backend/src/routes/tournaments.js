@@ -107,12 +107,13 @@ module.exports = function registerTournamentsRoutes(api, { pool, id, me, touch }
   // BXH mọi nội dung của giải trong MỘT request (trang giải: tab Bảng đấu / tìm VĐV) thay cho 1 request mỗi nội dung.
   api.get('/tournaments/:id/standings', async (req, res) => {
     const tid = id(req.params.id);
-    await svc.assertVisible(pool, tid, me(req));
-    res.json(await svc.tournamentStandings(pool, tid));
+    const [, out] = await Promise.all([svc.assertVisible(pool, tid, me(req)), svc.tournamentStandings(pool, tid)]);
+    res.json(out);
   });
   api.get('/tournaments/:id/matches', async (req, res) => {
     const tid = id(req.params.id);
-    await svc.assertVisible(pool, tid, me(req));
-    res.json(await matchSvc.listMatches(pool, tid, schemas.matchFilter.parse(req.query)));
+    const filter = schemas.matchFilter.parse(req.query);
+    const [, out] = await Promise.all([svc.assertVisible(pool, tid, me(req)), matchSvc.listMatches(pool, tid, filter)]);
+    res.json(out);
   });
 };

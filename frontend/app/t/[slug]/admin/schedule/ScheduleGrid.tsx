@@ -136,7 +136,7 @@ export function ScheduleGrid() {
     else if (daySlots.length) body.afterSlotId = daySlots[daySlots.length - 1]!.id;
     const ok = await act(() => api<ScheduleSlot[]>(`/tournaments/${t.id}/slots`, { method: "POST", body }), (r) => `Lưới có ${r.length} khung giờ`);
     if (ok) {
-      if (body.startAt) setPickedDay(String(body.startAt).slice(0, 10));
+      if (body.startAt) setPickedDay(dayOf(String(body.startAt)));
       setAdding(null);
     }
   }

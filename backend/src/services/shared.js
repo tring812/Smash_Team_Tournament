@@ -27,18 +27,30 @@ const DISQUALIFIABLE_ENTRY_SQL = `(e.disqualified_at IS NULL AND (
   ))))`;
 
 /**
- * Chèn các trận vòng tròn cho một bảng.
+ * Chạy nhiều truy vấn độc lập: song song trên Pool (giảm còn 1 vòng mạng), tuần tự trên transaction client.
+ * @param {Queryable & { connect?: Function }} db @param {Array<[string, unknown[]?]>} queries
+ */
+async function runQueries(db, queries) {
+  if (typeof db.connect === 'function') return Promise.all(queries.map(([sql, params]) => db.query(sql, params)));
+  const out = [];
+  for (const [sql, params] of queries) out.push(await db.query(sql, params));
+  return out;
+}
+
+/**
+ * Chèn các trận vòng tròn cho một bảng (1 câu lệnh batch).
  * @param {Queryable} c @param {any} cat @param {string} groupId @param {string[]} entryIds
  */
 async function insertRoundRobin(c, cat, groupId, entryIds) {
   const pairs = roundRobin(entryIds);
-  for (const [pos, p] of pairs.entries()) {
-    await c.query(
-      `INSERT INTO matches (tournament_id, category_id, stage, group_id, round, position, entry_a_id, entry_b_id)
-       VALUES ($1, $2, 'group', $3, $4, $5, $6, $7)`,
-      [cat.tournament_id, cat.id, groupId, p.round, pos, p.a, p.b],
-    );
-  }
+  if (!pairs.length) return 0;
+  await c.query(
+    `INSERT INTO matches (tournament_id, category_id, stage, group_id, round, position, entry_a_id, entry_b_id)
+     SELECT $1, $2, 'group', $3, r, p, a, b
+       FROM unnest($4::int[], $5::int[], $6::uuid[], $7::uuid[]) AS v(r, p, a, b)`,
+    [cat.tournament_id, cat.id, groupId,
+      pairs.map((p) => p.round), pairs.map((_, pos) => pos), pairs.map((p) => p.a), pairs.map((p) => p.b)],
+  );
   return pairs.length;
 }
 
@@ -194,6 +206,6 @@ function presentMatch(r) {
 }
 
 module.exports = {
-  STARTED_SQL, CALLED_SQL, DISQUALIFIABLE_ENTRY_SQL, insertRoundRobin, playersOfEntry, entryPlayers, entryCode,
+  STARTED_SQL, CALLED_SQL, DISQUALIFIABLE_ENTRY_SQL, runQueries, insertRoundRobin, playersOfEntry, entryPlayers, entryCode,
   loadCategory, pruneAthletes, clearStaffAssignments, requireStaffName, matchSelectFrom, MATCH_SELECT, presentMatch,
 };
