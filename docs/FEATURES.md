@@ -92,7 +92,7 @@ Quyền **luôn kiểm tra ở server** (đọc lại vai trò từ DB mỗi req
 | `/t/<slug>/admin` | Quản trị — Tổng quan | BTC |
 | `/t/<slug>/admin/categories` | Quản trị — Nội dung & VĐV | BTC |
 | `/t/<slug>/admin/athletes` | Quản trị — **Vận động viên** (hồ sơ: MSSV, SĐT, email, nội dung đang đăng ký) | BTC |
-| `/t/<slug>/admin/courts` | Quản trị — **Điều phối sân** (gọi trận, trọng tài sân, hàng chờ) | BTC |
+| `/t/<slug>/admin/courts` | Quản trị — **Điều phối sân** (lưới giờ × sân, gọi trận, trọng tài sân, tìm trận chờ) | BTC |
 | `/t/<slug>/admin/schedule` | Quản trị — Xếp lịch sân (lịch dự kiến) | BTC |
 | `/t/<slug>/admin/matches` | Quản trị — Trận đấu & trọng tài | BTC |
 | `/t/<slug>/admin/staff` | Quản trị — Ban tổ chức | BTC |
@@ -204,19 +204,22 @@ Trường bị khoá hiện mờ kèm lý do; server kiểm tra lại (lỗi 409
 - Cột **Thăm**: số bốc thăm phụ của đội (dùng phá hoà cuối cùng ở bảng xếp hạng).
 
 ### 6.3 Điều phối sân (ngày thi đấu)
-Màn hình BTC dùng suốt ngày thi đấu — **lịch giờ chỉ là dự kiến, sân trống thì gọi trận kế tiếp** (xem [7.9](#79-điều-phối-sân)). Tự cập nhật mỗi 5 giây.
+Màn hình BTC dùng suốt ngày thi đấu — **lịch giờ chỉ là dự kiến, sân trống thì gọi trận kế tiếp** (xem [7.9](#79-điều-phối-sân)). Cập nhật trực tiếp qua SSE (mất kết nối thì 5 giây / lần).
 
-| Thẻ sân | Thao tác |
+**Lưới gọn** cùng dạng với Xếp lịch sân: hàng = khung giờ của ngày đang xem (tab ngày, mặc định hôm nay), cột = sân; khung đang diễn ra được tô và lưới tự cuộn tới đó. Hàng đầu **Trên sân** là tình trạng thực tế từng sân: *Trống* (kèm gợi ý trận kế tiếp), *Đã gọi · N′*, hoặc tỉ số game đang đánh · N′. Mỗi ô chỉ ghi mã nội dung + mã đội gọn (vd MS **A1–A3**) và trạng thái: **Chờ** · **Trễ +N′** (giờ dự kiến theo thực tế) · **Đã gọi** · **Đang đánh** · **Xong**; "· S3" = trận đang ở sân khác ô lịch. Danh sách trận và ô tìm kiếm **không hiện sẵn** — nhấn một ô (hoặc tên sân) mới mở bảng thao tác (bottom sheet trên điện thoại):
+
+| Phần | Thao tác |
 |---|---|
-| **Trống** | Hiện **gợi ý trận kế tiếp** (cả 2 đội rảnh, đã nghỉ đủ) → **Gọi vào sân**; hoặc **Trận khác** để chọn từ hàng chờ |
-| **Đã gọi** (vàng, kèm số phút đã chờ) | **Bàn điểm** · **Chuyển sân** · **Rút về** hàng chờ (khi chưa có điểm) |
-| **Đang đánh** (đỏ, kèm tỉ số và số phút trên sân) | **Bàn điểm** · **Chuyển sân** (điểm giữ nguyên) |
+| **Tình trạng sân** | Ô **Trọng tài sân**. Trận đang ở sân: **Bàn điểm** · **Chuyển sân** · **Rút về** hàng chờ (khi chưa đánh) · **Trọng tài trận** |
+| **Lịch ô HH:MM** | Trận xếp ở ô đó: **Gọi** vào sân · **Dời** (đồng hồ) · **Trọng tài trận**; trận đang ở sân khác có nút **Mở sân N** |
+| **Trận chờ** | Ô **tìm** theo mã đội (MS-A1) / tên VĐV / bảng; gợi ý của sân lên đầu, rồi trận dự kiến ở sân này; **Gọi** vào sân · **Dời** |
 
-- Mỗi sân có ô **Trọng tài sân**: giao một trọng tài phụ trách cả sân — mọi trận vào sân đó (chưa gán trọng tài riêng) thuộc người này. Ngoài ra trên từng thẻ sân, gợi ý trận và từng dòng **Hàng chờ**, BTC chọn trực tiếp **Trọng tài trận** cho từng trận cụ thể (ưu tiên cao hơn trọng tài sân).
-- **Hàng chờ**: mọi trận đủ 2 đội chưa vào sân, sắp theo giờ dự kiến; nhãn đỏ "X đang ở sân N" (không gọi được), nhãn vàng "Nghỉ thêm ~N′"; gọi nhanh vào sân trống bất kỳ, hoặc **Dời** (đồng hồ).
-- Lỗi (sân đang bận, VĐV đang ở sân khác…) hiện ngay trong hộp thoại, giữ nguyên lựa chọn.
+- Mỗi sân có ô **Trọng tài sân**: giao một trọng tài phụ trách cả sân — mọi trận vào sân đó (chưa gán trọng tài riêng) thuộc người này. **Trọng tài trận** chọn trực tiếp cho trận trên sân / trận của ô (ưu tiên cao hơn trọng tài sân).
+- Trận chờ có nhãn đỏ "X đang ở sân N" (không gọi được), nhãn vàng "Nghỉ thêm ~N′". Sân đang có trận thì nút Gọi khoá, kèm nhắc rút về / chờ xong.
+- Lỗi (sân đang bận, VĐV đang ở sân khác…) hiện ở thông báo đầu trang (bảng thao tác đóng khi bấm Gọi).
 - Khán giả thấy trận đã gọi với nhãn vàng **"Mời ra sân"** trên lịch thi đấu.
-- Gọi trận **trước giờ khai mạc** → hỏi lại ("Giải chưa khai mạc — vẫn gọi?"). **Rút về** một trận đã có điểm → hỏi lại. Hộp **Chuyển sân** làm mờ sân hiện tại và sân đang có trận, chọn sẵn sân trống đầu tiên. Nhãn "Đã gọi / Đang đánh · x phút" tự cập nhật mỗi 30 giây.
+- Gọi trận **trước giờ khai mạc** → hỏi lại ("Giải chưa khai mạc — vẫn gọi?"). **Rút về** một trận đã có điểm → hỏi lại. Hộp **Chuyển sân** làm mờ sân hiện tại và sân đang có trận, chọn sẵn sân trống đầu tiên.
+- Giải chưa có khung giờ → lưới chỉ có hàng *Trên sân*, nhấn tên sân để gọi trận.
 
 ### 6.4 Xếp lịch sân (lưới khung giờ × sân)
 BTC **tự xếp mọi trận** trên một lưới giống bảng lịch Excel (không còn xếp tự động) — xem [7.5](#75-xếp-lịch-sân):
@@ -460,7 +463,7 @@ Mỗi giải có danh sách **hồ sơ VĐV** riêng. Khi thêm đội (dán, Ex
 - **Nhận diện Atlas Studio**: toàn bộ giao diện dùng nền than, ánh đỏ và chữ sáng, từ điều hướng đến các trang giải, quản trị, tài khoản, bàn trọng tài và TV. Khung, thẻ, bảng, biểu mẫu, hộp thoại và nút đều bo góc; trạng thái nghiệp vụ vẫn có nhãn chữ và màu riêng. Giữ vùng chạm tối thiểu 44px, focus bàn phím và hỗ trợ giảm chuyển động. Biên bản trên web dùng nền tối, bản in/PDF vẫn nền trắng.
 - **Trang chủ**: chữ Smash Team cỡ lớn và thẻ giải xếp so le trên máy tính. Có mục hướng dẫn và hỏi đáp. Danh sách giải lọc ngay trên dữ liệu đã tải; chỉ hiện lựa chọn Nháp khi người xem có giải nháp trong danh sách. Hai nút tra cứu trên máy tính chuyển xuống thanh đáy trên điện thoại.
 - **Tổng quan quản trị**: banner Atlas hiển thị địa điểm, giờ bắt đầu, tiến độ và lối vào Điều phối sân. Thanh bên, thanh tiêu đề, số liệu, trận trên sân, nhật ký và cấu hình cùng dùng bảng màu Atlas.
-- **Không gian admin**: thanh bên chia nhóm Điều hành / Chuẩn bị giải / Quản trị, thu gọn thành biểu tượng trên máy tính; menu điện thoại giữ focus, đóng bằng Esc và không cho focus vào nội dung phía sau. Tổng quan hiển thị tiến độ (không tính trận miễn đấu/huỷ), số sân trống theo trạng thái chiếm sân thực tế, các trận trên sân và lối tắt tới điều phối/xếp lịch/nội dung/TV. Cấu hình và vùng nguy hiểm nằm trong mục thu gọn, vẫn giữ kiểm tra quyền và xác nhận cũ. Điều phối sân lọc Tất cả / Sân trống / Đang đánh / Đã gọi, có số lượng theo dữ liệu hiện tại.
+- **Không gian admin**: thanh bên chia nhóm Điều hành / Chuẩn bị giải / Quản trị, thu gọn thành biểu tượng trên máy tính; menu điện thoại giữ focus, đóng bằng Esc và không cho focus vào nội dung phía sau. Tổng quan hiển thị tiến độ (không tính trận miễn đấu/huỷ), số sân trống theo trạng thái chiếm sân thực tế, các trận trên sân và lối tắt tới điều phối/xếp lịch/nội dung/TV. Cấu hình và vùng nguy hiểm nằm trong mục thu gọn, vẫn giữ kiểm tra quyền và xác nhận cũ. Điều phối sân có số sân trống / đã gọi / đang đánh / trận chờ theo dữ liệu hiện tại.
 - **Tải dữ liệu tiết kiệm**: các GET cùng đường dẫn đang chạy trong cùng tab được gộp; mỗi nơi nhận bản JSON riêng và có thể huỷ độc lập. Lớp API không lưu cache kết quả, không chia sẻ request phía máy chủ; mọi thao tác ghi/đổi phiên bỏ việc dùng chung các GET cũ. Giữ cache công khai có giới hạn khi chuyển tab của `usePoll`, cập nhật tại chỗ qua `mutate` và quy tắc chỉ nhận kết quả mới nhất; đổi trang/bộ lọc huỷ lượt tải cũ. Tab ẩn không tự tải theo polling/SSE; quay lại sẽ làm mới dữ liệu. Giữ phạm vi SSE (`matchEvent`, `resultTick`, `anyTick`) để chỉ tải trận/nội dung bị đổi; thao tác chọn giao đầu tiên chuyển giải sang đang diễn ra sẽ báo thay đổi toàn bộ. Đổi nhịp polling do trạng thái SSE không tự khởi tạo thêm request; `ms <= 0` vẫn tắt chu kỳ. Công cụ Excel chỉ tải khi mở mục Nhập / xuất (giữ trạng thái khi thu gọn); nhánh đấu và kết quả tìm VĐV hai bước tải theo nhu cầu, có trạng thái chờ.
 - **Tương thích bảng xếp hạng**: ưu tiên `GET /tournaments/:id/standings`. Chỉ khi nhận đúng `404 NOT_FOUND` với tiêu đề “API không tồn tại” mới dùng `GET /categories/:id/standings` cho các nội dung đã bốc thăm, tối đa bốn request đồng thời và giữ thứ tự nội dung. Trong một phút, trang nhớ máy chủ chưa có route tổng hợp để không lặp lỗi mỗi chu kỳ; sau đó thử lại. Không lưu kết quả riêng, không chia sẻ trạng thái giữa các trang/phiên. Các lỗi quyền, tài nguyên không tồn tại, mạng hoặc máy chủ vẫn được báo; huỷ tải khi chuyển trang/bộ lọc vẫn được giữ. Thay đổi cấu trúc qua SSE làm mới metadata giải; danh sách ID/giai đoạn nội dung đổi sẽ tải lại BXH để hiển thị ngay bảng vừa bốc thăm. Áp dụng cho Bảng đấu và phần BXH khi tìm VĐV trong Lịch.
 - **Font chữ**: Inter và Barlow Condensed tự phục vụ bằng WOFF2 gộp Latin/tiếng Việt, preload từ HTML và `font-display: swap`. Giữ độ đậm, kiểu đứng/nghiêng và font dự phòng; tránh tải thêm cả bộ Latin mở rộng vì một số chữ tiếng Việt. Không cần kết nối Google Fonts khi build. Nguồn, giấy phép và cách tạo lại nằm trong `frontend/app/fonts/README.md`.
