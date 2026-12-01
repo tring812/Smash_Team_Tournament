@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { GitBranch, ListOrdered } from "lucide-react";
+import { GitBranch, ListOrdered, X } from "lucide-react";
 import { api } from "../../../../lib/api";
 import type { Category, Entry, GroupStanding } from "../../../../lib/types";
 import { Button, Modal } from "../../../../components/ui";
@@ -9,16 +9,43 @@ import { useAdmin } from "../AdminContext";
 
 type Team = { id: string; name: string; club: string; group: string; rank: number | null; qualified: boolean };
 type Pair = [string, string]; // "" = miễn đấu
+type Slot = { i: number; side: 0 | 1 };
 
 const SIZES = [1, 2, 4, 8, 16, 32];
-/** Tên vòng đầu theo số trận: 1 = chung kết, 2 = bán kết, 4 = tứ kết… */
-const firstRoundLabel = (pairs: number) => (pairs === 1 ? "Chung kết" : pairs === 2 ? "Bán kết" : pairs === 4 ? "Tứ kết" : `Vòng 1/${pairs}`);
+/** Tên vòng theo số trận: 1 = chung kết, 2 = bán kết, 4 = tứ kết… */
+const roundLabel = (m: number) => (m === 1 ? "Chung kết" : m === 2 ? "Bán kết" : m === 4 ? "Tứ kết" : `Vòng 1/${m}`);
+/** Mã ngắn của trận j trong vòng có m trận: CK, BK1, TK3, V1/8-2… */
+const matchCode = (m: number, j: number) => (m === 1 ? "CK" : m === 2 ? `BK${j + 1}` : m === 4 ? `TK${j + 1}` : `V1/${m}-${j + 1}`);
 const fit = (n: number) => SIZES.find((s) => s * 2 >= n) ?? 32;
+const seedOf = (x: Team) => (x.group && x.rank ? `${x.group}${x.rank}` : "");
+
+/** Nhãn hạt giống "A1" = Bảng A hạng 1; màu hổ phách = đội không thuộc nhóm đi tiếp. */
+function Seed({ x }: { x: Team }) {
+  const s = seedOf(x);
+  if (!s) return null;
+  return (
+    <span className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${x.qualified ? "bg-slate-100 text-slate-600" : "bg-amber-100 text-amber-800"}`}
+      title={x.qualified ? `Bảng ${x.group} hạng ${x.rank}` : `Bảng ${x.group} hạng ${x.rank} — không thuộc nhóm đi tiếp`}>
+      {s}
+    </span>
+  );
+}
+
+/** Ô trống kế tiếp sau vị trí phẳng `after` (vòng lại từ đầu); null khi đã đầy. */
+function nextEmpty(ps: Pair[], after: number): Slot | null {
+  const n = ps.length * 2;
+  for (let k = 1; k <= n; k++) {
+    const idx = (after + k) % n;
+    if (!ps[idx >> 1]?.[idx % 2]) return { i: idx >> 1, side: (idx % 2) as 0 | 1 };
+  }
+  return null;
+}
 
 /**
- * Tạo nhánh loại trực tiếp THỦ CÔNG: BTC nhập cặp nào gặp cặp nào ở vòng đầu (bốc thăm / sắp xếp ở nơi khác).
- * Ô "Miễn đấu" = đội còn lại đi thẳng vòng sau. Trận 1 + 2 gặp nhau ở vòng sau, trận 3 + 4… Nội dung có tranh hạng
- * Ba–Tư → máy chủ tự tạo trận tranh 3–4 cho hai đội thua bán kết. Dùng `POST /categories/:id/knockout { pairs }`.
+ * Tạo nhánh loại trực tiếp THỦ CÔNG: BTC xếp cặp vòng đầu (bốc thăm / sắp xếp ở nơi khác) trên sơ đồ nhánh cây.
+ * Danh sách chọn chỉ gồm các đội đi tiếp theo quy định (`advance_per_group` đội đầu mỗi bảng); có thể bật xem cả đội
+ * khác khi BTC chủ ý. Ô để trống = miễn đấu, đội còn lại đi thẳng vòng sau. Nội dung có tranh hạng Ba–Tư → máy chủ tự
+ * tạo trận tranh 3–4 cho hai đội thua bán kết. Dùng `POST /categories/:id/knockout { pairs }`.
  */
 export function ManualKnockout({ cat, entries, disabled }: { cat: Category; entries?: Entry[]; disabled?: boolean }) {
   // Nội dung loại trực tiếp (không chia bảng): mọi đội còn thi đấu phải vào nhánh, lấy từ danh sách `entries`.
@@ -27,26 +54,31 @@ export function ManualKnockout({ cat, entries, disabled }: { cat: Category; entr
   const [open, setOpen] = useState(false);
   const [teams, setTeams] = useState<Team[] | null>(null);
   const [pairs, setPairs] = useState<Pair[]>([]);
+  const [active, setActive] = useState<Slot | null>(null);
+  const [showAll, setShowAll] = useState(false);
+
+  function init(list: Team[]) {
+    setTeams(list);
+    setPairs(Array.from({ length: fit(list.filter((x) => x.qualified).length) }, (): Pair => ["", ""]));
+    setActive({ i: 0, side: 0 });
+    setShowAll(false);
+  }
 
   async function start() {
     setOpen(true);
     setTeams(null);
     if (direct) {
-      const list = (entries ?? []).filter((e) => !e.disqualified_at)
-        .map((e): Team => ({ id: e.id, name: e.name, club: e.club, group: "", rank: null, qualified: true }));
-      setTeams(list);
-      setPairs(Array.from({ length: fit(list.length) }, (): Pair => ["", ""]));
+      init((entries ?? []).filter((e) => !e.disqualified_at)
+        .map((e): Team => ({ id: e.id, name: e.name, club: e.club, group: "", rank: null, qualified: true })));
       return;
     }
     try {
       const groups = await api<GroupStanding[]>(`/categories/${cat.id}/standings`);
-      const list = groups.flatMap((g) => g.standings.filter((r) => !r.disqualified).map((r) => ({
+      init(groups.flatMap((g) => g.standings.filter((r) => !r.disqualified).map((r) => ({
         id: r.entryId, name: r.name, club: r.club, group: g.name, rank: r.rank,
-        // ★ chỉ khi bảng đã đánh xong — trước đó thứ hạng chỉ theo thăm phụ, dễ gây hiểu lầm.
-        qualified: g.complete && r.rank !== null && r.rank <= cat.advance_per_group,
-      })));
-      setTeams(list);
-      setPairs(Array.from({ length: fit(list.filter((x) => x.qualified).length) }, (): Pair => ["", ""]));
+        // Đi tiếp = trong N đội đầu bảng theo quy định nội dung (nút chỉ mở khi mọi bảng đã đánh xong).
+        qualified: r.rank !== null && r.rank <= cat.advance_per_group,
+      }))));
     } catch (err) {
       setOpen(false);
       setError((err as Error).message);
@@ -55,13 +87,34 @@ export function ManualKnockout({ cat, entries, disabled }: { cat: Category; entr
 
   const byId = useMemo(() => new Map((teams ?? []).map((x) => [x.id, x])), [teams]);
   const used = pairs.flat().filter(Boolean);
-  const label = (x: Team) => (direct ? `${x.name}${x.club ? ` · ${x.club}` : ""}` : `${x.name} · Bảng ${x.group}${x.rank ? ` hạng ${x.rank}` : ""}`);
-  const resize = (n: number) => setPairs(Array.from({ length: n }, (_, i): Pair => pairs[i] ?? ["", ""]));
+  /** Đội trong danh sách chọn: đội đi tiếp (+ đội khác khi bật), luôn kèm đội đã xếp. */
+  const pool = (teams ?? []).filter((x) => x.qualified || showAll || used.includes(x.id));
+  const hidden = (teams ?? []).filter((x) => !x.qualified).length;
+  const where = new Map<string, string>();
+  pairs.forEach((p, i) => p.forEach((id) => { if (id) where.set(id, matchCode(pairs.length, i)); }));
+
+  const resize = (n: number) => {
+    setPairs(Array.from({ length: n }, (_, i): Pair => pairs[i] ?? ["", ""]));
+    if (active && active.i >= n) setActive(null);
+  };
   const setSlot = (i: number, side: 0 | 1, v: string) => setPairs(pairs.map((p, k): Pair => (k !== i ? p : side === 0 ? [v, p[1]] : [p[0], v])));
+
+  /** Đặt đội vào ô đang chọn (hoặc ô trống đầu tiên); đội đã xếp chỗ khác thì chuyển sang. Sau đó nhảy tới ô trống kế. */
+  const place = (id: string) => {
+    const target = active ?? nextEmpty(pairs, -1);
+    if (!target) return;
+    const next = pairs.map((p, k): Pair => {
+      const q: Pair = [p[0] === id ? "" : p[0], p[1] === id ? "" : p[1]];
+      if (k === target.i) q[target.side] = id;
+      return q;
+    });
+    setPairs(next);
+    setActive(nextEmpty(next, target.i * 2 + target.side));
+  };
 
   /** Lý do chưa tạo được (máy chủ kiểm tra lại). */
   const problems: string[] = [];
-  const empty = pairs.map((p, i) => (!p[0] && !p[1] ? i + 1 : 0)).filter(Boolean);
+  const empty = pairs.map((p, i) => (!p[0] && !p[1] ? matchCode(pairs.length, i) : "")).filter(Boolean);
   if (empty.length) problems.push(`trận ${empty.join(", ")} chưa có đội`);
   if (used.length < 2) problems.push("cần ít nhất 2 đội");
   if (cat.third_place && (pairs.length < 2 || (pairs.length === 2 && pairs.some((p) => !p[0] || !p[1])))) {
@@ -77,53 +130,162 @@ export function ManualKnockout({ cat, entries, disabled }: { cat: Category; entr
     if (ok) setOpen(false);
   };
 
-  const pick = "min-h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-surface px-3 text-sm text-slate-800";
+  /** Các vòng của nhánh: số trận mỗi vòng, từ vòng đầu tới chung kết. */
+  const rounds: number[] = [];
+  for (let m = pairs.length; m >= 1; m /= 2) rounds.push(m);
+
+  /** Nhãn ô ở vòng sau: đội đi thẳng (miễn đấu) hoặc "Thắng TK1". */
+  const fromChild = (r: number, child: number) => {
+    if (r - 1 === 0) {
+      const [a, b] = pairs[child] ?? ["", ""];
+      if (!a && !b) return <span className="text-slate-400">—</span>;
+      if (!a || !b) return <span className="font-semibold text-slate-700">{byId.get(a || b)?.name} <span className="font-normal text-slate-400">(miễn đấu)</span></span>;
+    }
+    return <span className="text-slate-500">Thắng {matchCode(rounds[r - 1] ?? 1, child)}</span>;
+  };
+
+  const slotView = (i: number, side: 0 | 1) => {
+    const p = pairs[i] ?? ["", ""];
+    const id = p[side];
+    const t = id ? byId.get(id) : undefined;
+    const on = active?.i === i && active.side === side;
+    const other = p[side === 0 ? 1 : 0];
+    const code = matchCode(pairs.length, i);
+    return (
+      <div className={`flex min-h-11 items-center rounded-lg border transition-colors ${on ? "border-primary bg-primary/5 ring-2 ring-primary/30" : t ? "border-slate-200 bg-surface" : "border-dashed border-slate-300 bg-surface-2"}`}>
+        <button type="button" aria-pressed={on} onClick={() => setActive(on ? null : { i, side })}
+          aria-label={`${code}, ô ${side === 0 ? "trên" : "dưới"}: ${t ? t.name : other ? "miễn đấu" : "trống"}`}
+          className="flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-2 px-2.5 text-left">
+          {t ? <><Seed x={t} /><span className="truncate text-sm font-semibold text-slate-800" title={t.name}>{t.name}</span></>
+            : <span className="text-xs italic text-slate-400">{on ? "Chọn đội trong danh sách…" : other ? "Miễn đấu" : "Trống — chạm để chọn"}</span>}
+        </button>
+        {t && (
+          <button type="button" onClick={() => setSlot(i, side, "")} aria-label={`Bỏ ${t.name} khỏi ${code}`}
+            className="mr-1 grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+            <X className="h-3.5 w-3.5" aria-hidden />
+          </button>
+        )}
+      </div>
+    );
+  };
+
+  const groupsOfPool = direct ? [{ name: "", list: pool }]
+    : [...new Set(pool.map((x) => x.group))].map((name) => ({ name, list: pool.filter((x) => x.group === name) }));
+  const target = active ?? nextEmpty(pairs, -1);
+
   return (
     <>
       <Button variant="outline" disabled={busy || disabled} title={disabled ? "Các bảng chưa đánh xong" : undefined} onClick={() => void start()}>
         <ListOrdered className="h-4 w-4" aria-hidden />Nhánh thủ công
       </Button>
-      <Modal open={open} onClose={() => setOpen(false)} title={`Tạo nhánh thủ công — ${cat.code}`} maxWidth="max-w-2xl">
+      <Modal open={open} onClose={() => setOpen(false)} title={`Tạo nhánh thủ công — ${cat.code}`} maxWidth="max-w-6xl">
         {!teams ? <p role="status" className="text-sm text-slate-500">Đang tải danh sách đội…</p> : (
           <div className="space-y-4 text-sm">
-            <p className="text-slate-600">
-              Nhập cặp đấu vòng đầu đã bốc thăm ở nơi khác{direct ? " — nội dung không chia bảng nên phải xếp đủ mọi đội" : ""}. Thắng trận 1 gặp thắng trận 2, trận 3 gặp trận 4… Chọn
-              <strong> Miễn đấu</strong> để đội còn lại đi thẳng vòng sau.
-              {cat.third_place && <> Nội dung có <strong>tranh hạng Ba–Tư</strong>: tự tạo trận tranh 3–4 giữa hai đội thua bán kết.</>}
-            </p>
-            <label className="flex flex-wrap items-center gap-2 font-semibold text-slate-700">
-              Vòng đầu
-              <select className={`${pick} w-auto`} value={pairs.length} onChange={(e) => resize(Number(e.target.value))}>
-                {SIZES.filter((s) => s * 2 <= Math.max(teams.length, 2) * 2).map((s) => (
-                  <option key={s} value={s}>{firstRoundLabel(s)} — {s} trận ({s * 2} suất)</option>
-                ))}
-              </select>
-            </label>
-            <ol className="space-y-2">
-              {pairs.map((p, i) => (
-                <li key={i} className="rounded-xl border border-slate-100 p-2.5">
-                  <p className="mb-1.5 text-xs font-bold text-slate-500">Trận {i + 1}{i % 2 === 0 && pairs.length > 1 ? ` · gặp thắng trận ${i + 2} ở vòng sau` : ""}</p>
-                  <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-center">
-                    {([0, 1] as const).map((side) => (
-                      <label key={side} className={side === 1 ? "sm:order-3" : ""}>
-                        <span className="sr-only">Trận {i + 1}, đội {side === 0 ? "A" : "B"}</span>
-                        <select className={pick} value={p[side]} onChange={(e) => setSlot(i, side, e.target.value)}>
-                          <option value="">— Miễn đấu —</option>
-                          {teams.filter((x) => x.id === p[side] || !used.includes(x.id)).map((x) => (
-                            <option key={x.id} value={x.id}>{x.qualified && !direct ? "★ " : ""}{label(x)}</option>
-                          ))}
-                        </select>
-                      </label>
-                    ))}
-                    <span className="text-center text-xs font-bold text-slate-400 sm:order-2" aria-hidden>VS</span>
-                  </div>
-                  {p.some(Boolean) && p.some((v) => !v) && <p className="mt-1 text-xs text-slate-500">→ {byId.get(p[0] || p[1])?.name} đi thẳng vòng sau</p>}
-                </li>
-              ))}
-            </ol>
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <p className="max-w-2xl text-slate-600">
+                Chạm một ô trên nhánh rồi chọn đội (hoặc chọn đội liên tiếp để xếp lần lượt){direct ? " — nội dung không chia bảng nên phải xếp đủ mọi đội" : ""}.
+                Ô để trống là <strong>miễn đấu</strong>: đội còn lại đi thẳng vòng sau.
+                {cat.third_place && <> Có <strong>tranh hạng Ba–Tư</strong>: tự tạo trận 3–4 giữa hai đội thua bán kết.</>}
+              </p>
+              <label className="flex items-center gap-2 font-semibold text-slate-700">
+                Vòng đầu
+                <select className="min-h-11 rounded-xl border border-slate-200 bg-surface px-3 text-sm text-slate-800" value={pairs.length}
+                  onChange={(e) => resize(Number(e.target.value))}>
+                  {/* Mỗi trận vòng đầu cần ít nhất 1 đội → tối đa `pool.length` trận (16 đội trở lên mới có Vòng 1/16). */}
+                  {SIZES.filter((s) => s <= Math.max(pool.length, 2, pairs.length)).map((s) => (
+                    <option key={s} value={s}>{roundLabel(s)} — {s} trận ({s * 2} suất)</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-[19rem_minmax(0,1fr)]">
+              {/* Danh sách đội đi tiếp */}
+              <aside className="space-y-2 rounded-xl border border-slate-200 bg-surface-2 p-3 lg:sticky lg:top-0 lg:self-start">
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="font-bold text-slate-800">{direct ? "Đội thi đấu" : `Đội đi tiếp · ${cat.advance_per_group} đội/bảng`}</p>
+                  <span className="text-xs font-bold tabular-nums text-slate-500">{used.length}/{pool.length}</span>
+                </div>
+                <p className="text-xs text-slate-500" aria-live="polite">
+                  {target ? <>Đang xếp vào <strong className="text-slate-700">{matchCode(pairs.length, target.i)} · ô {target.side === 0 ? "trên" : "dưới"}</strong></> : "Nhánh đã đầy — chạm một ô để đổi đội."}
+                </p>
+                <div className="max-h-56 space-y-2.5 overflow-y-auto overscroll-contain pr-1 lg:max-h-[60vh]">
+                  {groupsOfPool.map((g) => (
+                    <div key={g.name || "all"}>
+                      {g.name && <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-slate-400">Bảng {g.name}</p>}
+                      <ul className="space-y-1">
+                        {g.list.map((x) => {
+                          const at = where.get(x.id);
+                          return (
+                            <li key={x.id}>
+                              <button type="button" disabled={!target} onClick={() => place(x.id)}
+                                className={`flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg border px-2.5 text-left transition-colors disabled:cursor-not-allowed ${at ? "border-transparent bg-transparent text-slate-400 hover:bg-slate-100" : "border-slate-200 bg-surface text-slate-800 hover:border-primary"}`}>
+                                <Seed x={x} />
+                                <span className="min-w-0 flex-1">
+                                  <span className={`block truncate font-semibold ${at ? "line-through decoration-slate-300" : ""}`} title={x.name}>{x.name}</span>
+                                  {direct && x.club && <span className="block truncate text-xs text-slate-400">{x.club}</span>}
+                                </span>
+                                {at && <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold text-slate-500">{at}</span>}
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+                {!direct && hidden > 0 && (
+                  <label className="flex cursor-pointer items-center gap-2 border-t border-slate-200 pt-2 text-xs text-slate-600">
+                    <input type="checkbox" className="h-4 w-4" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />
+                    Hiện cả {hidden} đội không đi tiếp
+                  </label>
+                )}
+              </aside>
+
+              {/* Sơ đồ nhánh cây */}
+              <div className="overflow-x-auto overscroll-x-contain pb-2">
+                <div className="flex w-max">
+                  {rounds.map((m, r) => (
+                    <div key={m} className={`flex flex-col ${r === 0 ? "w-72 sm:w-80" : "w-52"}`}>
+                      <p className={`mb-2 h-5 text-xs font-bold uppercase tracking-wide text-slate-400 ${r > 0 ? "pl-6" : ""}`}>{roundLabel(m)}</p>
+                      <div className="flex flex-1 flex-col">
+                        {Array.from({ length: m }, (_, j) => (
+                          <div key={j} className={`relative flex flex-1 items-center ${r === 0 ? "min-h-[8.5rem] py-1.5" : "pl-6"}`}>
+                            {r > 0 && (
+                              <>
+                                <span aria-hidden className="absolute bottom-1/4 left-0 top-1/4 w-3 rounded-r-md border-y border-r border-slate-300" />
+                                <span aria-hidden className="absolute left-3 top-1/2 w-3 border-t border-slate-300" />
+                              </>
+                            )}
+                            {r === 0 ? (
+                              <div className="w-full space-y-1.5 rounded-xl border border-slate-200 bg-surface p-2 shadow-sm">
+                                <p className="px-0.5 text-[11px] font-bold text-slate-500">{matchCode(m, j)}</p>
+                                {slotView(j, 0)}
+                                {slotView(j, 1)}
+                              </div>
+                            ) : (
+                              <div className="w-full overflow-hidden rounded-lg border border-slate-200 bg-surface text-xs">
+                                <p className="border-b border-slate-100 bg-surface-2 px-2 py-1 font-bold text-slate-500">{matchCode(m, j)}</p>
+                                {([0, 1] as const).map((s) => (
+                                  <p key={s} className={`truncate px-2 py-1.5 ${s === 1 ? "border-t border-slate-100" : ""}`}>{fromChild(r, j * 2 + s)}</p>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                      {m === 1 && cat.third_place && pairs.length >= 2 && (
+                        <p className="mt-2 pl-6 text-xs text-slate-500">+ Tranh 3–4: hai đội thua bán kết</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
             {missing.length > 0 && !direct && (
               <p className="rounded-xl bg-amber-50 p-2.5 text-xs text-amber-800">
-                ★ = đội đi tiếp theo bảng xếp hạng. Chưa xếp: {missing.map((x) => x.name).join(", ")} — vẫn tạo được nếu đó là chủ ý.
+                Còn {missing.length} đội đi tiếp chưa xếp: {missing.map((x) => `${seedOf(x)} ${x.name}`).join(", ")} — vẫn tạo được nếu đó là chủ ý.
               </p>
             )}
             <div className="flex flex-wrap items-center justify-end gap-3">
