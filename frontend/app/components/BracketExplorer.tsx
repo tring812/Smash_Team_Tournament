@@ -8,9 +8,9 @@ import { DqBadge, EmptyState } from "./ui";
 
 export type BracketView = "tree" | "table";
 
-/* Kích thước cây (px). Thẻ trận cao cố định để tính vị trí & đường nối chính xác. */
-const W = 284;
-const H = 104;
+/* Kích thước cây (px). Thẻ trận cao cố định để tính vị trí & đường nối chính xác, đủ chỗ xuống dòng cho cả 2 VĐV đôi. */
+const W = 308;
+const H = 132;
 const GAP_Y = 20;
 const COL_GAP = 56;
 const HEAD = 40;
@@ -144,7 +144,7 @@ function Tree({ bracket }: { bracket: Bracket }) {
               <Trophy className={`w-8 h-8 shrink-0 ${champion ? "text-red-500" : ""}`} aria-hidden />
               <div className="min-w-0">
                 <p className="text-xs font-bold uppercase tracking-wider">{champion ? "Nhà vô địch" : "Chưa xác định"}</p>
-                {champion && <p className="truncate font-bold">{champion.name}</p>}
+                {champion && <p className="font-bold leading-snug break-words">{champion.name}</p>}
                 {champion?.club && <p className="truncate text-xs text-slate-400">{champion.club}</p>}
               </div>
             </div>
@@ -165,7 +165,7 @@ function TreeCard({ m, no, roundLabel, tbdA, tbdB }: { m: Match; no?: number; ro
       <div className={`flex items-center justify-between gap-2 rounded-lg px-2 py-1 ${won ? "bg-red-50 font-bold text-slate-900" : "text-slate-700"}`}>
         <span className="flex min-w-0 items-center gap-1.5">
           {won ? <Check className="w-3.5 h-3.5 shrink-0 text-primary" aria-label="Thắng" /> : <span className="w-3.5 shrink-0" aria-hidden />}
-          <span className={`truncate ${s ? "" : "italic text-slate-400"}`}>{sideName(s, bye ? "—" : tbd)}</span>
+          <span className={`leading-tight break-words ${s ? "" : "italic text-slate-400"}`}>{sideName(s, bye ? "—" : tbd)}</span>
           {s?.disqualified && <DqBadge />}
         </span>
         <span className="tabular flex shrink-0 gap-1.5 text-sm">
@@ -188,7 +188,7 @@ function TreeCard({ m, no, roundLabel, tbdA, tbdB }: { m: Match; no?: number; ro
         </span>
         <StatusBadge status={m.status} called={Boolean(m.calledAt)} />
       </div>
-      <div className="space-y-0.5 text-sm">{row("a", tbdA)}{row("b", tbdB)}</div>
+      <div className="space-y-1 text-[13px]">{row("a", tbdA)}{row("b", tbdB)}</div>
     </article>
   );
 }
