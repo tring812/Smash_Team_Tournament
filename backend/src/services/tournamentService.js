@@ -18,6 +18,7 @@
 const crypto = require('node:crypto');
 const { randomDraw, knockoutDraw, partitionKey, shuffle } = require('../domain/draw');
 const { computeStandings } = require('../domain/standings');
+const { effectiveRules } = require('../domain/roundRules');
 const { seedsFromGroups, buildBracket, bracketFromPairs } = require('../domain/bracket');
 const { notFound, forbidden, conflict, unprocessable } = require('../errors');
 const { STARTED_SQL, CALLED_SQL, insertRoundRobin, entryPlayers, entryCode, loadCategory, clearStaffAssignments } = require('./shared');
@@ -533,7 +534,8 @@ async function standingsOf(db, scope) {
   const groupWhere = byCategory ? 'g.category_id = $1' : 'c.tournament_id = $1';
   const param = [byCategory ? scope.categoryId : scope.tournamentId];
   const { rows: groups } = await db.query(
-    `SELECT g.id, g.name, g.category_id FROM groups g JOIN categories c ON c.id = g.category_id
+    `SELECT g.id, g.name, g.category_id, c.points_to_win, c.max_points, c.games_to_win, c.round_rules
+       FROM groups g JOIN categories c ON c.id = g.category_id
       WHERE ${groupWhere} ORDER BY c.code, g.sort_order`, param,
   );
   const { rows: members } = await db.query(
@@ -541,13 +543,13 @@ async function standingsOf(db, scope) {
       JOIN groups g ON g.id = gm.group_id JOIN categories c ON c.id = g.category_id WHERE ${groupWhere}`, param,
   );
   const { rows: matches } = await db.query(
-    `SELECT group_id, entry_a_id, entry_b_id, winner_entry_id, games, status FROM matches
+    `SELECT group_id, entry_a_id, entry_b_id, winner_entry_id, games, status, round FROM matches
       WHERE ${byCategory ? 'category_id' : 'tournament_id'} = $1 AND stage = 'group'`, param,
   );
   return groups.map((g) => ({ categoryId: g.category_id, ...standingsOfGroup(g, members, matches) }));
 }
 
-/** BXH một bảng từ các dòng đã tải sẵn. @param {{ id: string, name: string }} g @param {any[]} members @param {any[]} matches */
+/** BXH một bảng từ các dòng đã tải sẵn. @param {any} g @param {any[]} members @param {any[]} matches */
 function standingsOfGroup(g, members, matches) {
   const mem = members.filter((m) => m.group_id === g.id);
   const active = mem.filter((e) => !e.disqualified_at);
@@ -559,6 +561,7 @@ function standingsOfGroup(g, members, matches) {
     winner: /** @type {'a'|'b'} */ (m.winner_entry_id === m.entry_a_id ? 'a' : 'b'),
     games: m.games,
     walkover: m.status === 'walkover',
+    walkoverPoints: effectiveRules(g, 'group', m.round).pointsToWin,
   }));
   // Phá hoà cuối cùng: bốc thăm phụ (lot nhỏ xếp trên) — giải mở rộng không dùng ELO.
   const tiebreak = Object.fromEntries(active.map((e) => [e.id, -(e.draw_lot ?? 1e6)]));
@@ -569,7 +572,7 @@ function standingsOfGroup(g, members, matches) {
     players: entryPlayers(byId.get(r.entryId)),
   }));
   const dq = unranked.map((e) => ({
-    entryId: e.id, rank: null, played: 0, won: 0, lost: 0, gamesFor: 0, gamesAgainst: 0, pointsFor: 0, pointsAgainst: 0,
+    entryId: e.id, rank: null, played: 0, won: 0, lost: 0, gamesFor: 0, gamesAgainst: 0, pointsFor: 0, pointsAgainst: 0, pointDiff: 0,
     name: entryLabel(e), club: e.club ?? '', disqualified: true, dqReason: e.dq_reason, players: entryPlayers(e),
   }));
   return { groupId: g.id, name: g.name, complete: finished.length === ms.length, standings: [...rows, ...dq] };

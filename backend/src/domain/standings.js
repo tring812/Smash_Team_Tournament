@@ -2,12 +2,13 @@
 /**
  * Bảng xếp hạng vòng bảng — thuần logic.
  *
- * Thứ tự ưu tiên (theo tinh thần BWF General Competition Regulations, đơn giản hoá cho MVP):
- *  1. Số trận thắng.
- *  2. Nếu đúng 2 đội bằng nhau → đối đầu trực tiếp.
- *  3. Nếu >= 3 đội bằng nhau → hiệu số game, hiệu số điểm, rồi tổng số điểm thắng (trong các trận giữa nhóm đội đó);
- *     nếu tách còn 2 đội → đối đầu; còn lại → rating/seed, cuối cùng theo id (tất định).
- * Trận bỏ cuộc (walkover) tính thắng cho bên kia, không cộng game/điểm.
+ * Thứ tự ưu tiên:
+ *  1. Thắng (số trận thắng, gồm cả thắng do đối phương bỏ cuộc).
+ *  2. Nếu đúng 2 đội bằng nhau → Đối đầu trực tiếp.
+ *  3. Nếu >= 3 đội bằng nhau → Hiệu số (tổng điểm thắng - tổng điểm thua), rồi Số điểm thắng
+ *     (trong các trận giữa nhóm đội đó); nếu tách còn 2 đội → đối đầu; còn lại → bốc thăm (draw_lot/rating/id).
+ * Trận bỏ cuộc (walkover): dù trận đang ở tỉ số nào, kết quả dùng để xếp hạng là N–0
+ * (N = walkoverPoints, là số điểm thắng theo quy định của vòng đó; mặc định 21).
  */
 
 /**
@@ -17,6 +18,7 @@
  * @property {'a'|'b'} winner
  * @property {[number, number][]} games
  * @property {boolean} [walkover]
+ * @property {number} [walkoverPoints]
  */
 
 /**
@@ -30,6 +32,7 @@
  * @property {number} gamesAgainst
  * @property {number} pointsFor
  * @property {number} pointsAgainst
+ * @property {number} pointDiff
  */
 
 /**
@@ -41,7 +44,7 @@ function tally(ids, matches) {
   const set = new Set(ids);
   /** @type {Map<string, StandingRow>} */
   const rows = new Map(
-    ids.map((id) => [id, { entryId: id, rank: 0, played: 0, won: 0, lost: 0, gamesFor: 0, gamesAgainst: 0, pointsFor: 0, pointsAgainst: 0 }]),
+    ids.map((id) => [id, { entryId: id, rank: 0, played: 0, won: 0, lost: 0, gamesFor: 0, gamesAgainst: 0, pointsFor: 0, pointsAgainst: 0, pointDiff: 0 }]),
   );
   for (const m of matches) {
     if (!set.has(m.a) || !set.has(m.b)) continue;
@@ -52,7 +55,12 @@ function tally(ids, matches) {
     const [w, l] = m.winner === 'a' ? [ra, rb] : [rb, ra];
     w.won += 1;
     l.lost += 1;
-    if (m.walkover) continue;
+    if (m.walkover) {
+      const n = m.walkoverPoints ?? 21;
+      w.gamesFor += 1; l.gamesAgainst += 1;
+      w.pointsFor += n; l.pointsAgainst += n;
+      continue;
+    }
     for (const [ga, gb] of m.games) {
       ra.pointsFor += ga; ra.pointsAgainst += gb;
       rb.pointsFor += gb; rb.pointsAgainst += ga;
@@ -97,21 +105,21 @@ function computeStandings(entryIds, matches, rating = {}, unrankedIds = []) {
     /** @param {string} id */
     const key = (id) => {
       const r = /** @type {StandingRow} */ (sub.get(id));
-      return [r.gamesFor - r.gamesAgainst, r.pointsFor - r.pointsAgainst, r.pointsFor];
+      return [r.pointsFor - r.pointsAgainst, r.pointsFor];
     };
     const sorted = [...cluster].sort((x, y) => {
-      const [gx, px, pfx] = key(x);
-      const [gy, py, pfy] = key(y);
-      return gy - gx || py - px || pfy - pfx || 0;
+      const [px, pfx] = key(x);
+      const [py, pfy] = key(y);
+      return py - px || pfy - pfx || 0;
     });
-    // Gom lại các cụm vẫn còn hoà và xử lý tiếp (2 đội → đối đầu, >=3 → fallback).
+    // Gom lại các cụm vẫn còn hoà và xử lý tiếp (2 đội → đối đầu, >=3 → bốc thăm).
     /** @type {string[]} */
     const out = [];
     let i = 0;
     while (i < sorted.length) {
       let j = i + 1;
-      const [gi, pi, pfi] = key(sorted[i]);
-      while (j < sorted.length && key(sorted[j])[0] === gi && key(sorted[j])[1] === pi && key(sorted[j])[2] === pfi) j += 1;
+      const [pi, pfi] = key(sorted[i]);
+      while (j < sorted.length && key(sorted[j])[0] === pi && key(sorted[j])[1] === pfi) j += 1;
       const tie = sorted.slice(i, j);
       if (tie.length === 2) out.push(...tie.sort(headToHead));
       else out.push(...tie.sort(fallback));
@@ -130,7 +138,10 @@ function computeStandings(entryIds, matches, rating = {}, unrankedIds = []) {
     order.push(...resolve(byWins.slice(i, j)));
     i = j;
   }
-  return order.map((id, idx) => ({ ...all.get(id), rank: idx + 1 }));
+  return order.map((id, idx) => {
+    const r = all.get(id);
+    return { ...r, pointDiff: r.pointsFor - r.pointsAgainst, rank: idx + 1 };
+  });
 }
 
 module.exports = { computeStandings };

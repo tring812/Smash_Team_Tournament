@@ -315,12 +315,12 @@ Mỗi nội dung chọn **Hình thức thi đấu** khi tạo / sửa. Đổi đ
   - **Nhánh thủ công** (`POST /categories/:id/knockout { pairs }`) dùng được ngay khi chưa bốc thăm, nhưng phải xếp **đủ mọi đội**, mỗi đội một lần (`422`). Chia bảng tay / chia bảng theo file bị từ chối (`422`).
 
 ### 7.2 Bảng xếp hạng vòng bảng
-1. Số trận thắng.
-2. Đúng 2 đội bằng nhau → đối đầu trực tiếp.
-3. ≥ 3 đội bằng nhau → hiệu số game, hiệu số điểm, rồi tổng số điểm thắng trong các trận giữa nhóm đó (tách còn 2 → đối đầu).
-4. Cuối cùng → **bốc thăm phụ** (số nhỏ xếp trên) — ổn định, không đổi thứ tự mỗi lần tải trang.
+1. **Thắng** (số trận thắng, gồm cả thắng do đối phương bỏ cuộc).
+2. Đúng 2 đội bằng nhau → **Đối đầu trực tiếp**.
+3. ≥ 3 đội bằng nhau → **Hiệu số** (tổng điểm thắng − tổng điểm thua), rồi **Số điểm thắng** trong các trận giữa nhóm đó (tách còn 2 → đối đầu).
+4. Cuối cùng → **Bốc thăm** (số nhỏ xếp trên) — ổn định, không đổi thứ tự mỗi lần tải trang.
 
-Thua một trận vòng bảng không loại đội khỏi các trận còn lại. Trận bỏ cuộc tính thắng cho bên kia, không cộng game/điểm. Đội bị truất quyền đứng cuối bảng, không xếp hạng; kết quả đã chốt với đội đó vẫn tính cho đối thủ.
+Thua một trận vòng bảng không loại đội khỏi các trận còn lại. Trận bỏ cuộc tính thắng cho bên kia; dù trận đang ở tỉ số nào, kết quả dùng để xếp hạng là **N–0** (N là số điểm thắng theo quy định của vòng đó). Đội bị truất quyền đứng cuối bảng, không xếp hạng; kết quả đã chốt với đội đó vẫn tính cho đối thủ.
 
 ### 7.3 Nhánh loại trực tiếp
 - Nhất bảng gặp nhì bảng khác; 2 đội cùng bảng nằm ở 2 nửa nhánh; thứ tự hạt giống chuẩn 1-8-4-5-2-7-3-6.
@@ -633,7 +633,7 @@ erDiagram
 ## 12. Giới hạn hiện tại
 
 - Kênh trực tiếp (SSE) và rate limit nằm trong bộ nhớ → đúng với **1 instance API**; chạy nhiều instance cần Postgres LISTEN/NOTIFY hoặc Redis (client vẫn có polling dự phòng nên chỉ chậm hơn, không sai).
-- Bỏ cuộc tính thắng, không tính game/điểm đã đánh.
+- Bỏ cuộc tính thắng; dù trận đang ở tỉ số nào, kết quả dùng để xếp hạng là **N–0** (N là số điểm thắng theo quy định của vòng đó).
 - Số bảng lẻ lấy 2 đội/bảng: có thể gặp lại đội cùng bảng ở vòng 2 của nhánh.
 - Không đổi được số bảng sau khi bốc thăm (phải xoá nội dung khi chưa đánh, hoặc giữ nguyên).
 - Chưa có đăng ký thi đấu online / thu phí; chưa có "quên mật khẩu" qua email (quản trị viên đặt lại).

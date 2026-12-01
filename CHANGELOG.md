@@ -27,6 +27,9 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
 - **Xếp lịch tự động** (hai thẻ *Vòng bảng* / *Loại trực tiếp* và `POST /tournaments/:id/schedule`): thay bằng lưới lịch sân, BTC tự xếp từng trận. Thẻ *Xếp tay từng trận* (bản trước) cũng được thay bằng lưới.
 
 ### Fixed
+- **Logo Smash Team & favicon:** thay biểu tượng nhận diện ở thanh điều hướng/chân trang và icon tab trình duyệt bằng logo Smash Team đã tách nền trong suốt (`public/smash-team-logo.png`, `app/icon.png`).
+- **Bảng xếp hạng vòng bảng:** cập nhật cột bảng đấu thành **Hạng · Đội / VĐV · Số trận · Thắng · Hiệu số · Số điểm thắng** (bỏ cột ±G) và áp dụng thứ tự xếp hạng **Thắng → Đối đầu trực tiếp → Hiệu số → Số điểm thắng → Bốc thăm** (bổ sung trường `pointDiff`).
+- **Luật bỏ cuộc (xếp hạng vòng bảng):** dù trận đang ở tỉ số nào, kết quả dùng để xếp hạng khi bỏ cuộc là **N–0**, trong đó N là số điểm thắng theo quy định của vòng đó (thay cho 0–0).
 - **Giao diện máy tính, iPhone và Android**: loại bỏ trễ chạm 300ms / phóng to nhầm trên toàn bộ nút, tab và liên kết; chống trượt nền khi cuộn modal/menu tài khoản trên màn hình ngang; dời thanh "Đang chọn trận" trên lưới lịch sân xuống dưới thanh điều hướng cố định và thu gọn cột giờ trên điện thoại.
 - **Giảm số sân / huỷ truất quyền trả trận về hàng chờ** cũng gỡ sạch `slot_id`, giờ dự kiến và trạng thái `scheduled` → `pending` cho các trận bị dọn sân, tránh kẹt không xoá được khung giờ trên lưới lịch.
 - **Gỡ nhân sự khỏi giải (`removeStaff`)** cũng tự động xoá phân công sân và bỏ gán các trận chưa kết thúc đang giao cho người đó (tránh chặn trọng tài khác vào trận).
