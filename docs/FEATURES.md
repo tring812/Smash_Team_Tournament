@@ -171,9 +171,9 @@ Cho biết **trận nào, đánh ở sân nào, lúc mấy giờ, tỉ số bao 
 
 ### 6.1 Tổng quan
 - Thẻ số liệu: số nội dung, số đội đăng ký, trận đã xong / tổng, số trận đang đánh.
-- Đổi **trạng thái giải**: Nháp (chỉ BTC thấy) → Công bố → Đang diễn ra (tự chuyển khi có điểm đầu tiên) → Đã kết thúc (khoá nhập điểm).
+- Đổi **trạng thái giải**: Nháp (chỉ BTC thấy) → Công bố → Đang diễn ra (tự chuyển khi có điểm đầu tiên) → Đã kết thúc (khoá nhập điểm). Chọn *Đã kết thúc* hoặc *Nháp* phải xác nhận trong hộp thoại. Không kết thúc được khi còn trận đang đánh / đã gọi vào sân (`409 MATCHES_IN_PROGRESS`); không về Nháp được khi đã có trận được gọi vào sân hoặc nhập điểm (`409 TOURNAMENT_STARTED`). Đã kết thúc → Đang diễn ra vẫn được (mở lại giải).
 - Danh sách nội dung kèm giai đoạn; 6 thao tác gần nhất trong nhật ký.
-- **Thông tin giải**: sửa tên, đường dẫn (slug — link cũ không mở được nữa), địa điểm, giờ bắt đầu, số sân, phút/trận. Đổi số sân hoặc phút/trận mà còn trận đã xếp lịch chưa đánh → hỏi **"Xếp lại lịch N trận chưa đánh?"** (sang trang Xếp lịch; trận đã gọi / đang đánh giữ nguyên).
+- **Thông tin giải**: sửa tên, đường dẫn (slug — link cũ không mở được nữa), địa điểm, giờ bắt đầu, số sân, phút/trận. Giảm số sân: trận chờ đang xếp ở sân bị bỏ về *Chưa xếp* (thông báo số trận); không giảm được khi sân bị bỏ đang có trận (`409 COURT_BUSY`). Đổi số sân hoặc phút/trận mà còn trận đã xếp lịch chưa đánh → hỏi **"Xếp lại lịch N trận chưa đánh?"** (sang trang Xếp lịch; trận đã gọi / đang đánh giữ nguyên).
 - **Vùng nguy hiểm — Xoá giải** (chỉ quản trị viên hoặc người tạo giải): gõ lại đường dẫn để xác nhận; không xoá được giải **Đang diễn ra**. Xoá **mềm**: giải biến khỏi mọi danh sách, đường dẫn, hàng đợi trọng tài và mọi thao tác ngay; **khôi phục trong 7 ngày** ở trang chủ (mục "Giải đã xoá", chỉ người có quyền xoá thấy). Quá 7 ngày máy chủ **xoá hẳn** dây chuyền: nội dung, đội, VĐV, trận, biên bản, nhật ký, phân công trọng tài.
 
 ### 6.2 Nội dung & VĐV
@@ -304,7 +304,7 @@ Giải **mở rộng** nên **không dùng ELO / hạt giống**:
 - Mỗi đội nhận một **số thăm phụ** (hoán vị 1..n) lưu trong DB.
 - Sinh lịch **vòng tròn** (circle method) cho từng bảng; mỗi bảng ≥ 2 đội.
 - **Chia bảng tay** (khung dưới danh sách đội): đã bốc thăm ở nơi khác → BTC xếp từng đội vào bảng (chọn đội cho bảng, hoặc chọn bảng cho đội chưa xếp; thêm / bỏ bảng trống; cảnh báo đội cùng CLB chung bảng) rồi **Lưu bảng & tạo lịch** (`POST /categories/:id/draw { groups }`, như chia bảng theo file). Mọi đội đang thi đấu phải có bảng, mỗi bảng ≥ 2 đội, bảng trống bị bỏ; số bảng của nội dung đổi theo; bốc thăm phụ vẫn ngẫu nhiên. Có khi chưa bốc thăm, hoặc đã bốc thăm mà chưa trận vòng bảng nào bắt đầu (= bốc lại, hỏi xác nhận; lịch vòng bảng tạo lại).
-- **Bốc thăm lại**: chỉ khi chưa trận vòng bảng nào bắt đầu. Kết quả mới **luôn khác lần trước** (so ai chung bảng với ai, thử lại tối đa 50 lần); nếu chỉ tồn tại một cách chia (vd 1 bảng) thì báo giữ nguyên.
+- **Bốc thăm lại**: chỉ khi chưa trận vòng bảng nào bắt đầu và không còn trận đã gọi vào sân (`409 MATCH_CALLED` — rút về hàng chờ trước; áp dụng cả cho **Đổi bảng** và bốc lại nhánh). Kết quả mới **luôn khác lần trước** (so ai chung bảng với ai, thử lại tối đa 50 lần); nếu chỉ tồn tại một cách chia (vd 1 bảng) thì báo giữ nguyên.
 
 ### 7.1a Hình thức loại trực tiếp (không chia bảng)
 Mỗi nội dung chọn **Hình thức thi đấu** khi tạo / sửa. Đổi được khi **chưa trận nào của nội dung bắt đầu** (`409 CATEGORY_LOCKED` nếu đã có trận nhập điểm). Nếu đã bốc thăm, đổi hình thức sẽ **huỷ kết quả bốc thăm** (xoá bảng, lịch vòng bảng hoặc nhánh, số thăm phụ) và đưa nội dung về *nhận đăng ký*; nhật ký `category_update` ghi `resetDraw: true`:
@@ -332,6 +332,7 @@ Thua một trận vòng bảng không loại đội khỏi các trận còn lạ
 
 ### 7.4 Truất quyền thi đấu
 - **Phạm vi**: BTC chọn VĐV và lý do (ví dụ vi phạm luật hoặc bỏ thi); áp dụng cho đội đơn hoặc cặp đôi chứa VĐV đó trong phạm vi đã chọn. Vắng một trận có thể xử W.O. riêng, không tự truất quyền.
+- Truất quyền theo đội (`POST /entries/:id/disqualify`) và theo VĐV dùng cùng điều kiện: trước bốc thăm, vòng bảng, hoặc đội còn trận ở nhánh. Đội đã bị loại khỏi nhánh → `409 ENTRY_ELIMINATED`; nội dung đã xong → `409 CATEGORY_COMPLETED`.
 - **Trước bốc thăm**: loại đội bị truất quyền khỏi danh sách chia bảng.
 - **Vòng bảng**: chỉ huỷ các trận chưa chốt; giữ nguyên kết quả đã chốt và biên bản. Đội bị truất quyền không được xếp hạng hoặc đi tiếp. Không thể thay VĐV của đội đã thi đấu, kể cả khi trận đang bị huỷ.
 - **Loại trực tiếp**: trận đang chờ của đội → đối thủ thắng **W.O** và đi tiếp; nếu chưa biết đối thủ, hệ thống tự xử W.O khi đối thủ tới.
@@ -345,6 +346,7 @@ Thua một trận vòng bảng không loại đội khỏi các trận còn lạ
   - Sửa giờ bắt đầu khung K → K và mọi khung sau **trong cùng ngày** dời cùng khoảng; sửa độ dài K → các khung sau dời theo phần chênh; chèn khung → các khung sau lùi đủ chỗ; xoá khung trống → khung kế tiếp bắt đầu đúng giờ khung bị xoá, các khung sau kéo lên theo. Tất cả trong một giao dịch.
   - Trận **chờ** (chưa gọi, chưa có điểm) trong khung luôn có `scheduled_at` = giờ khung, `slot_minutes` = số phút khung. Trận đã gọi / đang đánh / đã xong vẫn thuộc khung nhưng giữ giờ đã ghi.
   - Đặt trận vào ô (khung, sân): chỉ trận chờ (`409 MATCH_NOT_WAITING`), không vào khung nghỉ (422); VĐV không được có trận khác trùng giờ (`409 PLAYER_TAKEN`, so theo hồ sơ VĐV — [7.10](#710-nhận-diện-vđv)); ô đã có trận chờ → đổi chỗ (trận kia về ô cũ của trận này, hoặc *Chưa xếp*); ô có trận đã gọi / đang đánh / đã xong → `409 CELL_TAKEN`. Trận đã gọi sang sân khác vẫn giữ ô cũ (`plannedCourt`).
+  - Trận loại trực tiếp (kể cả khi đổi chỗ): phải sau mọi trận dẫn vào — trận dẫn vào chưa xong thì cách ít nhất 1 khung giờ (theo phút/trận của giải) — và trước trận vòng sau cũng cách 1 khung (`409 BRACKET_ORDER`). Dời trận theo giờ (`PATCH /matches/:id`) dùng cùng quy tắc.
   - Khoá theo giải: hai BTC sửa lưới cùng lúc được xử lý lần lượt.
 - **Giờ dự kiến** (tính ở trình duyệt, `lib/projection.ts`, không ghi máy chủ; lưới, màn chiếu và lịch công khai dùng chung):
   1. Trận đang ở sân: bắt đầu lúc gọi; dự kiến xong = bắt đầu + số phút khung, đã quá giờ thì = bây giờ + 2′ (trận sau tiếp tục trượt khi trận này còn kéo dài).

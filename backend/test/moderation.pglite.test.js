@@ -123,6 +123,9 @@ describe('Điều hành và đính chính lịch sử (PGlite)', { skip: hasPgli
     await rallies.addRally(pool, BTC, m.id, { type: 'start', server: 'a1', receiver: 'b1', expectedSeq: 1 });
     const original = await finish(m);
     await courts.callMatch(pool, BTC, next.id, { court: 1 });
+    // Còn trận đã gọi vào sân → chưa kết thúc giải được; rút về rồi kết thúc.
+    await assert.rejects(tours.updateTournament(pool, ADMIN, t.id, { status: 'completed' }), errCode('MATCHES_IN_PROGRESS'));
+    await courts.uncallMatch(pool, BTC, next.id);
     await tours.updateTournament(pool, ADMIN, t.id, { status: 'completed' });
     const body = { action: 'finish', version: original.version, games: AWAY_WINS, reason: 'Đối chiếu lại phiếu điểm' };
     const correct = (viewer, overrides = {}) => matches.correctResult(pool, viewer, m.id, { ...body, ...overrides });
@@ -138,7 +141,8 @@ describe('Điều hành và đính chính lịch sử (PGlite)', { skip: hasPgli
     assert.equal(result.winner, 'b');
     const { rows: [raw] } = await pool.query('SELECT finished_at, called_at FROM matches WHERE id = $1', [m.id]);
     assert.deepEqual(raw, { finished_at: original.finished_at, called_at: original.called_at });
-    assert.equal((await courts.courtBoard(pool, BTC, t.id)).courts[0].current.id, next.id);
+    // Đính chính không nhận lại sân: sân 1 vẫn trống.
+    assert.equal((await courts.courtBoard(pool, BTC, t.id)).courts[0].current, null);
     const events = await tours.listEvents(pool, BTC, t.id);
     const audit = events.filter((ev) => ev.action === 'score_correct');
     assert.equal(audit.length, 1);

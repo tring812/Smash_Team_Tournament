@@ -20,7 +20,19 @@ const { randomDraw, knockoutDraw, partitionKey, shuffle } = require('../domain/d
 const { computeStandings } = require('../domain/standings');
 const { seedsFromGroups, buildBracket, bracketFromPairs } = require('../domain/bracket');
 const { notFound, forbidden, conflict, unprocessable } = require('../errors');
-const { STARTED_SQL, insertRoundRobin, entryPlayers, entryCode, loadCategory, clearStaffAssignments } = require('./shared');
+const { STARTED_SQL, CALLED_SQL, insertRoundRobin, entryPlayers, entryCode, loadCategory, clearStaffAssignments } = require('./shared');
+
+/**
+ * Bốc lại / đổi bảng xoá trận rồi tạo lại → chặn nếu còn trận đã gọi vào sân (không thì "Mời ra sân" biến mất
+ * khỏi sân và màn chiếu mà không báo). BTC rút trận về hàng chờ trước.
+ * @param {Queryable} c @param {string} where điều kiện cố định trong code (không lấy từ người dùng) @param {unknown[]} params
+ */
+async function assertNoCalledMatch(c, where, params) {
+  const { rows } = await c.query(`SELECT court FROM matches WHERE ${where} AND ${CALLED_SQL} ORDER BY court NULLS LAST LIMIT 1`, params);
+  if (rows[0]) {
+    throw conflict('MATCH_CALLED', `Có trận đã gọi vào sân${rows[0].court ? ` ${rows[0].court}` : ''} — rút trận về hàng chờ ở Điều phối sân trước`);
+  }
+}
 
 /** @typedef {{ id: string, full_name: string, role: string }} Viewer */
 /** @typedef {{ query: (text: string, params?: unknown[]) => Promise<{ rows: any[], rowCount: number|null }> }} Queryable */
@@ -135,6 +147,36 @@ async function createTournament(pool, viewer, input) {
 }
 
 /**
+ * Ràng buộc đổi trạng thái giải (BTC chọn tay ở trang Tổng quan):
+ *  - → Đã kết thúc: không còn trận đang đánh / đã gọi vào sân (không thì trận kẹt: không ai nhập điểm được, sân vẫn bận).
+ *  - → Nháp: giải chưa có trận nào được gọi vào sân hay nhập điểm (không thì khán giả mất trang, trọng tài bị khoá giữa trận).
+ * @param {Queryable} c @param {string} tid @param {string} from @param {string|undefined} to
+ */
+async function assertStatusChange(c, tid, from, to) {
+  if (to === undefined || to === from) return;
+  if (to === 'completed') {
+    const { rows } = await c.query(
+      `SELECT court FROM matches
+        WHERE tournament_id = $1 AND (status = 'live' OR (called_at IS NOT NULL AND status IN ('pending', 'scheduled')))
+        ORDER BY court NULLS LAST`, [tid],
+    );
+    if (rows.length) {
+      const courts = [...new Set(rows.map((r) => r.court).filter((x) => x !== null))];
+      throw conflict('MATCHES_IN_PROGRESS', `Còn ${rows.length} trận đang đánh hoặc đã gọi vào sân${courts.length ? ` (sân ${courts.join(', ')})` : ''}`
+        + ' — xác nhận kết quả hoặc rút trận về hàng chờ trước khi kết thúc giải');
+    }
+  }
+  if (to === 'draft') {
+    const { rows } = await c.query(
+      `SELECT 1 FROM matches WHERE tournament_id = $1 AND (${STARTED_SQL} OR called_at IS NOT NULL) LIMIT 1`, [tid],
+    );
+    if (rows[0]) {
+      throw conflict('TOURNAMENT_STARTED', 'Giải đã có trận được gọi vào sân hoặc nhập điểm — không chuyển về Nháp được');
+    }
+  }
+}
+
+/**
  * Sửa thông tin giải (organizer): tên, đường dẫn (slug), địa điểm, giờ bắt đầu, số sân, phút/trận, trạng thái.
  * Không tự xếp lại lịch — giao diện hỏi BTC có xếp lại các trận chưa đánh không.
  * @param {Pool} pool @param {Viewer} viewer @param {string} tid
@@ -144,9 +186,11 @@ async function updateTournament(pool, viewer, tid, patch) {
   return withTx(pool, async (c) => {
     await requireOrganizer(c, tid, viewer);
     const existing = (await c.query(
-      'SELECT courts FROM tournaments WHERE id = $1 AND deleted_at IS NULL FOR UPDATE', [tid],
+      'SELECT courts, status FROM tournaments WHERE id = $1 AND deleted_at IS NULL FOR UPDATE', [tid],
     )).rows[0];
     if (!existing) throw notFound('Không tìm thấy giải');
+    await assertStatusChange(c, tid, existing.status, patch.status);
+    /** @type {number} */ let unplaced = 0;
     if (patch.courts !== undefined && patch.courts < existing.courts) {
       const { rows: active } = await c.query(
         `SELECT court FROM matches
@@ -159,17 +203,23 @@ async function updateTournament(pool, viewer, tid, patch) {
         throw conflict('COURT_BUSY', `Đang có trận ở sân ${active[0].court} — kết thúc hoặc chuyển sân trước khi giảm số sân`);
       }
       await c.query('DELETE FROM court_referees WHERE tournament_id = $1 AND court > $2', [tid, patch.courts]);
-      await c.query(
+      // Trận chờ đang xếp ở sân bị bỏ → gỡ hẳn khỏi lưới về "Chưa xếp" (không để trận có khung giờ mà không có sân).
+      const waiting = await c.query(
         `UPDATE matches SET court = NULL, slot_id = NULL, scheduled_at = NULL, slot_minutes = NULL,
                 status = CASE WHEN status = 'scheduled' THEN 'pending' ELSE status END, version = version + 1, updated_at = now()
           WHERE tournament_id = $1 AND status IN ('pending', 'scheduled') AND called_at IS NULL AND court > $2`,
         [tid, patch.courts],
       );
-      await c.query(
-        `UPDATE matches SET planned_court = NULL, version = version + 1, updated_at = now()
-          WHERE tournament_id = $1 AND planned_court > $2`,
+      // Trận đã gọi sang sân khác nhưng ô dự kiến ở sân bị bỏ → bỏ ô dự kiến; "Rút về" sẽ đưa trận về "Chưa xếp".
+      const called = await c.query(
+        `UPDATE matches SET planned_court = NULL,
+                slot_id = CASE WHEN status IN ('pending', 'scheduled') THEN NULL ELSE slot_id END,
+                version = version + 1, updated_at = now()
+          WHERE tournament_id = $1 AND planned_court > $2
+          RETURNING status`,
         [tid, patch.courts],
       );
+      unplaced = (waiting.rowCount ?? 0) + called.rows.filter((r) => ['pending', 'scheduled'].includes(r.status)).length;
     }
     try {
       const { rows } = await c.query(
@@ -187,8 +237,9 @@ async function updateTournament(pool, viewer, tid, patch) {
       const fields = Object.keys(patch).filter((k) => patch[k] !== undefined).sort();
       await logEvent(c, tid, null, viewer.id, 'tournament_update', {
         fields, ...(patch.status !== undefined ? { status: rows[0].status } : {}), ...(patch.slug !== undefined ? { slug: rows[0].slug } : {}),
+        ...(unplaced ? { unplacedMatches: unplaced } : {}),
       });
-      return rows[0];
+      return { ...rows[0], unplacedMatches: unplaced };
     } catch (err) {
       if (/** @type {any} */ (err).code === '23505') throw conflict('SLUG_TAKEN', 'Đường dẫn (slug) đã được dùng');
       throw err;
@@ -390,6 +441,7 @@ async function drawGroups(pool, viewer, categoryId, opts = {}) {
         `SELECT 1 FROM matches WHERE category_id = $1 AND stage = 'group' AND ${STARTED_SQL} LIMIT 1`, [categoryId],
       );
       if (started.rows[0]) throw conflict('GROUPS_STARTED', 'Đã có trận vòng bảng được nhập điểm, không thể bốc thăm lại');
+      await assertNoCalledMatch(c, `category_id = $1 AND stage = 'group'`, [categoryId]);
       const { rows: prev } = await c.query(
         `SELECT gm.group_id, gm.entry_id FROM group_members gm JOIN groups g ON g.id = gm.group_id
           JOIN entries e ON e.id = gm.entry_id WHERE g.category_id = $1 AND e.disqualified_at IS NULL`, [categoryId],
@@ -582,6 +634,7 @@ async function drawKnockout(c, viewer, cat, opts) {
       `SELECT 1 FROM matches WHERE category_id = $1 AND stage = 'knockout' AND ${STARTED_SQL} LIMIT 1`, [cat.id],
     );
     if (started.rows[0]) throw conflict('KNOCKOUT_STARTED', 'Đã có trận của nhánh được nhập điểm, không thể bốc thăm lại');
+    await assertNoCalledMatch(c, `category_id = $1 AND stage = 'knockout'`, [cat.id]);
   }
   const { rows: entries } = await c.query(
     'SELECT id, club FROM entries WHERE category_id = $1 AND disqualified_at IS NULL', [cat.id],
@@ -850,7 +903,7 @@ async function searchUsers(db, viewer, q) {
 
 module.exports = {
   tournamentStandings, assertVisible, assertCategoryVisible, tournamentOfCategory, listEntries, listStaff, searchUsers, listEvents,
-  withTx, roleIn, requireOrganizer, logEvent, nameKey, participantKey, entryLabel, FINAL_STATUSES,
+  withTx, roleIn, requireOrganizer, logEvent, assertNoCalledMatch, nameKey, participantKey, entryLabel, FINAL_STATUSES,
   createTournament, updateTournament, deleteTournament, restoreTournament, listDeletedTournaments, purgeDeletedTournaments, upsertStaff, removeStaff,
   drawGroups, groupStandings, generateKnockout,
   getTournament, listTournaments,

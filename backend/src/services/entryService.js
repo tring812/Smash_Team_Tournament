@@ -5,7 +5,7 @@
  */
 
 const { notFound, conflict, unprocessable } = require('../errors');
-const { withTx, requireOrganizer, logEvent, entryLabel } = require('./tournamentService');
+const { withTx, requireOrganizer, logEvent, entryLabel, assertNoCalledMatch } = require('./tournamentService');
 const { STARTED_SQL, DISQUALIFIABLE_ENTRY_SQL, insertRoundRobin, loadCategory, pruneAthletes } = require('./shared');
 const { settleDisqualifiedMatch } = require('./matchService');
 const courts = require('./courtService');
@@ -160,6 +160,7 @@ async function loadEntryForUpdate(c, entryId) {
 
 /**
  * Truất quyền thi đấu.
+ *  - Trước bốc thăm: đội bị loại khỏi danh sách chia bảng.
  *  - Vòng bảng: chỉ huỷ trận chưa chốt kết quả.
  *  - Loại trực tiếp: trận đang chờ của đội → xử walkover cho đối thủ; nếu chưa biết đối thủ, tự xử khi đối thủ tới.
  * @param {Pool} pool @param {Viewer} viewer @param {string} entryId @param {string} reason
@@ -169,8 +170,12 @@ async function disqualifyEntry(pool, viewer, entryId, reason) {
     const e = await loadEntryForUpdate(c, entryId);
     await requireOrganizer(c, e.tournament_id, viewer);
     if (e.disqualified_at) throw conflict('ALREADY_DISQUALIFIED', 'Đội này đã bị truất quyền');
-    if (e.stage === 'setup') throw conflict('NOT_DRAWN', 'Chưa bốc thăm — hãy xoá đội khỏi danh sách thay vì truất quyền');
     if (e.stage === 'completed') throw conflict('CATEGORY_COMPLETED', 'Nội dung đã kết thúc');
+    // Cùng điều kiện với truất quyền theo VĐV (disqualifyAthlete): trước bốc thăm, vòng bảng, hoặc còn trận ở nhánh.
+    const { rows: eligible } = await c.query(
+      `SELECT 1 FROM entries e JOIN categories c ON c.id = e.category_id WHERE e.id = $1 AND ${DISQUALIFIABLE_ENTRY_SQL}`, [e.id],
+    );
+    if (!eligible.length) throw conflict('ENTRY_ELIMINATED', 'Đội đã bị loại khỏi nhánh — không còn trận nào để truất quyền');
     return disqualifyRegistration(c, viewer, e, reason);
   });
 }
@@ -313,6 +318,7 @@ async function swapEntries(pool, viewer, categoryId, entryA, entryB) {
       `SELECT 1 FROM matches WHERE group_id IN ($1, $2) AND ${STARTED_SQL} LIMIT 1`, [x.group_id, y.group_id],
     );
     if (started.rows[0]) throw conflict('GROUPS_STARTED', `Bảng ${x.group_name} hoặc ${y.group_name} đã có trận bắt đầu`);
+    await assertNoCalledMatch(c, 'group_id IN ($1, $2)', [x.group_id, y.group_id]);
 
     await c.query(
       // Đổi cả vị trí trong bảng: mỗi đội nhận đúng chỗ (và mã đội) của đội kia.

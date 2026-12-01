@@ -81,10 +81,10 @@ async function play(pool, admin, matchId, action, games) {
  * Xếp trận vào lưới lịch sân như BTC làm tay: tạo khung từ `startAt`, đặt từng trận vào ô trống đầu tiên
  * không trùng VĐV (trùng thì sang khung sau).
  * @param {import('../src/services/tournamentService').Pool} pool @param {any} admin @param {string} tid @param {string[]} ids
- * @param {{ startAt: string, minutes: number, courts: number }} o
+ * @param {{ startAt: string, minutes: number, courts: number, slots?: number }} o  `slots`: số khung (nhánh cần nghỉ 1 khung giữa các vòng)
  */
 async function fillGrid(pool, admin, tid, ids, o) {
-  const all = await slotSvc.createSlots(pool, admin, tid, { startAt: o.startAt, count: Math.ceil(ids.length / o.courts) * 2, minutes: o.minutes, kind: 'play' });
+  const all = await slotSvc.createSlots(pool, admin, tid, { startAt: o.startAt, count: o.slots ?? Math.ceil(ids.length / o.courts) * 2, minutes: o.minutes, kind: 'play' });
   const slots = all.filter((s) => new Date(s.startsAt) >= new Date(o.startAt)); // createSlots trả MỌI khung của giải
   const used = new Set();
   for (const id of ids) {
@@ -98,7 +98,8 @@ async function fillGrid(pool, admin, tid, ids, o) {
           used.add(`${s.id}:${c}`);
           done = true;
         } catch (e) {
-          if (/** @type {any} */ (e).code !== 'PLAYER_TAKEN') throw e;
+          // Trùng VĐV, hoặc trận vòng sau chưa đủ khoảng nghỉ sau vòng trước → thử khung sau.
+          if (!['PLAYER_TAKEN', 'BRACKET_ORDER'].includes(/** @type {any} */ (e).code)) throw e;
         }
         break; // đã đặt, hoặc VĐV bận ở khung này → khung sau
       }
@@ -120,7 +121,7 @@ async function ensureKnockoutDemo(pool, admin, t) {
   await svc.generateKnockout(pool, admin, ws.id);
   const day2 = new Date(new Date(t.starts_at).getTime() + 86_400_000).toISOString().slice(0, 10);
   const bracket = await matchSvc.getBracket(pool, ws.id);
-  await fillGrid(pool, admin, t.id, bracket.rounds.flatMap((r) => r.matches.map((m) => m.id)), { startAt: `${day2}T08:00:00+07:00`, minutes: 40, courts: 4 });
+  await fillGrid(pool, admin, t.id, bracket.rounds.flatMap((r) => r.matches.map((m) => m.id)), { startAt: `${day2}T08:00:00+07:00`, minutes: 40, courts: 4, slots: bracket.rounds.length * 2 });
   const qf = (await matchSvc.getBracket(pool, ws.id)).rounds[0].matches;
   const koScores = [[[21, 16], [21, 19]], [[21, 23], [21, 14], [21, 18]], [[15, 21], [12, 21]]];
   for (const [k, games] of koScores.entries()) {

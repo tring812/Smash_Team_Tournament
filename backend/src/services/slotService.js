@@ -243,6 +243,8 @@ async function unplace(c, matchId) {
  * @param {Queryable} c @param {any} m @param {any} s @param {number} court
  */
 async function put(c, m, s, court) {
+  // Loại trực tiếp: không đặt bán kết trước tứ kết… (trận vòng sau chưa có đội nên kiểm tra trùng VĐV không bắt được).
+  await courts.assertBracketOrder(c, m, ms(s.starts_at), s.minutes * MIN);
   const issue = await courts.findScheduleConflict(c, { ...m, slot_minutes: s.minutes }, court, s.starts_at);
   if (issue) throw conflict(issue.code, issue.message);
   await c.query(
