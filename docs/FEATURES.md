@@ -312,7 +312,7 @@ Mỗi nội dung chọn **Hình thức thi đấu** khi tạo / sửa. Đổi đ
 - **Loại trực tiếp, không chia bảng** (`format: "knockout"`): dùng khi ít đội, vd 8 đội đánh thẳng từ tứ kết. Số bảng / số đội đi tiếp bị bỏ qua.
   - Nút **Bốc thăm nhánh đấu** (`POST /categories/:id/draw`): xếp ngẫu nhiên **mọi đội** đang thi đấu vào nhánh (`crypto.randomInt`); đội cùng CLB được đặt **xa nhau nhất có thể** trên nhánh (2 đội → hai nửa nhánh, 4 đội → bốn phần tư). Số đội không phải luỹ thừa 2 → có ô **miễn đấu**, rải đều. Cần ≥ 2 đội (≥ 4 nếu bật tranh hạng Ba–Tư, `409 THIRD_PLACE_NEEDS_SEMIFINALS`). Không tạo bảng; nội dung chuyển thẳng sang giai đoạn loại trực tiếp. Nhật ký `knockout_create` ghi `direct: true`.
   - **Bốc thăm lại**: chỉ khi chưa trận nào của nhánh bắt đầu (`409 KNOCKOUT_STARTED`); nhánh cũ và lịch đã xếp của nó bị xoá. Nhật ký `redraw`.
-  - **Nhánh thủ công** (`POST /categories/:id/knockout { pairs }`) dùng được ngay khi chưa bốc thăm, nhưng phải xếp **đủ mọi đội**, mỗi đội một lần (`422`). Chia bảng tay / chia bảng theo file bị từ chối (`422`).
+  - **Nhánh thủ công** (`POST /categories/:id/knockout { pairs }`) dùng được ngay khi chưa bốc thăm, nhưng phải xếp **đủ mọi đội**, mỗi đội một lần (`422`). Khi nhánh đã có, nút đổi thành **Sửa cặp đấu**: mở sẵn các cặp vòng đầu hiện tại để BTC đổi chỗ; lưu = thay nhánh như bốc thăm lại (cùng điều kiện `409 KNOCKOUT_STARTED`, nhật ký `redraw` kèm `manual: true`). Chia bảng tay / chia bảng theo file bị từ chối (`422`).
 
 ### 7.2 Bảng xếp hạng vòng bảng
 1. **Thắng** (số trận thắng, gồm cả thắng do đối phương bỏ cuộc).

@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { GitBranch, ListOrdered, X } from "lucide-react";
 import { api } from "../../../../lib/api";
-import type { Category, Entry, GroupStanding } from "../../../../lib/types";
+import type { Category, Entry, GroupStanding, Match } from "../../../../lib/types";
 import { Button, Modal } from "../../../../components/ui";
 import { useAdmin } from "../AdminContext";
 
@@ -46,8 +46,11 @@ function nextEmpty(ps: Pair[], after: number): Slot | null {
  * Danh sách chọn chỉ gồm các đội đi tiếp theo quy định (`advance_per_group` đội đầu mỗi bảng); có thể bật xem cả đội
  * khác khi BTC chủ ý. Ô để trống = miễn đấu, đội còn lại đi thẳng vòng sau. Nội dung có tranh hạng Ba–Tư → máy chủ tự
  * tạo trận tranh 3–4 cho hai đội thua bán kết. Dùng `POST /categories/:id/knockout { pairs }`.
+ * `current` = các trận của nhánh đã có (nội dung loại trực tiếp): mở ra với cặp vòng đầu hiện tại để sửa, lưu = thay nhánh.
  */
-export function ManualKnockout({ cat, entries, disabled }: { cat: Category; entries?: Entry[]; disabled?: boolean }) {
+export function ManualKnockout({ cat, entries, current, disabled, disabledReason = "Các bảng chưa đánh xong" }: {
+  cat: Category; entries?: Entry[]; current?: Match[]; disabled?: boolean; disabledReason?: string;
+}) {
   // Nội dung loại trực tiếp (không chia bảng): mọi đội còn thi đấu phải vào nhánh, lấy từ danh sách `entries`.
   const direct = cat.format === "knockout";
   const { busy, act, setError } = useAdmin();
@@ -56,11 +59,18 @@ export function ManualKnockout({ cat, entries, disabled }: { cat: Category; entr
   const [pairs, setPairs] = useState<Pair[]>([]);
   const [active, setActive] = useState<Slot | null>(null);
   const [showAll, setShowAll] = useState(false);
+  /** Cặp vòng đầu của nhánh đang có (theo thứ tự vị trí); rỗng khi chưa tạo nhánh. */
+  const existing = (current ?? []).filter((m) => m.stage === "knockout" && m.round === 1 && !m.isThirdPlace)
+    .sort((x, y) => x.position - y.position).map((m): Pair => [m.a?.id ?? "", m.b?.id ?? ""]);
+  const editing = existing.length > 0;
 
   function init(list: Team[]) {
     setTeams(list);
-    setPairs(Array.from({ length: fit(list.filter((x) => x.qualified).length) }, (): Pair => ["", ""]));
-    setActive({ i: 0, side: 0 });
+    // Sửa nhánh có sẵn: giữ cặp của đội còn trong danh sách (đội bị truất quyền sau khi bốc → ô trống).
+    const ids = new Set(list.map((x) => x.id));
+    setPairs(editing ? existing.map(([a, b]): Pair => [ids.has(a) ? a : "", ids.has(b) ? b : ""])
+      : Array.from({ length: fit(list.filter((x) => x.qualified).length) }, (): Pair => ["", ""]));
+    setActive(editing ? null : { i: 0, side: 0 });
     setShowAll(false);
   }
 
@@ -126,7 +136,7 @@ export function ManualKnockout({ cat, entries, disabled }: { cat: Category; entr
   const save = async () => {
     const body = { pairs: pairs.map(([a, b]) => [a || null, b || null]) };
     const ok = await act(() => api(`/categories/${cat.id}/knockout`, { method: "POST", body }),
-      `Đã tạo nhánh thủ công ${cat.code}${cat.third_place ? " (có trận tranh hạng Ba–Tư)" : ""}`);
+      `${editing ? "Đã xếp lại nhánh" : "Đã tạo nhánh thủ công"} ${cat.code}${cat.third_place ? " (có trận tranh hạng Ba–Tư)" : ""}`);
     if (ok) setOpen(false);
   };
 
@@ -175,10 +185,10 @@ export function ManualKnockout({ cat, entries, disabled }: { cat: Category; entr
 
   return (
     <>
-      <Button variant="outline" disabled={busy || disabled} title={disabled ? "Các bảng chưa đánh xong" : undefined} onClick={() => void start()}>
-        <ListOrdered className="h-4 w-4" aria-hidden />Nhánh thủ công
+      <Button variant="outline" disabled={busy || disabled} title={disabled ? disabledReason : undefined} onClick={() => void start()}>
+        <ListOrdered className="h-4 w-4" aria-hidden />{editing ? "Sửa cặp đấu" : "Nhánh thủ công"}
       </Button>
-      <Modal open={open} onClose={() => setOpen(false)} title={`Tạo nhánh thủ công — ${cat.code}`} maxWidth="max-w-6xl">
+      <Modal open={open} onClose={() => setOpen(false)} title={`${editing ? "Sửa cặp đấu" : "Tạo nhánh thủ công"} — ${cat.code}`} maxWidth="max-w-6xl">
         {!teams ? <p role="status" className="text-sm text-slate-500">Đang tải danh sách đội…</p> : (
           <div className="space-y-4 text-sm">
             <div className="flex flex-wrap items-end justify-between gap-3">
@@ -186,6 +196,7 @@ export function ManualKnockout({ cat, entries, disabled }: { cat: Category; entr
                 Chạm một ô trên nhánh rồi chọn đội (hoặc chọn đội liên tiếp để xếp lần lượt){direct ? " — nội dung không chia bảng nên phải xếp đủ mọi đội" : ""}.
                 Ô để trống là <strong>miễn đấu</strong>: đội còn lại đi thẳng vòng sau.
                 {cat.third_place && <> Có <strong>tranh hạng Ba–Tư</strong>: tự tạo trận 3–4 giữa hai đội thua bán kết.</>}
+                {editing && <> Đang mở các cặp của nhánh hiện tại — lưu sẽ <strong>thay nhánh cũ</strong>, lịch đã xếp của nhánh bị xoá.</>}
               </p>
               <label className="flex items-center gap-2 font-semibold text-slate-700">
                 Vòng đầu
@@ -292,7 +303,7 @@ export function ManualKnockout({ cat, entries, disabled }: { cat: Category; entr
               {problems.length > 0 && <p className="mr-auto text-xs text-amber-800">Chưa tạo được: {problems.join("; ")}.</p>}
               <Button variant="ghost" onClick={() => setOpen(false)}>Huỷ</Button>
               <Button variant="primary" disabled={busy || problems.length > 0} onClick={() => void save()}>
-                <GitBranch className="h-4 w-4" aria-hidden />Tạo nhánh {used.length} đội
+                <GitBranch className="h-4 w-4" aria-hidden />{editing ? "Lưu nhánh" : "Tạo nhánh"} {used.length} đội
               </Button>
             </div>
           </div>
