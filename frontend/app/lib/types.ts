@@ -63,6 +63,8 @@ export interface Tournament extends TournamentSummary {
   courts: number;
   slot_minutes: number;
   max_categories_per_athlete?: number | null;
+  /** Chỉ có trong phản hồi PATCH /tournaments/:id: số trận chờ bị gỡ khỏi lưới vì giảm số sân. */
+  unplacedMatches?: number;
   viewerRole: "admin" | "organizer" | "referee" | null;
   /** Người xem được xoá giải (quản trị viên hoặc người tạo giải). */
   canDelete: boolean;

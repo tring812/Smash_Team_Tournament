@@ -156,8 +156,11 @@ describe('Biên bản diễn biến điểm (PGlite)', { skip: hasPglite ? false
     await rejectsWith(rallies.undoRally(pool, REF, match.id, n), 409, 'MATCH_CLOSED');
   });
 
-  test('giải đã kết thúc: không ghi biên bản', async () => {
+  test('giải đã kết thúc: không ghi biên bản; không kết thúc giải khi trận còn đang đánh', async () => {
     await matchSvc.reopenMatch(pool, ADMIN, match.id);
+    await rejectsWith(svc.updateTournament(pool, ADMIN, t.id, { status: 'completed' }), 409, 'MATCHES_IN_PROGRESS');
+    const live = await matchSvc.getMatch(pool, match.id);
+    await matchSvc.recordScore(pool, ADMIN, match.id, { action: 'finish', version: live.version, games: live.games });
     await svc.updateTournament(pool, ADMIN, t.id, { status: 'completed' });
     const n = (await rallies.listRallies(pool, match.id)).length;
     await rejectsWith(add(REF, { type: 'point', side: 'b', expectedSeq: n + 1 }), 409, 'TOURNAMENT_CLOSED');

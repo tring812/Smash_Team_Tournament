@@ -36,7 +36,9 @@ export function TournamentInfoCard({ matches }: { matches: Match[] | null }) {
     const ok = await act(() => api<Tournament>(`/tournaments/${t.id}`, {
       method: "PATCH",
       body: { name: form.name, slug: form.slug, venue: form.venue, startsAt: vnLocalToIso(form.startsAt), courts: form.courts, slotMinutes: form.slotMinutes, maxCategoriesPerAthlete },
-    }), "Đã lưu thông tin giải");
+    }), (r) => (r.unplacedMatches
+      ? `Đã lưu thông tin giải — ${r.unplacedMatches} trận xếp ở sân bị bỏ đã về "Chưa xếp", hãy xếp lại trên lưới`
+      : "Đã lưu thông tin giải"));
     if (!ok) return;
     const waiting = (matches ?? []).filter((m) => ["pending", "scheduled"].includes(m.status) && m.scheduledAt && !m.calledAt).length;
     if (capacityChanged && waiting) setAskReschedule(waiting);

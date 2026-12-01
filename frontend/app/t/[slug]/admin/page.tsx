@@ -7,14 +7,15 @@ import { api, fmtTime } from "../../../lib/api";
 import { adminOverview } from "../../../lib/adminOverview";
 import { usePoll } from "../../../lib/usePoll";
 import type { Match, TournamentEvent } from "../../../lib/types";
-import { Card, CardSkeleton, EmptyState, Notice, Select } from "../../../components/ui";
+import { useState } from "react";
+import { Button, Card, CardSkeleton, EmptyState, Modal, Notice, Select } from "../../../components/ui";
 import { StatusBadge, matchTitle } from "../../../components/MatchViews";
 import { ACTION_LABEL, STAGE_LABEL, describeEvent, useAdmin } from "./AdminContext";
 import { DangerZone, TournamentInfoCard } from "./TournamentSettings";
 
 export default function AdminOverview() {
   const { slug } = useParams<{ slug: string }>();
-  const { t, version, busy, act } = useAdmin();
+  const { t, version } = useAdmin();
   const matches = usePoll((s) => api<Match[]>(`/tournaments/${t.id}/matches`, { signal: s }), [t.id, version], 15_000);
   const events = usePoll((s) => api<TournamentEvent[]>(`/tournaments/${t.id}/events`, { signal: s }), [t.id, version], 60_000);
   const summary = adminOverview(matches.data ?? [], t.courts);
@@ -100,12 +101,7 @@ export default function AdminOverview() {
         </div>
 
         <div className="min-w-0 space-y-5">
-          <Card title="Trạng thái giải">
-            <Select label="Hiển thị với khán giả" value={t.status} disabled={busy} onChange={(e) => act(() => api(`/tournaments/${t.id}`, { method: "PATCH", body: { status: e.target.value } }), "Đã cập nhật trạng thái")}>
-              <option value="draft">Nháp (chỉ BTC thấy)</option><option value="published">Công bố</option><option value="ongoing">Đang diễn ra</option><option value="completed">Đã kết thúc (khoá nhập điểm)</option>
-            </Select>
-            <p className="mt-3 text-xs leading-5 text-slate-500">Kết thúc giải sẽ khoá nhập điểm. Các thay đổi được lưu ngay khi chọn.</p>
-          </Card>
+          <TournamentStatusCard />
           <Card title="Thao tác gần đây" actions={<Link href={`${base}/log`} className="inline-flex min-h-11 items-center text-xs font-bold text-primary">Nhật ký<ArrowRight className="ml-1 h-4 w-4" aria-hidden /></Link>}>
             {events.error && <Notice kind="error">{events.error}</Notice>}
             {!events.data ? <CardSkeleton rows={3} /> : !events.data.length ? <p className="text-sm text-slate-500">Chưa có thao tác nào.</p> : <ol className="space-y-0">
@@ -123,5 +119,51 @@ export default function AdminOverview() {
         {t.canDelete && <details className="group rounded-xl border border-red-200 bg-surface"><summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 sm:px-5"><ShieldAlert className="h-5 w-5 shrink-0 text-red-700" aria-hidden /><span className="flex-1 text-sm font-bold text-red-700">Thao tác nhạy cảm</span><ChevronDown className="h-4 w-4 text-red-700 transition-transform group-open:rotate-180" aria-hidden /></summary><div className="border-t border-red-100 p-3 sm:p-5"><DangerZone /></div></details>}
       </section>
     </div>
+  );
+}
+
+type TournamentStatus = "draft" | "published" | "ongoing" | "completed";
+
+/** Hai lựa chọn khó quay lại / ảnh hưởng người đang thi đấu → hỏi lại trước khi lưu. Máy chủ vẫn kiểm tra lại. */
+const STATUS_CONFIRM: Partial<Record<TournamentStatus, { title: string; body: string; action: string }>> = {
+  completed: {
+    title: "Kết thúc giải?",
+    body: "Sau khi kết thúc, trọng tài và BTC không nhập điểm được nữa (BTC vẫn sửa được kết quả đã chốt). Giải phải không còn trận đang đánh hoặc đã gọi vào sân.",
+    action: "Kết thúc giải",
+  },
+  draft: {
+    title: "Chuyển giải về Nháp?",
+    body: "Khán giả sẽ không xem được giải và trọng tài không vào chấm điểm được. Chỉ chuyển được khi chưa có trận nào được gọi vào sân hoặc nhập điểm.",
+    action: "Chuyển về Nháp",
+  },
+};
+
+function TournamentStatusCard() {
+  const { t, busy, act } = useAdmin();
+  const [ask, setAsk] = useState<TournamentStatus | null>(null);
+  const save = (status: TournamentStatus) => act(() => api(`/tournaments/${t.id}`, { method: "PATCH", body: { status } }), "Đã cập nhật trạng thái");
+  const confirm = ask ? STATUS_CONFIRM[ask] : undefined;
+  return (
+    <Card title="Trạng thái giải">
+      <Select label="Hiển thị với khán giả" value={t.status} disabled={busy} onChange={(e) => {
+        const next = e.target.value as TournamentStatus;
+        if (STATUS_CONFIRM[next]) setAsk(next);
+        else void save(next);
+      }}>
+        <option value="draft">Nháp (chỉ BTC thấy)</option><option value="published">Công bố</option><option value="ongoing">Đang diễn ra</option><option value="completed">Đã kết thúc (khoá nhập điểm)</option>
+      </Select>
+      <p className="mt-3 text-xs leading-5 text-slate-500">Kết thúc giải sẽ khoá nhập điểm. Chuyển về Nháp hoặc Kết thúc cần xác nhận; các lựa chọn khác lưu ngay.</p>
+      <Modal open={Boolean(confirm)} onClose={() => setAsk(null)} title={confirm?.title ?? ""}>
+        <p className="text-sm leading-6 text-slate-700">{confirm?.body}</p>
+        <div className="mt-5 flex flex-wrap justify-end gap-2">
+          <Button variant="ghost" onClick={() => setAsk(null)}>Huỷ</Button>
+          <Button variant="danger" disabled={busy} onClick={async () => {
+            // Lỗi (vd còn trận đang đánh) hiện ở đầu trang qua act → đóng hộp thoại để BTC đọc.
+            if (ask) await save(ask);
+            setAsk(null);
+          }}>{confirm?.action}</Button>
+        </div>
+      </Modal>
+    </Card>
   );
 }
