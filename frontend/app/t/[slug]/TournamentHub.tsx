@@ -250,7 +250,7 @@ export function TournamentHub({ tab }: { tab: HubTab }) {
             <input id="player-q" type="search" value={q} onChange={(e) => onType(e.target.value)} autoComplete="off" enterKeyHint="search"
               onFocus={() => setWarm(true)} onPointerEnter={() => setWarm(true)}
               placeholder="Tìm tên của bạn (vd: nguyen an, hoặc tên CLB / trường)"
-              className={`${textInputClass} min-h-12 rounded-full pl-12 pr-12 text-base`} />
+              className={`${textInputClass} min-h-12 rounded-full pl-12 pr-12 sm:pl-12 sm:pr-12 text-base`} />
             {q && (
               <button type="button" onClick={clearSearch} aria-label="Xoá tìm kiếm"
                 className="atlas-choice absolute right-1.5 top-1/2 grid h-11 w-11 -translate-y-1/2 cursor-pointer place-items-center rounded-full">

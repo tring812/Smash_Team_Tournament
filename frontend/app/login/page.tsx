@@ -105,7 +105,7 @@ function LoginInner() {
           <label className="block">
             <span className="mb-1.5 block text-sm font-bold text-slate-700">Mật khẩu</span>
             <span className="relative block">
-              <input className={`${textInputClass} pr-12`} type={show ? "text" : "password"} value={password}
+              <input className={`${textInputClass} pr-12 sm:pr-12`} type={show ? "text" : "password"} value={password}
                 onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
               <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
                  className="absolute inset-y-0 right-0 grid w-11 place-items-center text-slate-500 hover:text-primary cursor-pointer">
