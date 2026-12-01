@@ -202,7 +202,7 @@ export default function TvPage() {
         <h2 className="mb-2 text-sm font-bold uppercase tracking-widest text-neutral-400">
           <span className="md:hidden">Trận tiếp theo · giờ dự kiến</span><span className="hidden md:inline">Trận sắp tới</span>
         </h2>
-        {upcoming.length === 0 && <p className="text-lg text-neutral-400">Chưa có trận nào đang chờ.</p>}
+        {upcoming.length === 0 ? <p className="text-lg text-neutral-400">Chưa có trận nào đang chờ.</p> : (
           <ol className="grid gap-x-8 gap-y-2 text-lg md:grid-cols-2">
             {upcoming.map((m) => (
               <li key={m.id} className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5 text-sm sm:text-lg">
@@ -218,6 +218,7 @@ export default function TvPage() {
               </li>
             ))}
           </ol>
+        )}
       </footer>
     </div>
   );
