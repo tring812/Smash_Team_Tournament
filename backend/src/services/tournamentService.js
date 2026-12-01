@@ -21,7 +21,7 @@ const { computeStandings } = require('../domain/standings');
 const { effectiveRules } = require('../domain/roundRules');
 const { seedsFromGroups, buildBracket, bracketFromPairs } = require('../domain/bracket');
 const { notFound, forbidden, conflict, unprocessable } = require('../errors');
-const { STARTED_SQL, CALLED_SQL, insertRoundRobin, entryPlayers, entryCode, loadCategory, clearStaffAssignments } = require('./shared');
+const { STARTED_SQL, CALLED_SQL, runQueries, insertRoundRobin, entryPlayers, entryCode, loadCategory, clearStaffAssignments } = require('./shared');
 
 /**
  * Bốc lại / đổi bảng xoá trận rồi tạo lại → chặn nếu còn trận đã gọi vào sân (không thì "Mời ra sân" biến mất
@@ -469,8 +469,12 @@ async function drawGroups(pool, viewer, categoryId, opts = {}) {
         throw err;
       }
     }
-    for (const [id, lot] of result.lots) {
-      await c.query('UPDATE entries SET draw_lot = $2 WHERE id = $1', [id, lot]);
+    if (result.lots.size) {
+      const lots = [...result.lots.entries()];
+      await c.query(
+        `UPDATE entries AS e SET draw_lot = v.lot FROM unnest($1::uuid[], $2::int[]) AS v(id, lot) WHERE e.id = v.id`,
+        [lots.map(([id]) => id), lots.map(([, lot]) => lot)],
+      );
     }
     let matchCount = 0;
     for (const [idx, g] of result.groups.entries()) {
@@ -479,8 +483,12 @@ async function drawGroups(pool, viewer, categoryId, opts = {}) {
         [categoryId, g.name, idx],
       );
       // Vị trí trong bảng (1, 2…) theo thứ tự BTC xếp → mã đội "<nội dung>-<bảng><vị trí>".
-      for (const [pos, eid] of g.entryIds.entries()) {
-        await c.query('INSERT INTO group_members (group_id, entry_id, position) VALUES ($1, $2, $3)', [rows[0].id, eid, pos + 1]);
+      if (g.entryIds.length) {
+        await c.query(
+          `INSERT INTO group_members (group_id, entry_id, position)
+           SELECT $1, eid, pos FROM unnest($2::uuid[], $3::int[]) AS v(eid, pos)`,
+          [rows[0].id, g.entryIds, g.entryIds.map((_, pos) => pos + 1)],
+        );
       }
       matchCount += await insertRoundRobin(c, cat, rows[0].id, g.entryIds);
     }
@@ -533,19 +541,15 @@ async function standingsOf(db, scope) {
   // Hai mệnh đề cố định do mã chọn (không ghép chuỗi từ người dùng); giá trị luôn là tham số $1.
   const groupWhere = byCategory ? 'g.category_id = $1' : 'c.tournament_id = $1';
   const param = [byCategory ? scope.categoryId : scope.tournamentId];
-  const { rows: groups } = await db.query(
-    `SELECT g.id, g.name, g.category_id, c.points_to_win, c.max_points, c.games_to_win, c.round_rules
-       FROM groups g JOIN categories c ON c.id = g.category_id
-      WHERE ${groupWhere} ORDER BY c.code, g.sort_order`, param,
-  );
-  const { rows: members } = await db.query(
-    `SELECT gm.group_id, e.* FROM group_members gm JOIN entries e ON e.id = gm.entry_id
-      JOIN groups g ON g.id = gm.group_id JOIN categories c ON c.id = g.category_id WHERE ${groupWhere}`, param,
-  );
-  const { rows: matches } = await db.query(
-    `SELECT group_id, entry_a_id, entry_b_id, winner_entry_id, games, status, round FROM matches
-      WHERE ${byCategory ? 'category_id' : 'tournament_id'} = $1 AND stage = 'group'`, param,
-  );
+  const [{ rows: groups }, { rows: members }, { rows: matches }] = await runQueries(db, [
+    [`SELECT g.id, g.name, g.category_id, c.points_to_win, c.max_points, c.games_to_win, c.round_rules
+        FROM groups g JOIN categories c ON c.id = g.category_id
+       WHERE ${groupWhere} ORDER BY c.code, g.sort_order`, param],
+    [`SELECT gm.group_id, e.* FROM group_members gm JOIN entries e ON e.id = gm.entry_id
+        JOIN groups g ON g.id = gm.group_id JOIN categories c ON c.id = g.category_id WHERE ${groupWhere}`, param],
+    [`SELECT group_id, entry_a_id, entry_b_id, winner_entry_id, games, status, round FROM matches
+       WHERE ${byCategory ? 'category_id' : 'tournament_id'} = $1 AND stage = 'group'`, param],
+  ]);
   return groups.map((g) => ({ categoryId: g.category_id, ...standingsOfGroup(g, members, matches) }));
 }
 
@@ -758,22 +762,21 @@ async function listEvents(db, viewer, tid) {
  * @param {Queryable} db @param {string} slug @param {Viewer|null} viewer
  */
 async function getTournament(db, slug, viewer) {
-  // Một truy vấn lấy luôn vai trò của người xem (thay cho roleIn riêng).
-  const t = (await db.query(
-    `SELECT t.*, s.role AS staff_role FROM tournaments t
-       LEFT JOIN tournament_staff s ON s.tournament_id = t.id AND s.user_id = $2::uuid
-      WHERE t.slug = $1 AND t.deleted_at IS NULL`,
-    [slug, viewer?.id ?? null],
-  )).rows[0];
+  // Song song lấy thông tin giải + danh sách nội dung (giảm còn 1 RTT), rồi kiểm tra quyền xem trước khi trả.
+  const [tRes, cRes] = await runQueries(db, [
+    [`SELECT t.*, s.role AS staff_role FROM tournaments t
+        LEFT JOIN tournament_staff s ON s.tournament_id = t.id AND s.user_id = $2::uuid
+       WHERE t.slug = $1 AND t.deleted_at IS NULL`, [slug, viewer?.id ?? null]],
+    [`SELECT c.*, (SELECT count(*)::int FROM entries e WHERE e.category_id = c.id) AS entry_count
+        FROM categories c JOIN tournaments t ON t.id = c.tournament_id
+       WHERE t.slug = $1 AND t.deleted_at IS NULL ORDER BY c.code`, [slug]],
+  ]);
+  const t = tRes.rows[0];
   if (!t) throw notFound('Không tìm thấy giải');
   const role = viewerRole(viewer, t.staff_role);
   if (t.status === 'draft' && role !== 'admin' && role !== 'organizer') throw notFound('Không tìm thấy giải');
-  const { rows: categories } = await db.query(
-    `SELECT c.*, (SELECT count(*)::int FROM entries e WHERE e.category_id = c.id) AS entry_count
-       FROM categories c WHERE tournament_id = $1 ORDER BY code`, [t.id],
-  );
   const { deleted_at: _deletedAt, deleted_by: _deletedBy, staff_role: _staffRole, ...info } = t;
-  return { ...info, viewerRole: role, canDelete: canDelete(t, viewer), categories };
+  return { ...info, viewerRole: role, canDelete: canDelete(t, viewer), categories: cRes.rows };
 }
 
 /** @param {Queryable} db @param {Viewer|null} viewer */

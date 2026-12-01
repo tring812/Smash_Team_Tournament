@@ -364,6 +364,7 @@ async function updateEntry(pool, viewer, entryId, input) {
         `SELECT 1 FROM matches WHERE $1 IN (entry_a_id, entry_b_id) AND ${STARTED_SQL} LIMIT 1`, [entryId],
       );
       if (started.rows[0]) throw conflict('ENTRY_STARTED', 'Đội đã thi đấu, không thể thay VĐV');
+      await assertNoCalledMatch(c, '$1 IN (entry_a_id, entry_b_id)', [entryId]);
     }
     // Đổi người → gắn lại hồ sơ (theo tên; muốn chắc chắn thì sửa MSSV/SĐT ở trang Vận động viên).
     const relink = async (newName, oldName, oldId) => (oldId && newName && nameKeyOf(newName) === nameKeyOf(oldName ?? '')
@@ -391,6 +392,17 @@ async function updateEntry(pool, viewer, entryId, input) {
         WHERE id = $1 RETURNING *`,
       [entryId, input.player1Name, input.player2Name ?? null, input.club ?? e.club, a1, a2],
     );
+    if (e.stage !== 'setup' && newIds.length) {
+      const { rows: scheduled } = await c.query(
+        `SELECT id, court, scheduled_at FROM matches
+          WHERE $1 IN (entry_a_id, entry_b_id) AND status = 'scheduled' AND scheduled_at IS NOT NULL`,
+        [entryId],
+      );
+      for (const sm of scheduled) {
+        const issue = await courts.findScheduleConflict(c, await courts.lockMatch(c, sm.id), sm.court, sm.scheduled_at);
+        if (issue) throw conflict(issue.code, issue.message);
+      }
+    }
     await logEvent(c, e.tournament_id, e.cat_id, viewer.id, 'edit_entry', {
       entryId, before: { name: entryLabel(e), club: e.club }, after: { name: entryLabel(rows[0]), club: rows[0].club },
     });

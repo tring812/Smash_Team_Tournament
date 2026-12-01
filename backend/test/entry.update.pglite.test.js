@@ -12,6 +12,7 @@ const svc = require('../src/services/tournamentService');
 const categorySvc = require('../src/services/categoryService');
 const entrySvc = require('../src/services/entryService');
 const matchSvc = require('../src/services/matchService');
+const courts = require('../src/services/courtService');
 const ADMIN = { id: '00000000-0000-4000-8000-0000000000f1', full_name: 'Quản trị viên thử nghiệm', role: 'admin' };
 const REF = { id: '00000000-0000-4000-8000-0000000000f2', full_name: 'Trọng tài thử nghiệm', role: 'user' };
 const OUTSIDER = { id: '00000000-0000-4000-8000-0000000000f3', full_name: 'BTC giải khác', role: 'user' };
@@ -153,5 +154,42 @@ describe('Sửa đội không đăng ký trùng hồ sơ VĐV (PGlite)', { skip:
     }
     assert.deepEqual(await entry(entries[0].id), beforeEntry);
     assert.deepEqual(await snapshot(t.id), before);
+  });
+
+  test('chặn sửa đội / đổi hình thức / xoá nội dung khi đang có trận gọi sân, và chặn sửa VĐV gây trùng lịch', async () => {
+    const { t, cat, entries } = await fixture();
+    await svc.drawGroups(pool, ADMIN, cat.id);
+    const ms = await matchSvc.listMatches(pool, t.id);
+    const m = ms[0];
+    const targetId = m.a.id;
+    const at = new Date(Date.now() + 3_600_000).toISOString();
+    await courts.moveMatch(pool, ADMIN, m.id, { court: 1, scheduledAt: at });
+
+    // Tạo nội dung thứ 2 có VĐV "Khách" đã xếp lịch đúng giờ `at` trên sân 2.
+    const cat2 = await categorySvc.createCategory(pool, ADMIN, t.id, { code: 'S2', name: 'Đơn nam 2', isDoubles: false, groupCount: 1 });
+    await entrySvc.addEntries(pool, ADMIN, cat2.id, [{ player1Name: 'Khách' }, { player1Name: 'Đối thủ' }]);
+    await svc.drawGroups(pool, ADMIN, cat2.id);
+    const ms2 = await matchSvc.listMatches(pool, t.id, { categoryId: cat2.id });
+    await courts.moveMatch(pool, ADMIN, ms2[0].id, { court: 2, scheduledAt: at });
+
+    await assert.rejects(
+      entrySvc.updateEntry(pool, ADMIN, targetId, { player1Name: 'Khách' }),
+      (err) => err.status === 409 && err.code === 'PLAYER_TAKEN',
+    );
+
+    // Gọi trận `m` vào sân → chặn sửa đội, đổi hình thức và xoá nội dung.
+    await courts.callMatch(pool, ADMIN, m.id, { court: 1 });
+    await assert.rejects(
+      entrySvc.updateEntry(pool, ADMIN, targetId, { player1Name: 'Người mới' }),
+      (err) => err.status === 409 && err.code === 'MATCH_CALLED',
+    );
+    await assert.rejects(
+      categorySvc.updateCategory(pool, ADMIN, cat.id, { format: 'knockout' }),
+      (err) => err.status === 409 && err.code === 'MATCH_CALLED',
+    );
+    await assert.rejects(
+      categorySvc.deleteCategory(pool, ADMIN, cat.id),
+      (err) => err.status === 409 && err.code === 'MATCH_CALLED',
+    );
   });
 });
