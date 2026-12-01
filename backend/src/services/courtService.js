@@ -295,6 +295,47 @@ async function findScheduleConflict(c, m, court, at) {
 }
 
 /**
+ * Thứ tự nhánh loại trực tiếp khi xếp giờ trận `m` lúc `atMs` (dài `durMs`): sau mọi trận dẫn vào (chưa xong thì
+ * nghỉ ít nhất 1 khung giờ của giải), trước trận vòng sau (cũng cách 1 khung). Trận vòng bảng: bỏ qua.
+ * Dùng cho cả "Dời trận" (PATCH /matches/:id) lẫn đặt ô trên lưới lịch sân (slotService.placeMatch).
+ * @param {Queryable} c @param {any} m trận đã khoá bằng lockMatch (có t_slot_minutes) @param {number} atMs @param {number} durMs
+ */
+async function assertBracketOrder(c, m, atMs, durMs) {
+  if (m.stage !== 'knockout') return;
+  const tSlotMs = m.t_slot_minutes * 60_000;
+  const { rows: feeders } = await c.query(
+    `SELECT status, scheduled_at, slot_minutes FROM matches
+      WHERE tournament_id = $1 AND stage = 'knockout'
+        AND (next_match_id = $2 OR loser_next_match_id = $2)
+        AND status NOT IN ('cancelled', 'bye') AND scheduled_at IS NOT NULL`,
+    [m.tournament_id, m.id],
+  );
+  for (const f of feeders) {
+    const fAt = new Date(f.scheduled_at).getTime();
+    const fDur = (f.slot_minutes ?? m.t_slot_minutes) * 60_000;
+    if (['pending', 'scheduled', 'live'].includes(f.status)) {
+      if (atMs < fAt + fDur + tSlotMs) {
+        throw conflict('BRACKET_ORDER', 'Trận vòng sau phải xếp sau trận dẫn vào và nghỉ ít nhất 1 khung giờ');
+      }
+    } else if (atMs < fAt) {
+      throw conflict('BRACKET_ORDER', 'Không thể xếp trận trước giờ của trận dẫn vào');
+    }
+  }
+  const downstreamIds = [m.next_match_id, m.loser_next_match_id].filter(Boolean);
+  if (!downstreamIds.length) return;
+  const { rows: downstream } = await c.query(
+    `SELECT scheduled_at FROM matches
+      WHERE id = ANY($1::uuid[]) AND status IN ('pending', 'scheduled', 'live') AND scheduled_at IS NOT NULL`,
+    [downstreamIds],
+  );
+  for (const d of downstream) {
+    if (atMs + durMs + tSlotMs > new Date(d.scheduled_at).getTime()) {
+      throw conflict('BRACKET_ORDER', 'Không thể xếp trận muộn hơn trận vòng sau (cần nghỉ ít nhất 1 khung giờ)');
+    }
+  }
+}
+
+/**
  * DỜI một trận: đổi sân và/hoặc giờ dự kiến (không phải xếp lại cả giai đoạn).
  *  - Trận đang đánh / đã gọi: chỉ đổi sân, sân mới phải trống (chuyển sân giữa chừng).
  *  - Trận chờ: đổi giờ thì VĐV không được có trận khác cùng khung giờ; sân không trùng khung với trận khác.
@@ -316,42 +357,7 @@ async function moveMatch(pool, viewer, matchId, input) {
       if (court === null) throw unprocessable('Trận đang ở sân — chọn sân mới');
       if (court !== m.court) await assertCourtFree(c, m.tournament_id, court, m.id);
     } else if (at) {
-      const tSlotMs = m.t_slot_minutes * 60_000;
-      const mDurMs = (m.slot_minutes ?? m.t_slot_minutes) * 60_000;
-      if (m.stage === 'knockout') {
-        const atMs = new Date(at).getTime();
-        const { rows: feeders } = await c.query(
-          `SELECT status, scheduled_at, slot_minutes FROM matches
-            WHERE tournament_id = $1 AND stage = 'knockout'
-              AND (next_match_id = $2 OR loser_next_match_id = $2)
-              AND status NOT IN ('cancelled', 'bye') AND scheduled_at IS NOT NULL`,
-          [m.tournament_id, m.id],
-        );
-        for (const f of feeders) {
-          const fAt = new Date(f.scheduled_at).getTime();
-          const fDur = (f.slot_minutes ?? m.t_slot_minutes) * 60_000;
-          if (['pending', 'scheduled', 'live'].includes(f.status)) {
-            if (atMs < fAt + fDur + tSlotMs) {
-              throw conflict('BRACKET_ORDER', 'Trận vòng sau phải xếp sau trận dẫn vào và nghỉ ít nhất 1 khung giờ');
-            }
-          } else if (atMs < fAt) {
-            throw conflict('BRACKET_ORDER', 'Không thể dời trận về trước giờ của trận dẫn vào');
-          }
-        }
-        const downstreamIds = [m.next_match_id, m.loser_next_match_id].filter(Boolean);
-        if (downstreamIds.length) {
-          const { rows: downstream } = await c.query(
-            `SELECT scheduled_at FROM matches
-              WHERE id = ANY($1::uuid[]) AND status IN ('pending', 'scheduled', 'live') AND scheduled_at IS NOT NULL`,
-            [downstreamIds],
-          );
-          for (const d of downstream) {
-            if (atMs + mDurMs + tSlotMs > new Date(d.scheduled_at).getTime()) {
-              throw conflict('BRACKET_ORDER', 'Không thể dời trận muộn hơn trận vòng sau (cần nghỉ ít nhất 1 khung giờ)');
-            }
-          }
-        }
-      }
+      await assertBracketOrder(c, m, new Date(at).getTime(), (m.slot_minutes ?? m.t_slot_minutes) * 60_000);
       const issue = await findScheduleConflict(c, m, court, at);
       if (issue) throw conflict(issue.code, issue.message);
     }
@@ -400,5 +406,5 @@ async function setCourtReferee(pool, viewer, tid, court, userId) {
 
 module.exports = {
   REST_MINUTES, courtBoard, callMatch, uncallMatch, moveMatch, setCourtReferee,
-  lockMatch, checkCourt, assertCourtFree, assertPlayersFree, findScheduleConflict,
+  lockMatch, checkCourt, assertCourtFree, assertPlayersFree, findScheduleConflict, assertBracketOrder,
 };

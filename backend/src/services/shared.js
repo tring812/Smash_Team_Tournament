@@ -16,6 +16,9 @@ const { notFound, unprocessable } = require('../errors');
 const STARTED_SQL = `(status IN ('live', 'finished', 'walkover') OR games <> '[]'::jsonb
   OR pre_cancel->>'status' IN ('live', 'finished', 'walkover'))`;
 
+/** Trận đã gọi vào sân nhưng chưa có điểm ("Mời ra sân") — chưa "bắt đầu" nhưng đang chiếm sân / VĐV. */
+const CALLED_SQL = `(called_at IS NOT NULL AND status IN ('pending', 'scheduled'))`;
+
 /** Đội (e) thuộc nội dung (c) vẫn còn trong phạm vi thi đấu. */
 const DISQUALIFIABLE_ENTRY_SQL = `(e.disqualified_at IS NULL AND (
   c.stage IN ('setup', 'groups') OR (c.stage = 'knockout' AND EXISTS (
@@ -191,6 +194,6 @@ function presentMatch(r) {
 }
 
 module.exports = {
-  STARTED_SQL, DISQUALIFIABLE_ENTRY_SQL, insertRoundRobin, playersOfEntry, entryPlayers, entryCode,
+  STARTED_SQL, CALLED_SQL, DISQUALIFIABLE_ENTRY_SQL, insertRoundRobin, playersOfEntry, entryPlayers, entryCode,
   loadCategory, pruneAthletes, clearStaffAssignments, requireStaffName, matchSelectFrom, MATCH_SELECT, presentMatch,
 };
