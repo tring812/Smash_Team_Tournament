@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { RotateCcw, Trash2 } from "lucide-react";
 import { api, fmtTime } from "../lib/api";
 import type { DeletedTournament } from "../lib/types";
+import { useFlash } from "../lib/useFlash";
 import { Button, Notice } from "./ui";
 
 /**
@@ -13,7 +14,7 @@ import { Button, Notice } from "./ui";
 export function DeletedTournaments({ onRestored }: { onRestored?: () => void }) {
   const [items, setItems] = useState<DeletedTournament[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const [notice, setNotice, dismissNotice] = useFlash();
 
   const load = useCallback(async (signal?: AbortSignal) => {
     try { setItems(await api<DeletedTournament[]>("/deleted-tournaments", { signal })); } catch { setItems([]); }
@@ -46,7 +47,7 @@ export function DeletedTournaments({ onRestored }: { onRestored?: () => void }) 
     <section aria-labelledby="trash-h" className="rounded-2xl border border-slate-200 bg-surface p-5">
       <h2 id="trash-h" className="flex items-center gap-2 font-bold text-slate-900"><Trash2 className="h-5 w-5 text-slate-500" aria-hidden />Giải đã xoá</h2>
       <p className="mt-1 text-sm text-slate-500">Khôi phục được trong 7 ngày kể từ lúc xoá; quá hạn máy chủ xoá hẳn.</p>
-      {notice && <div className="mt-3"><Notice kind={notice.kind}>{notice.text}</Notice></div>}
+      {notice && <div className="mt-3"><Notice kind={notice.kind} onClose={dismissNotice}>{notice.text}</Notice></div>}
       <ul className="mt-3 divide-y divide-slate-100">
         {items.map((t) => (
           <li key={t.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
