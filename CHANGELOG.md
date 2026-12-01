@@ -33,6 +33,7 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
 - **CRUD tài khoản (trừ Admin) & sửa quyền trọng tài theo giải:** thêm `DELETE /api/admin/users/:id` và nút xoá cho tài khoản thường trên trang Tài khoản (chặn xoá admin/chính mình/người tạo giải; thêm migration `021_delete_non_admin_user.sql` giữ nhật ký với `actor_user_id = NULL`), trả `referee_tournament_ids` trong `GET /api/admin/users`, và cho phép chỉnh sửa trực tiếp danh sách giải làm trọng tài (`refereeTournamentIds`) khi sửa tài khoản qua `PATCH /api/admin/users/:id`.
 
 ### Changed
+- **Màn hình chiếu trên điện thoại chia tab:** ở màn hình < 768px, trang `/t/<slug>/tv` có thanh tab dính đầu trang — mỗi tab 4 sân (*Sân 1–4*, *Sân 5–8*… tự tính theo số sân của giải) và tab **Trận tiếp theo** (giờ dự kiến, nhãn "trễ +N′"). Lướt dọc tự dừng ở đầu từng tab, tab đang xem sáng theo vị trí cuộn, bấm tab để nhảy tới; dữ liệu trực tiếp cập nhật không làm mất tab đang xem. Đầu trang gọn lại trên điện thoại (tên giải không còn bị bẻ dòng từng chữ). Bố cục TV / desktop giữ nguyên.
 - **Tối ưu tốc độ phản hồi API (gộp song song truy vấn & batch SQL):** chạy song song kiểm tra quyền xem và truy vấn dữ liệu trên pool (`GET /tournaments/:slug`, `standings`, `matches`, `slots`, `courts`, `/categories/:id/*`, `/matches/:id`, `start`), đồng thời batch hoá `drawGroups` / `insertRoundRobin` bằng `unnest(...)` để giảm số vòng mạng với PostgreSQL (từ tối đa 4 RTT còn 1 RTT ở các endpoint đọc chính).
 
 ### Fixed

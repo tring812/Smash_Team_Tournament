@@ -179,6 +179,13 @@ select.atlas-field :is(option, optgroup) {
 .atlas-sidebar [aria-current="page"] { background: #351820; border-inline-start-color: var(--atlas-accent); }
 .atlas-screen { background: var(--atlas-bg); color: var(--atlas-on-dark); }
 
+/* Màn hình chiếu trên điện thoại: lướt dọc dừng ở đầu từng tab (Sân 1–4, Sân 5–8…, Trận tiếp theo), chừa chỗ thanh tab dính. */
+@media (max-width: 767.98px) {
+  html:has(.tv-snap) { scroll-snap-type: y proximity; }
+  .tv-tab { scroll-snap-align: start; scroll-margin-top: 4rem; }
+}
+.tv-tabbar::-webkit-scrollbar { display: none; }
+
 .atlas-wrap {
   width: 100%;
   max-width: 75rem;
