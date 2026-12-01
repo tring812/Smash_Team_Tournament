@@ -59,7 +59,7 @@ export function MatchCard({ m, compact = false, hideSheet = false, eta }: { m: M
       {!compact && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
             <span className="font-bold uppercase tracking-wide">{matchTitle(m)}</span>
-          <span className="flex items-center gap-2">
+          <span className="flex flex-wrap items-center gap-2">
             {m.court && <span className="whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">Sân {m.court}</span>}
             <span className="tabular">{fmtTime(m.scheduledAt)}</span>
             <EtaNote m={m} eta={eta} />
@@ -80,14 +80,42 @@ export function MatchCard({ m, compact = false, hideSheet = false, eta }: { m: M
 export function StandingsTables({ groups, highlight, single = false }: { groups: GroupStanding[]; highlight?: (r: StandingRow) => boolean; single?: boolean }) {
   if (!groups.length) return <EmptyState title="Chưa bốc thăm chia bảng" />;
   return (
-    <div className={`grid gap-4 ${single ? "" : "md:grid-cols-2"}`}>
+    <div className={`grid gap-4 ${single ? "" : "lg:grid-cols-2"}`}>
       {groups.map((g) => (
-        <section key={g.groupId} id={`g-${g.groupId}`} className="scroll-mt-28 overflow-hidden bg-surface rounded-xl border border-slate-200 shadow-sm">
+        <section key={g.groupId} id={`g-${g.groupId}`} className="min-w-0 scroll-mt-28 overflow-hidden bg-surface rounded-xl border border-slate-200 shadow-sm">
           <h3 className="theme-fixed flex items-center justify-between border-l-4 border-primary bg-black px-4 py-3 text-white">
             <span className="headline text-xl">Bảng <span className="text-red-500">{g.name}</span></span>
             {g.complete && <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-bold">Đã xong</span>}
           </h3>
-          <div className="overflow-x-auto">
+          {/* Màn hẹp (điện thoại): xếp thẻ theo chiều dọc để tên VĐV/CLB đủ rộng và không bị cắt cột điểm. */}
+          <ol className="divide-y divide-slate-100 sm:hidden">
+            {g.standings.map((r) => {
+              const diff = r.pointDiff ?? (r.pointsFor - r.pointsAgainst);
+              return (
+                <li key={r.entryId} aria-current={highlight?.(r) ? "true" : undefined}
+                  className={`px-3.5 py-3 ${r.disqualified ? "text-slate-400" : ""} ${highlight?.(r) ? "bg-amber-50 shadow-[inset_4px_0_0_#f59e0b]" : ""}`}>
+                  <div className="flex items-start gap-3">
+                    <span className="mt-0.5 shrink-0">
+                      {r.rank ? <span className={`inline-grid h-6 w-6 place-items-center rounded-full text-xs font-bold ${r.rank <= 2 ? "bg-red-600 text-white" : "bg-slate-100 text-slate-600"}`}>{r.rank}</span> : "—"}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className={`text-sm font-semibold leading-snug ${r.disqualified ? "line-through" : "text-slate-900"}`}>
+                        {r.name}{r.disqualified && <span className="ml-1.5"><DqBadge reason={r.dqReason} /></span>}
+                      </p>
+                      {r.club && <p className="mt-0.5 text-xs text-slate-500">{r.club}</p>}
+                      <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-500 tabular">
+                        <span>Trận <strong className="text-slate-800">{r.played}</strong></span>
+                        <span>Thắng <strong className="text-slate-900">{r.won}</strong></span>
+                        <span>Hiệu số <strong className="text-slate-800">{diff > 0 ? `+${diff}` : diff}</strong></span>
+                        <span>Điểm <strong className="text-slate-800">{r.pointsFor}</strong></span>
+                      </p>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+          <div className="hidden overflow-x-auto sm:block">
             <table className="atlas-table w-full text-sm">
               <caption className="sr-only">Bảng xếp hạng bảng {g.name}</caption>
               <thead className="text-xs text-slate-500">

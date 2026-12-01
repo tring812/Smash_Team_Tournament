@@ -26,7 +26,7 @@ function MatchRow({ m, personKey }: { m: Match; personKey: string }) {
   const won = done && m.winner ? m.winner === me : null;
   const score = m.games.map((g) => (me === "b" ? `${g[1]}-${g[0]}` : `${g[0]}-${g[1]}`)).join(", ");
   return (
-    <li className="grid grid-cols-[3.75rem_1fr_auto] items-center gap-3 py-2.5">
+    <li className="grid grid-cols-[3.75rem_minmax(0,1fr)_auto] items-center gap-3 py-2.5">
       <span className="tabular leading-tight">
         <span className="block text-base font-bold text-slate-900">{m.scheduledAt ? hhmm.format(new Date(m.scheduledAt)) : "--:--"}</span>
         <span className="block text-xs text-slate-500">{m.scheduledAt ? ddmm.format(new Date(m.scheduledAt)) : "Chưa xếp"}</span>
@@ -83,9 +83,9 @@ const timeOf = (m: Match | null) => (m?.scheduledAt ? hhmm.format(new Date(m.sch
 function PersonOption({ p, onPick }: { p: Person; onPick: () => void }) {
   const cats = p.appearances.map((a) => a.category.name).join(" · ");
   return (
-    <li>
+    <li className="min-w-0">
       <button type="button" onClick={onPick}
-        className="flex w-full min-h-12 cursor-pointer items-center gap-3 rounded-xl bg-surface px-3 py-2 text-left ring-1 ring-amber-200 transition-colors hover:ring-amber-500 focus-visible:ring-2 focus-visible:ring-amber-600">
+        className="flex w-full min-w-0 min-h-12 cursor-pointer items-center gap-3 rounded-xl bg-surface px-3 py-2 text-left ring-1 ring-amber-200 transition-colors hover:ring-amber-500 focus-visible:ring-2 focus-visible:ring-amber-600">
         <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-amber-100 text-xs font-bold text-amber-900">{initials(p.name)}</span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-bold text-slate-900">{p.name}</span>
@@ -119,7 +119,7 @@ export function PersonPicker({ people, onPick, approx = null }: {
         {viaClub && <span className="font-normal"> (không có tên nào khớp, đang hiện theo CLB / trường)</span>}
       </p>
       {approx && <p className="mt-0.5 text-xs">Không có ai đúng dấu “{approx}” — đang hiện tên gần giống (bỏ dấu).</p>}
-      <ul className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {people.slice(0, MAX).map((p) => <PersonOption key={p.key} p={p} onPick={() => onPick(p)} />)}
       </ul>
       {people.length > MAX && <p className="mt-2 text-xs">và {people.length - MAX} người nữa — gõ thêm họ tên để lọc.</p>}
