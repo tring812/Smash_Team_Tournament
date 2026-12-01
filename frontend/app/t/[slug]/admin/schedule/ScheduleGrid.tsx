@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type DragEvent, type FormEvent, type Reac
 import { CalendarDays, CalendarPlus, Coffee, Hourglass, Pencil, Plus, Search, Trash2, TriangleAlert, Undo2, X } from "lucide-react";
 import { api, isoToVnLocal, vnLocalToIso } from "../../../../lib/api";
 import { usePoll } from "../../../../lib/usePoll";
-import { makeMatcher } from "../../../../lib/playerSearch";
+import { makeMatcher, shortTeamName as brief } from "../../../../lib/playerSearch";
 import { LATE_MINUTES, isOnCourt, projectSchedule, type Projection } from "../../../../lib/projection";
 import type { Match, ScheduleSlot, Side } from "../../../../lib/types";
 import { Button, Card, EmptyState, Field, Modal, Select, textInputClass } from "../../../../components/ui";
@@ -17,12 +17,6 @@ const hhmm = (ms: number) => timeOf(new Date(ms).toISOString());
 const fmtDay = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 const endOf = (s: ScheduleSlot) => new Date(s.startsAt).getTime() + s.minutes * MIN;
 const short = (s: Side | null) => s?.code ?? s?.name ?? "Chưa rõ";
-/** Tên gọn: 2 chữ cuối của mỗi VĐV ("Nguyễn Đăng Khôi / Lê Đức Bình An" → "Đăng Khôi / Bình An"). */
-const brief = (s: Side | null) => {
-  if (!s) return "?";
-  const names = s.players?.length ? s.players.map((p) => p.name) : s.name.split(" / ");
-  return names.map((n) => n.trim().split(/\s+/).slice(-2).join(" ")).join(" / ");
-};
 const where = (m: Match) => (m.stage === "group" ? `Bảng ${m.groupName} · ${m.roundLabel}` : m.roundLabel);
 const cellCourt = (m: Match) => m.plannedCourt ?? m.court;
 const isWaiting = (m: Match) => (m.status === "pending" || m.status === "scheduled") && !m.calledAt;

@@ -27,10 +27,15 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
 ### Removed
 - **Xếp lịch tự động** (hai thẻ *Vòng bảng* / *Loại trực tiếp* và `POST /tournaments/:id/schedule`): thay bằng lưới lịch sân, BTC tự xếp từng trận. Thẻ *Xếp tay từng trận* (bản trước) cũng được thay bằng lưới.
 
+### Added
+- **Xoá giải không cần điều kiện (`DELETE /api/tournaments/:id { force: true }`):** cho phép quản trị viên hoặc người tạo giải xoá ngay giải đấu bất kể trạng thái (kể cả `ongoing`) và không cần nhập lại đường dẫn, kèm nút **Xoá không cần điều kiện** + hộp thoại xác nhận trong *Vùng nguy hiểm* (vẫn giữ khôi phục 7 ngày).
+- **CRUD tài khoản (trừ Admin) & sửa quyền trọng tài theo giải:** thêm `DELETE /api/admin/users/:id` và nút xoá cho tài khoản thường trên trang Tài khoản (chặn xoá admin/chính mình/người tạo giải; thêm migration `021_delete_non_admin_user.sql` giữ nhật ký với `actor_user_id = NULL`), trả `referee_tournament_ids` trong `GET /api/admin/users`, và cho phép chỉnh sửa trực tiếp danh sách giải làm trọng tài (`refereeTournamentIds`) khi sửa tài khoản qua `PATCH /api/admin/users/:id`.
+
 ### Changed
 - **Tối ưu tốc độ phản hồi API (gộp song song truy vấn & batch SQL):** chạy song song kiểm tra quyền xem và truy vấn dữ liệu trên pool (`GET /tournaments/:slug`, `standings`, `matches`, `slots`, `courts`, `/categories/:id/*`, `/matches/:id`, `start`), đồng thời batch hoá `drawGroups` / `insertRoundRobin` bằng `unnest(...)` để giảm số vòng mạng với PostgreSQL (từ tối đa 4 RTT còn 1 RTT ở các endpoint đọc chính).
 
 ### Fixed
+- **Hiển thị tên VĐV trên điện thoại (`UI Name`):** tách helper dùng chung `shortTeamName` (2 chữ cuối của mỗi VĐV) và bỏ `truncate` ở hồ sơ VĐV, hàng trận đấu, thẻ trận và màn hình TV để VĐV trên điện thoại đọc rõ tên mình và đối thủ.
 - **Lưới lịch sân & cập nhật trận trực tiếp (frontend):** dùng ngày theo múi giờ Việt Nam (`dayOf`) khi chọn tab sau khi thêm ngày mới trên lưới lịch sân, và tạo mới `AbortController` khi mount `useMatchPatches` để tránh huỷ nhầm request cập nhật trận sau remount.
 - **Sửa đội & nội dung khi trận đang gọi sân / trùng lịch:** `updateEntry` sau bốc thăm chặn sửa khi đội có trận đang gọi sân (`MATCH_CALLED`) và chặn đổi sang VĐV bị trùng giờ thi đấu ở nội dung khác (`PLAYER_TAKEN`); `updateCategory` (đổi hình thức) và `deleteCategory` chặn thao tác khi nội dung còn trận đang gọi sân.
 - **Dời trận & xoá khung giờ (`moveMatch` / `deleteSlot`):** đồng bộ lại `slot_minutes` theo khung giờ đích (hoặc `NULL` khi dời ra ngoài lưới) để tránh kiểm tra trùng giờ sai thời lượng; cho phép xoá khung giờ trên lưới khi chỉ còn trận `cancelled` hoặc `bye`.

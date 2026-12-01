@@ -12,13 +12,23 @@
  */
 const { HttpError } = require('../errors');
 const users = require('./userService');
+const { USER_COLUMNS } = require('../auth');
 const { withTx, requireOrganizer, logEvent } = require('./tournamentService');
 const { clearStaffAssignments } = require('./shared');
 
 /** @typedef {import('./tournamentService').Pool} Pool */
+/** @typedef {import('./tournamentService').Queryable} Queryable */
 /** @typedef {{ id: string, role: string, full_name?: string }} Viewer */
 
 const forbidden = (msg) => new HttpError(403, 'FORBIDDEN', msg);
+const conflict = (code, msg) => new HttpError(409, code, msg);
+
+/** Kiểm tra danh sách giải đều tồn tại và chưa bị xoá. @param {Queryable} c @param {string[]} tids */
+async function assertTournamentsExist(c, tids) {
+  if (!tids.length) return;
+  const { rows } = await c.query('SELECT id FROM tournaments WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL', [tids]);
+  if (rows.length !== tids.length) throw new HttpError(422, 'TOURNAMENT_NOT_FOUND', 'Có giải không tồn tại hoặc đã bị xoá');
+}
 
 /**
  * Điều kiện SQL: tài khoản `u` do một giải mà người xem là BTC tạo ra (createReferee).
@@ -112,14 +122,100 @@ async function createAccount(pool, viewer, input) {
   return withTx(pool, async (c) => {
     const u = await users.createUser(c, user);
     if (tids.length) {
-      const { rows } = await c.query('SELECT id FROM tournaments WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL', [tids]);
-      if (rows.length !== tids.length) throw new HttpError(422, 'TOURNAMENT_NOT_FOUND', 'Có giải không tồn tại hoặc đã bị xoá');
+      await assertTournamentsExist(c, tids);
       for (const tid of tids) {
         await c.query(`INSERT INTO tournament_staff (tournament_id, user_id, role) VALUES ($1, $2, 'referee')`, [tid, u.id]);
         await logEvent(c, tid, null, viewer.id, 'referee_create', { userId: u.id, username: u.username, name: u.full_name });
       }
     }
     return { ...u, refereeTournamentIds: tids };
+  });
+}
+
+/**
+ * Quản trị viên sửa tài khoản ở trang Tài khoản và/hoặc đồng bộ danh sách giải làm trọng tài.
+ * Không gỡ vai trò BTC nếu người đó đang là organizer ở giải; gỡ trọng tài thì xoá phân công sân/trận như removeReferee.
+ * @param {Pool} pool @param {Viewer} viewer @param {string} userId
+ * @param {{ username?: string, fullName?: string, role?: 'admin'|'user', password?: string, disabled?: boolean, refereeTournamentIds?: string[] }} patch
+ */
+async function updateAccount(pool, viewer, userId, patch) {
+  if (viewer.role !== 'admin') throw forbidden('Chỉ quản trị viên hệ thống sửa được tài khoản');
+  const { refereeTournamentIds, ...userPatch } = patch;
+  return withTx(pool, async (c) => {
+    let u;
+    if (Object.values(userPatch).some((v) => v !== undefined)) {
+      u = await users.updateUser(c, viewer, userId, userPatch);
+    } else {
+      const { rows } = await c.query(`SELECT ${USER_COLUMNS} FROM users WHERE id = $1`, [userId]);
+      if (!rows[0]) throw new HttpError(404, 'NOT_FOUND', 'Không tìm thấy tài khoản');
+      u = rows[0];
+    }
+    if (refereeTournamentIds !== undefined) {
+      const tids = [...new Set(refereeTournamentIds)];
+      await assertTournamentsExist(c, tids);
+      const { rows: curStaff } = await c.query(
+        `SELECT s.tournament_id, s.role FROM tournament_staff s
+           JOIN tournaments t ON t.id = s.tournament_id
+          WHERE s.user_id = $1 AND t.deleted_at IS NULL`,
+        [userId],
+      );
+      const want = new Set(tids);
+      for (const row of curStaff) {
+        if (row.role === 'referee' && !want.has(row.tournament_id)) {
+          await c.query(`DELETE FROM tournament_staff WHERE tournament_id = $1 AND user_id = $2 AND role = 'referee'`, [row.tournament_id, userId]);
+          const unassignedMatches = await clearStaffAssignments(c, row.tournament_id, userId, viewer.id);
+          await logEvent(c, row.tournament_id, null, viewer.id, 'referee_remove', {
+            userId, name: u.full_name, disabled: false, unassignedMatches,
+          });
+        }
+      }
+      const existingIds = new Set(curStaff.map((r) => r.tournament_id));
+      for (const tid of tids) {
+        if (!existingIds.has(tid)) {
+          await c.query(`INSERT INTO tournament_staff (tournament_id, user_id, role) VALUES ($1, $2, 'referee')`, [tid, userId]);
+          await logEvent(c, tid, null, viewer.id, 'referee_create', { userId: u.id, username: u.username, name: u.full_name });
+        }
+      }
+    }
+    const { rows: refRows } = await c.query(
+      `SELECT s.tournament_id FROM tournament_staff s JOIN tournaments t ON t.id = s.tournament_id
+        WHERE s.user_id = $1 AND s.role = 'referee' AND t.deleted_at IS NULL ORDER BY s.tournament_id`,
+      [userId],
+    );
+    return { ...u, refereeTournamentIds: refRows.map((r) => r.tournament_id) };
+  });
+}
+
+/**
+ * Quản trị viên xoá tài khoản thường (không phải admin, không tự xoá, không xoá người tạo giải).
+ * Dọn phân công sân/trận hiện tại trước khi xoá; nhật ký cũ giữ lại với actor_user_id = NULL.
+ * @param {Pool} pool @param {Viewer} viewer @param {string} userId
+ */
+async function deleteAccount(pool, viewer, userId) {
+  if (viewer.role !== 'admin') throw forbidden('Chỉ quản trị viên hệ thống xoá được tài khoản');
+  if (userId === viewer.id) throw conflict('SELF_DELETE', 'Không thể tự xoá tài khoản của mình');
+  return withTx(pool, async (c) => {
+    const { rows } = await c.query('SELECT id, username, full_name, role FROM users WHERE id = $1 FOR UPDATE', [userId]);
+    const u = rows[0];
+    if (!u) throw new HttpError(404, 'NOT_FOUND', 'Không tìm thấy tài khoản');
+    if (u.role === 'admin') throw conflict('CANNOT_DELETE_ADMIN', 'Không thể xoá tài khoản quản trị viên');
+    const owned = await c.query('SELECT 1 FROM tournaments WHERE created_by = $1 LIMIT 1', [userId]);
+    if (owned.rows[0]) throw conflict('USER_OWNS_TOURNAMENT', 'Tài khoản này từng tạo giải đấu — chỉ khoá được, không xoá được');
+    const { rows: staffRows } = await c.query(
+      `SELECT s.tournament_id, s.role FROM tournament_staff s
+         JOIN tournaments t ON t.id = s.tournament_id
+        WHERE s.user_id = $1 AND t.deleted_at IS NULL`,
+      [userId],
+    );
+    for (const row of staffRows) {
+      const unassignedMatches = await clearStaffAssignments(c, row.tournament_id, userId, viewer.id);
+      await logEvent(c, row.tournament_id, null, viewer.id, row.role === 'referee' ? 'referee_remove' : 'staff_remove', {
+        userId, ...(row.role !== 'referee' ? { role: row.role } : {}), name: u.full_name,
+        ...(row.role === 'referee' ? { disabled: false } : {}), deleted: true, unassignedMatches,
+      });
+    }
+    await c.query('DELETE FROM users WHERE id = $1', [userId]);
+    return { deleted: userId };
   });
 }
 
@@ -170,4 +266,4 @@ async function removeReferee(pool, viewer, tid, userId) {
   });
 }
 
-module.exports = { listReferees, createReferee, createAccount, updateReferee, removeReferee };
+module.exports = { listReferees, createReferee, createAccount, updateAccount, deleteAccount, updateReferee, removeReferee };

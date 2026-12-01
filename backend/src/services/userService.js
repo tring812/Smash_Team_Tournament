@@ -31,10 +31,16 @@ async function listUsers(db, filter = {}) {
     where = 'WHERE full_name ILIKE $1 OR username ILIKE $1';
   }
   const { rows } = await db.query(
-    `SELECT ${USER_COLUMNS}, (password_hash IS NOT NULL) AS has_password FROM users ${where}
+    `SELECT ${USER_COLUMNS}, (password_hash IS NOT NULL) AS has_password,
+            COALESCE((
+              SELECT array_agg(s.tournament_id ORDER BY s.tournament_id)
+                FROM tournament_staff s JOIN tournaments t ON t.id = s.tournament_id
+               WHERE s.user_id = users.id AND s.role = 'referee' AND t.deleted_at IS NULL
+            ), ARRAY[]::uuid[]) AS referee_tournament_ids
+       FROM users ${where}
       ORDER BY disabled_at IS NOT NULL, role, full_name LIMIT 500`, params,
   );
-  return rows;
+  return rows.map((r) => ({ ...r, referee_tournament_ids: r.referee_tournament_ids ?? [] }));
 }
 
 /**
