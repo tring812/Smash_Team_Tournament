@@ -14,7 +14,7 @@ const { notFound, conflict, unprocessable } = require('../errors');
 const {
   withTx, requireOrganizer, logEvent, participantKey, FINAL_STATUSES,
 } = require('./tournamentService');
-const { presentMatch, MATCH_SELECT, requireStaffName } = require('./shared');
+const { presentMatch, MATCH_SELECT, requireStaffName, runQueries } = require('./shared');
 
 /** @typedef {import('./tournamentService').Pool} Pool */
 /** @typedef {import('./tournamentService').Queryable} Queryable */
@@ -38,35 +38,6 @@ function playersOf(r) {
     .map(([a, u, n]) => ({ key: /** @type {string} */ (participantKey(a, u, n)), name: n }));
 }
 
-/**
- * Mọi trận chưa xong của giải + người chơi + lần cuối từng người đánh xong.
- * @param {Queryable} db @param {string} tid
- */
-async function loadOpenMatches(db, tid) {
-  const { rows } = await db.query(
-    `SELECT sel.*, ${PLAYER_COLS}
-       FROM (${MATCH_SELECT} WHERE m.tournament_id = $1 AND m.status IN ('pending', 'scheduled', 'live')) sel
-       LEFT JOIN entries ea ON ea.id = sel.entry_a_id
-       LEFT JOIN entries eb ON eb.id = sel.entry_b_id`,
-    [tid],
-  );
-  const { rows: done } = await db.query(
-    `SELECT m.finished_at, ${PLAYER_COLS} FROM matches m
-       LEFT JOIN entries ea ON ea.id = m.entry_a_id LEFT JOIN entries eb ON eb.id = m.entry_b_id
-      WHERE m.tournament_id = $1 AND m.status IN ('finished', 'walkover') AND m.finished_at > now() - make_interval(mins => $2)`,
-    [tid, REST_MINUTES],
-  );
-  /** @type {Map<string, Date>} */
-  const lastFinished = new Map();
-  for (const d of done) {
-    for (const p of playersOf(d)) {
-      const prev = lastFinished.get(p.key);
-      if (!prev || prev < d.finished_at) lastFinished.set(p.key, d.finished_at);
-    }
-  }
-  return { rows, lastFinished };
-}
-
 const isOccupying = (r) => r.status === 'live' || (r.called_at && ['pending', 'scheduled'].includes(r.status));
 
 /**
@@ -76,13 +47,31 @@ const isOccupying = (r) => r.status === 'live' || (r.called_at && ['pending', 's
  */
 async function courtBoard(db, viewer, tid, opts = {}) {
   await requireOrganizer(db, tid, viewer);
-  const t = (await db.query('SELECT courts FROM tournaments WHERE id = $1', [tid])).rows[0];
-  if (!t) throw notFound('Không tìm thấy giải');
   const now = opts.now ?? new Date();
-  const { rows, lastFinished } = await loadOpenMatches(db, tid);
-  const { rows: refs } = await db.query(
-    `SELECT cr.court, cr.user_id, u.full_name FROM court_referees cr JOIN users u ON u.id = cr.user_id WHERE cr.tournament_id = $1`, [tid],
-  );
+  const [tRes, openRes, doneRes, refsRes] = await runQueries(db, [
+    ['SELECT courts FROM tournaments WHERE id = $1', [tid]],
+    [`SELECT sel.*, ${PLAYER_COLS}
+        FROM (${MATCH_SELECT} WHERE m.tournament_id = $1 AND m.status IN ('pending', 'scheduled', 'live')) sel
+        LEFT JOIN entries ea ON ea.id = sel.entry_a_id
+        LEFT JOIN entries eb ON eb.id = sel.entry_b_id`, [tid]],
+    [`SELECT m.finished_at, ${PLAYER_COLS} FROM matches m
+        LEFT JOIN entries ea ON ea.id = m.entry_a_id LEFT JOIN entries eb ON eb.id = m.entry_b_id
+       WHERE m.tournament_id = $1 AND m.status IN ('finished', 'walkover') AND m.finished_at > now() - make_interval(mins => $2)`,
+      [tid, REST_MINUTES]],
+    [`SELECT cr.court, cr.user_id, u.full_name FROM court_referees cr JOIN users u ON u.id = cr.user_id WHERE cr.tournament_id = $1`, [tid]],
+  ]);
+  const t = tRes.rows[0];
+  if (!t) throw notFound('Không tìm thấy giải');
+  const rows = openRes.rows;
+  /** @type {Map<string, Date>} */
+  const lastFinished = new Map();
+  for (const d of doneRes.rows) {
+    for (const p of playersOf(d)) {
+      const prev = lastFinished.get(p.key);
+      if (!prev || prev < d.finished_at) lastFinished.set(p.key, d.finished_at);
+    }
+  }
+  const refs = refsRes.rows;
 
   /** @type {Map<string, { court: number|null, label: string }>} người chơi → trận đang chiếm */
   const busy = new Map();

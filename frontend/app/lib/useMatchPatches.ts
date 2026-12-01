@@ -13,12 +13,15 @@ import type { LiveMatchEvent } from "./useLive";
 export function useMatchPatches(matchEvent: LiveMatchEvent | null) {
   const [overlay, setOverlay] = useState<Record<string, Match>>({});
   const ctlRef = useRef<AbortController | null>(null);
-  useEffect(() => () => ctlRef.current?.abort(), []);
+  useEffect(() => {
+    const c = new AbortController();
+    ctlRef.current = c;
+    return () => c.abort();
+  }, []);
 
   useEffect(() => {
     if (!matchEvent) return;
-    ctlRef.current ??= new AbortController();
-    const { signal } = ctlRef.current;
+    const signal = ctlRef.current?.signal;
     for (const id of matchEvent.ids) {
       // ?rallies=0: lịch / TV không cần biên bản → mỗi điểm chỉ ~1 KB thay vì cả biên bản trận (máy chủ bỏ luôn truy vấn đó).
       api<Match>(`/matches/${id}?rallies=0`, { signal })

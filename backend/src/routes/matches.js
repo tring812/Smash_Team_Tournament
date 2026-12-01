@@ -18,17 +18,21 @@ const { log } = require('../log');
 module.exports = function registerMatchesRoutes(api, { pool, id, me, touch }) {
   // ── Trận & trọng tài ──
   api.get('/matches/:id', async (req, res) => {
+    const mid = id(req.params.id);
     const { rallies: withLog } = schemas.matchView.parse(req.query);
-    const m = await matchSvc.getMatch(pool, id(req.params.id));
+    const [m, logRows] = await Promise.all([
+      matchSvc.getMatch(pool, mid),
+      withLog === '0' ? Promise.resolve(null) : rallies.listRallies(pool, mid),
+    ]);
     await svc.assertVisible(pool, m.tournamentId, me(req));
-    res.json(withLog === '0' ? m : { ...m, rallies: await rallies.listRallies(pool, m.id) });
+    res.json(logRows === null ? m : { ...m, rallies: logRows });
   });
   // ── Biên bản diễn biến điểm ──
   /** @param {boolean} [onlyThisMatch] true = chỉ tỉ số / biên bản trận này đổi (mỗi điểm); false = thay đổi cấu trúc */
   const withRallies = async (res, mid, onlyThisMatch = true) => {
-    const m = await matchSvc.getMatch(pool, mid);
+    const [m, logRows] = await Promise.all([matchSvc.getMatch(pool, mid), rallies.listRallies(pool, mid)]);
     touch(res, m.tournamentId, onlyThisMatch ? mid : undefined);
-    res.json({ ...m, rallies: await rallies.listRallies(pool, mid) });
+    res.json({ ...m, rallies: logRows });
   };
   api.post('/matches/:id/start', auth.requireAuth, async (req, res) => {
     const mid = id(req.params.id);
@@ -116,8 +120,8 @@ module.exports = function registerMatchesRoutes(api, { pool, id, me, touch }) {
   // ── Lưới lịch sân (BTC tự xếp từng trận vào ô khung giờ × sân) ──
   api.get('/tournaments/:id/slots', async (req, res) => {
     const tid = id(req.params.id);
-    await svc.assertVisible(pool, tid, me(req));
-    res.json(await slots.listSlots(pool, tid));
+    const [, out] = await Promise.all([svc.assertVisible(pool, tid, me(req)), slots.listSlots(pool, tid)]);
+    res.json(out);
   });
   api.post('/tournaments/:id/slots', auth.requireAuth, async (req, res) => {
     const tid = id(req.params.id);
