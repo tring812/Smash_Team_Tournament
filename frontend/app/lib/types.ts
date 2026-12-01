@@ -182,6 +182,7 @@ export interface StandingRow {
   gamesAgainst: number;
   pointsFor: number;
   pointsAgainst: number;
+  pointDiff?: number;
   name: string;
   club: string;
   disqualified: boolean;

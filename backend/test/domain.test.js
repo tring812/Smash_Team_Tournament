@@ -121,13 +121,15 @@ describe('standings', () => {
     const ids = rows.map((r) => r.entryId);
     assert.ok(ids.indexOf('A') < ids.indexOf('B'));
   });
-  test('three-way circular tie is broken by game difference among the tied', () => {
+  test('three-way circular tie is broken by point difference among the tied', () => {
+    // B có hiệu số game thấp hơn (-1 vs +1) nhưng hiệu số điểm cao nhất (+19) → xếp trên theo Thắng → Đối đầu → Hiệu số → Số điểm thắng.
     const rows = computeStandings(['A', 'B', 'C'], [
-      m('A', 'B', 'a', [[21, 10], [21, 10]]),            // A +2 game
-      m('B', 'C', 'a', [[21, 10], [10, 21], [21, 10]]),  // B +1
-      m('C', 'A', 'a', [[21, 10], [10, 21], [21, 10]]),  // C +1
+      m('A', 'B', 'a', [[21, 19], [10, 21], [21, 19]]), // A +1 game, -7 điểm
+      m('B', 'C', 'a', [[21, 5], [21, 5]]),              // B +2 game, +32 điểm (tổng +25)
+      m('C', 'A', 'a', [[21, 10], [21, 10]]),            // C +2 game, +22 điểm (tổng -10)
     ]);
-    assert.equal(rows[0].entryId, 'A');
+    assert.equal(rows[0].entryId, 'B');
+    assert.equal(rows[0].pointDiff, 39);
   });
   test('three-way tie with equal game and point difference is broken by total pointsFor', () => {
     // 1 set 25 điểm: A, B, C đều thắng 1 thua 1, hiệu số game = 0, hiệu số điểm = 0; A tổng điểm thắng cao nhất (54 > 52 > 50).
@@ -139,10 +141,19 @@ describe('standings', () => {
     assert.deepEqual(rows.map((r) => r.entryId), ['A', 'B', 'C']);
     assert.deepEqual(rows.map((r) => r.pointsFor), [54, 52, 50]);
   });
-  test('walkover counts as a win without games or points', () => {
-    const rows = computeStandings(['A', 'B'], [{ a: 'A', b: 'B', winner: 'b', games: [], walkover: true }]);
+  test('walkover counts as N-0 win regardless of partial games', () => {
+    const rows = computeStandings(['A', 'B'], [
+      { a: 'A', b: 'B', winner: 'b', games: [[19, 10]], walkover: true, walkoverPoints: 15 },
+    ]);
     assert.equal(rows[0].entryId, 'B');
-    assert.equal(rows[0].pointsFor, 0);
+    assert.equal(rows[0].gamesFor, 1);
+    assert.equal(rows[0].gamesAgainst, 0);
+    assert.equal(rows[0].pointsFor, 15);
+    assert.equal(rows[0].pointsAgainst, 0);
+    assert.equal(rows[1].gamesFor, 0);
+    assert.equal(rows[1].gamesAgainst, 1);
+    assert.equal(rows[1].pointsFor, 0);
+    assert.equal(rows[1].pointsAgainst, 15);
   });
   test('entries with no matches yet are ordered by rating', () => {
     const rows = computeStandings(['A', 'B'], [], { A: 900, B: 1500 });

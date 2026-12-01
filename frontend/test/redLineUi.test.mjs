@@ -46,7 +46,7 @@ test("tiêu đề, thẻ và thông báo vẫn có cấu trúc ngữ nghĩa", ()
 });
 
 test("nhận diện Atlas giữ tên thương hiệu và ẩn ký hiệu trang trí khỏi trình đọc màn hình", () => {
-  assert.match(render(AtlasBrand), /aria-hidden="true">✲<\/span><span>Smash Team<\/span>/);
+  assert.match(render(AtlasBrand), /src="\/smash-team-logo\.png".*aria-hidden="true".*<span>Smash Team<\/span>/);
   assert.doesNotMatch(render(AtlasBrand, { compact: true }), /Smash Team/);
 });
 

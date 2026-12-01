@@ -31,8 +31,8 @@ export type HubTab = "schedule" | "groups" | "bracket";
 export const hubHref = (slug: string, tab: HubTab) => `/t/${slug}${tab === "schedule" ? "" : `/${tab}`}`;
 
 const TABS: { id: HubTab; label: string; icon: typeof CalendarClock }[] = [
-  { id: "schedule", label: "Lịch thi đấu", icon: CalendarClock },
   { id: "groups", label: "Bảng đấu", icon: LayoutGrid },
+  { id: "schedule", label: "Lịch thi đấu", icon: CalendarClock },
   { id: "bracket", label: "Loại trực tiếp", icon: GitBranch },
 ];
 

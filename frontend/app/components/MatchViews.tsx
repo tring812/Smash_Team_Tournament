@@ -92,32 +92,35 @@ export function StandingsTables({ groups, highlight, single = false }: { groups:
               <caption className="sr-only">Bảng xếp hạng bảng {g.name}</caption>
               <thead className="text-xs text-slate-500">
                 <tr>
-                  <th scope="col" className="px-4 py-2.5 text-left">#</th>
+                  <th scope="col" className="px-4 py-2.5 text-left whitespace-nowrap">Hạng</th>
                   <th scope="col" className="px-2 py-2.5 text-left">Đội / VĐV</th>
-                  <th scope="col" className="px-2 py-2.5 text-right"><abbr title="Số trận đã đánh">Tr</abbr></th>
-                  <th scope="col" className="px-2 py-2.5 text-right"><abbr title="Thắng">T</abbr></th>
-                  <th scope="col" className="px-2 py-2.5 text-right"><abbr title="Hiệu số game">±G</abbr></th>
-                  <th scope="col" className="px-4 py-2.5 text-right"><abbr title="Hiệu số điểm">±Đ</abbr></th>
+                  <th scope="col" className="px-2 py-2.5 text-right whitespace-nowrap">Số trận</th>
+                  <th scope="col" className="px-2 py-2.5 text-right whitespace-nowrap">Thắng</th>
+                  <th scope="col" className="px-2 py-2.5 text-right whitespace-nowrap">Hiệu số</th>
+                  <th scope="col" className="px-4 py-2.5 text-right whitespace-nowrap">Số điểm thắng</th>
                 </tr>
               </thead>
               <tbody className="tabular">
-                {g.standings.map((r) => (
-                  <tr key={r.entryId} aria-current={highlight?.(r) ? "true" : undefined}
-                    className={`border-t border-slate-100 ${r.disqualified ? "text-slate-400" : ""} ${highlight?.(r) ? "bg-amber-50 shadow-[inset_4px_0_0_#f59e0b]" : ""}`}>
-                    <td className="px-4 py-2.5">
-                      {r.rank ? <span className={`inline-grid h-6 w-6 place-items-center rounded-full text-xs font-bold ${r.rank <= 2 ? "bg-red-600 text-white" : "bg-slate-100 text-slate-600"}`}>{r.rank}</span> : "—"}
-                    </td>
-                    <th scope="row" className="px-2 py-2.5 text-left font-semibold">
-                      <span className={r.disqualified ? "line-through" : "text-slate-900"}>{r.name}</span>
-                      {r.disqualified && <DqBadge reason={r.dqReason} />}
-                      {r.club && <span className="block text-xs font-normal text-slate-500">{r.club}</span>}
-                    </th>
-                    <td className="px-2 py-2.5 text-right">{r.played}</td>
-                    <td className="px-2 py-2.5 text-right font-bold">{r.won}</td>
-                    <td className="px-2 py-2.5 text-right">{r.gamesFor - r.gamesAgainst}</td>
-                    <td className="px-4 py-2.5 text-right">{r.pointsFor - r.pointsAgainst}</td>
-                  </tr>
-                ))}
+                {g.standings.map((r) => {
+                  const diff = r.pointDiff ?? (r.pointsFor - r.pointsAgainst);
+                  return (
+                    <tr key={r.entryId} aria-current={highlight?.(r) ? "true" : undefined}
+                      className={`border-t border-slate-100 ${r.disqualified ? "text-slate-400" : ""} ${highlight?.(r) ? "bg-amber-50 shadow-[inset_4px_0_0_#f59e0b]" : ""}`}>
+                      <td className="px-4 py-2.5">
+                        {r.rank ? <span className={`inline-grid h-6 w-6 place-items-center rounded-full text-xs font-bold ${r.rank <= 2 ? "bg-red-600 text-white" : "bg-slate-100 text-slate-600"}`}>{r.rank}</span> : "—"}
+                      </td>
+                      <th scope="row" className="px-2 py-2.5 text-left font-semibold">
+                        <span className={r.disqualified ? "line-through" : "text-slate-900"}>{r.name}</span>
+                        {r.disqualified && <DqBadge reason={r.dqReason} />}
+                        {r.club && <span className="block text-xs font-normal text-slate-500">{r.club}</span>}
+                      </th>
+                      <td className="px-2 py-2.5 text-right">{r.played}</td>
+                      <td className="px-2 py-2.5 text-right font-bold">{r.won}</td>
+                      <td className="px-2 py-2.5 text-right">{diff > 0 ? `+${diff}` : diff}</td>
+                      <td className="px-4 py-2.5 text-right">{r.pointsFor}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
