@@ -176,4 +176,29 @@ describe('Luật riêng Tranh hạng Ba–Tư (PGlite)', { skip: hasPglite ? fal
       { stage: 'knockout', fromEnd: 'third', ...R(11, 15, 1) },
     ]), 409, 'RULES_LOCKED', /Tranh hạng Ba–Tư/);
   });
+
+  test('bỏ cuộc vòng bảng tính N–0 theo số điểm thắng của vòng bảng dù đang có tỉ số dở', async () => {
+    const t = await svc.createTournament(pool, ADMIN, { slug: 'wo-group-pts', name: 'Walkover N-0', startsAt: future(8), courts: 2 });
+    const ms = await categorySvc.createCategory(pool, ADMIN, t.id, {
+      code: 'MS', name: 'Đơn nam', isDoubles: false, groupCount: 1, advancePerGroup: 1,
+      pointsToWin: 21, maxPoints: 30, gamesToWin: 2,
+    });
+    await entrySvc.addEntries(pool, ADMIN, ms.id, ['An', 'Bình'].map((n) => ({ player1Name: n })));
+    await svc.drawGroups(pool, ADMIN, ms.id);
+    await categorySvc.setRoundRules(pool, ADMIN, ms.id, [{ stage: 'group', ...R(15, 21, 2) }]);
+    const [m] = await matchSvc.listMatches(pool, t.id);
+    const s = await beginMatch(pool, ADMIN, ADMIN, m);
+    await matchSvc.recordScore(pool, ADMIN, m.id, { action: 'save', version: s.version, games: [[15, 10], [4, 9]] });
+    const live = await matchSvc.getMatch(pool, m.id);
+    await matchSvc.recordScore(pool, ADMIN, m.id, { action: 'walkover', version: live.version, walkoverWinner: 'b' });
+    const [grp] = await svc.groupStandings(pool, ms.id);
+    assert.equal(grp.standings[0].entryId, m.b.id);
+    assert.equal(grp.standings[0].gamesFor, 1);
+    assert.equal(grp.standings[0].pointsFor, 15);
+    assert.equal(grp.standings[0].pointsAgainst, 0);
+    assert.equal(grp.standings[1].entryId, m.a.id);
+    assert.equal(grp.standings[1].gamesAgainst, 1);
+    assert.equal(grp.standings[1].pointsFor, 0);
+    assert.equal(grp.standings[1].pointsAgainst, 15);
+  });
 });

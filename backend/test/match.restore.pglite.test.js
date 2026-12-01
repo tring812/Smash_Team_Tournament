@@ -132,4 +132,18 @@ describe('Phục hồi sân (PGlite)', { skip: hasPglite ? false : 'chưa cài @
     assert.equal(m.slotId, null);
     assert.equal(m.scheduledAt, null);
   });
+  test('huỷ truất quyền trả trận chờ về hàng chờ nếu khung giờ đã đổi thành khung nghỉ', async () => {
+    const { t, a } = await fixture();
+    const start = new Date(Date.now() + 9 * 86_400_000).toISOString();
+    const slots = require('../src/services/slotService');
+    const [s] = await slots.createSlots(pool, ADMIN, t.id, { startAt: start, count: 1, minutes: 20, kind: 'play' });
+    await slots.placeMatch(pool, ADMIN, a.id, { slotId: s.id, court: 1 });
+    await entrySvc.disqualifyEntry(pool, ADMIN, a.a.id, 'Kiểm thử');
+    await slots.updateSlot(pool, ADMIN, s.id, { kind: 'break', label: 'Nghỉ trưa' });
+    await entrySvc.reinstateEntry(pool, ADMIN, a.a.id);
+    const m = await matchSvc.getMatch(pool, a.id);
+    assert.equal(m.status, 'pending');
+    assert.equal(m.slotId, null);
+    assert.equal(m.court, null);
+  });
 });

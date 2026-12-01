@@ -278,7 +278,8 @@ async function reinstateEntry(pool, viewer, entryId) {
         await courts.assertPlayersFree(c, m);
       } else if (restored.status === 'scheduled' && restored.scheduled_at) {
         const outOfRange = m.court !== null && m.court > m.t_courts;
-        if (outOfRange || await courts.findScheduleConflict(c, m, m.court, restored.scheduled_at)) {
+        const onBreak = m.slot_id && (await c.query(`SELECT 1 FROM schedule_slots WHERE id = $1 AND kind = 'break'`, [m.slot_id])).rows.length > 0;
+        if (outOfRange || onBreak || await courts.findScheduleConflict(c, m, m.court, restored.scheduled_at)) {
           await c.query(
             `UPDATE matches SET status = 'pending', court = NULL, slot_id = NULL, scheduled_at = NULL, slot_minutes = NULL,
                     version = version + 1, updated_at = now()
