@@ -168,4 +168,61 @@ function roundLabel(round, totalRounds) {
   return `Vòng 1/${2 ** left}`;
 }
 
-module.exports = { seedOrder, seedsFromGroups, buildBracket, bracketFromPairs, roundLabel };
+/** So sánh đội ứng viên suất vớt (wildcard) qua các bảng khác nhau theo tỉ lệ trận thắng / game / điểm (nhân chéo số nguyên). */
+function compareWildcard(x, y) {
+  const rx = x.row;
+  const ry = y.row;
+  const playedDiff = (ry.played > 0 ? 1 : 0) - (rx.played > 0 ? 1 : 0);
+  if (playedDiff) return playedDiff;
+  const rankDiff = (rx.rank ?? 999) - (ry.rank ?? 999);
+  if (rankDiff) return rankDiff;
+  const px = rx.played || 1;
+  const py = ry.played || 1;
+  const winDiff = ry.won * px - rx.won * py;
+  if (winDiff) return winDiff;
+  const gx = (rx.gamesFor ?? 0) - (rx.gamesAgainst ?? 0);
+  const gy = (ry.gamesFor ?? 0) - (ry.gamesAgainst ?? 0);
+  const gameDiff = gy * px - gx * py;
+  if (gameDiff) return gameDiff;
+  const pointDiff = (ry.pointDiff ?? 0) * px - (rx.pointDiff ?? 0) * py;
+  if (pointDiff) return pointDiff;
+  const pfDiff = (ry.pointsFor ?? 0) * px - (rx.pointsFor ?? 0) * py;
+  if (pfDiff) return pfDiff;
+  return rx.entryId < ry.entryId ? -1 : rx.entryId > ry.entryId ? 1 : 0;
+}
+
+/**
+ * Chọn hạt giống vào nhánh loại trực tiếp từ BXH các bảng.
+ * Khi bật Tranh hạng Ba–Tư ở giải nhiều bảng nhưng số đội vào thẳng < 4 (vd 3 bảng · 1 đội/bảng đi tiếp),
+ * tự lấy thêm đội xếp kế tiếp thành tích tốt nhất (đội nhì bảng tốt nhất) cho đủ 4 đội đánh 2 trận bán kết,
+ * đồng thời xếp tránh hai đội cùng bảng gặp nhau ngay ở bán kết nếu có thể.
+ * @param {{ standings: Array<{ entryId: string, rank: number|null, played: number, won: number, gamesFor?: number, gamesAgainst?: number, pointsFor?: number, pointDiff?: number, disqualified?: boolean }> }[]} groups
+ * @param {{ advancePerGroup: number, thirdPlace?: boolean }} opts
+ * @returns {string[]}
+ */
+function selectGroupSeeds(groups, { advancePerGroup, thirdPlace = false }) {
+  const rankings = groups.map((g) => g.standings.filter((r) => !r.disqualified).map((r) => r.entryId));
+  const base = seedsFromGroups(rankings, advancePerGroup);
+  if (!thirdPlace || groups.length <= 1 || base.length >= 4) return base;
+
+  const picked = new Set(base);
+  const candidates = groups.flatMap((g, grpIdx) => g.standings
+    .filter((r) => !r.disqualified && !picked.has(r.entryId))
+    .map((row) => ({ grpIdx, row }))).sort(compareWildcard);
+
+  const extras = candidates.slice(0, 4 - base.length);
+  if (base.length + extras.length < 4) return [...base, ...extras.map((x) => x.row.entryId)];
+
+  // seedOrder(4) = [1, 4, 2, 3]: BK1 = seeds[0] vs seeds[3], BK2 = seeds[1] vs seeds[2].
+  const grpOf = new Map();
+  groups.forEach((g, idx) => g.standings.forEach((r) => grpOf.set(r.entryId, idx)));
+  const out = [...base, ...extras.map((x) => x.row.entryId)];
+  if (base.length === 3 && grpOf.get(out[0]) === grpOf.get(out[3])) {
+    [out[0], out[1]] = [out[1], out[0]];
+  } else if (base.length === 2 && grpOf.get(out[0]) === grpOf.get(out[3])) {
+    [out[2], out[3]] = [out[3], out[2]];
+  }
+  return out;
+}
+
+module.exports = { seedOrder, seedsFromGroups, selectGroupSeeds, buildBracket, bracketFromPairs, roundLabel };

@@ -330,7 +330,8 @@ Thua một trận vòng bảng không loại đội khỏi các trận còn lạ
 - Số đội không phải luỹ thừa 2 → **miễn đấu (bye)** cho hạt giống cao, tự đi tiếp.
 - **Nhánh thủ công** (nút *Nhánh thủ công* cạnh *Tạo nhánh loại trực tiếp*): khi đã bốc thăm / sắp cặp ở nơi khác, BTC chọn vòng đầu (chung kết, bán kết, tứ kết… tối đa 32 trận) và xếp đội trên **sơ đồ nhánh cây** (vòng đầu → chung kết, vòng sau hiện "Thắng TK1" hoặc đội được miễn đấu): chạm một ô rồi chạm đội trong danh sách, ô kế tiếp tự được chọn; chạm đội đã xếp để chuyển nó sang ô đang chọn. Ô để trống = **miễn đấu**, đội còn lại đi thẳng vòng sau. Thắng TK1 gặp thắng TK2, TK3 gặp TK4… Danh sách chỉ gồm **N đội đầu mỗi bảng** theo *số đội/bảng đi tiếp* của nội dung, mang mã hạt giống (A1 = Bảng A hạng 1); ô *Hiện cả đội không đi tiếp* mở thêm đội khác khi BTC chủ ý (đánh dấu màu hổ phách). Cũng chỉ khi mọi bảng đã đánh xong; mỗi đội tối đa 1 lần, không nhận đội bị truất quyền hay đội ngoài nội dung (`422`). Nội dung bật **Tranh hạng Ba–Tư** → tự tạo trận tranh 3–4 như cách tự động; cần đủ hai trận bán kết có đối thủ (`409 THIRD_PLACE_NEEDS_SEMIFINALS`). Nhật ký `knockout_create` ghi `manual: true`.
 - Đội thắng tự vào trận vòng sau; đội thua dừng ở nhánh tranh chức vô địch. Nhà vô địch hiển thị ngay khi chung kết có kết quả.
-- Nếu bật **Tranh hạng Ba–Tư**, nhánh cần đủ hai bán kết có đối thủ (ít nhất 4 đội vào nhánh). Khi tạo nhánh, hệ thống tạo thêm trận nhận đội thua của hai bán kết. Chỉ gọi sân khi đủ hai đội. Trận mặc định dùng chung luật điểm với bán kết hoặc đặt luật riêng trong *Luật điểm theo vòng*; đội thắng xếp Ba, đội thua xếp Tư, không đồng hạng Ba.
+- Nếu bật **Tranh hạng Ba–Tư**, nhánh cần đủ hai bán kết có đối thủ (ít nhất 4 đội vào nhánh). Với giải nhiều bảng nhưng số đội vào thẳng < 4 (ví dụ `3 bảng · 1 đội/bảng đi tiếp`), hệ thống tự lấy thêm đội nhì bảng có thành tích tốt nhất (tỉ lệ trận thắng → hiệu số game → hiệu số điểm → điểm ghi) để đủ 4 đội đánh hai cặp bán kết (và xếp tránh gặp lại nhất cùng bảng ở bán kết). Khi tạo nhánh, hệ thống tạo thêm trận nhận đội thua của hai bán kết. Chỉ gọi sân khi đủ hai đội. Trận mặc định dùng chung luật điểm với bán kết hoặc đặt luật riêng trong *Luật điểm theo vòng*; đội thắng xếp Ba, đội thua xếp Tư, không đồng hạng Ba.
+- **Chia bảng tay** (`ManualGroups` / `POST /categories/:id/draw { groups }`) cho phép bảng chỉ có 1 đội (0 trận vòng bảng; mặc định tính là hoàn thành vòng bảng để bấm *Tạo nhánh loại trực tiếp*).
 - Khi có tranh hạng, nội dung chỉ chuyển sang **Đã xong** sau khi cả chung kết và trận tranh hạng được xử lý. Nếu một đội tranh hạng bị truất quyền, đối thủ thắng W.O. và xếp Ba, đội bị truất quyền không được xếp hạng; nếu cả hai bị truất quyền trước khi trận có kết quả thì huỷ trận, không trao hạng Ba–Tư.
 
 ### 7.4 Truất quyền thi đấu
@@ -359,13 +360,13 @@ Thua một trận vòng bảng không loại đội khỏi các trận còn lạ
 
 ### 7.6 Tính điểm
 - Luật gồm: điểm thắng game (21 / 15 / 11 hoặc tuỳ chỉnh 5–50), trần (30 / 21 / 15, tuỳ chỉnh tới 60; thắng cách 2 điểm cho tới trần), số game: 1 game, thắng 2/3 hoặc thắng 3/5.
-- **Luật mặc định** đặt khi tạo / sửa nội dung. **Luật theo vòng** (thẻ *Luật điểm theo vòng* ở Quản trị › Nội dung & VĐV) ghi đè cho từng vòng, ví dụ vòng bảng 11 điểm 1 game cho nhanh, loại trực tiếp 15 điểm, chung kết đủ 21 điểm BWF:
+- **Luật mặc định** đặt khi tạo / sửa nội dung. **Luật theo vòng** (thẻ *Luật điểm theo vòng* ở Quản trị › Nội dung & VĐV) ghi đè cho từng giai đoạn/vòng, ví dụ vòng bảng 11 điểm 1 game cho nhanh, loại trực tiếp 15 điểm, hoặc bật **Tuỳ chỉnh từng vòng** (chỉ hiện các vòng Tứ kết, Bán kết, Tranh hạng Ba–Tư, Chung kết khi chọn chế độ này để tránh chồng chéo với dòng chung):
 
 | Hàng | Áp cho | Bỏ trống thì dùng |
 |---|---|---|
-| Vòng bảng | Mọi trận vòng bảng | Luật mặc định |
-| Loại trực tiếp | Mọi vòng loại trực tiếp không đặt riêng | Luật mặc định |
-| Tứ kết / Bán kết / Chung kết / Vòng 1/8… | Đúng vòng đó (đếm ngược từ chung kết nên đặt được **trước khi có nhánh**) | Hàng Loại trực tiếp |
+| Vòng bảng (nếu có vòng bảng) | Mọi trận vòng bảng | Luật mặc định |
+| Loại trực tiếp (khi chưa bật *Tuỳ chỉnh từng vòng*) | Mọi vòng loại trực tiếp | Luật mặc định |
+| Tứ kết / Bán kết / Chung kết / Vòng 1/8… (khi bật *Tuỳ chỉnh từng vòng*) | Đúng vòng đó (đếm ngược từ chung kết nên đặt được **trước khi có nhánh**) | Luật mặc định |
 
 - Trận tranh hạng Ba–Tư mặc định kế thừa hàng **Bán kết**, hoặc có hàng cấu hình điểm riêng (`fromEnd: 'third'`) khi nội dung bật Tranh hạng Ba–Tư.
 - Thể thức **1 set** (vd 1 set 25 điểm chạm 31) nhắc nghỉ 60s và đổi sân tại điểm giữa (13 điểm).
