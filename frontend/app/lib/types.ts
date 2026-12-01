@@ -20,6 +20,7 @@ export interface Account extends Viewer {
   last_login_at: string | null;
   created_at: string;
   has_password: boolean;
+  referee_tournament_ids?: string[];
 }
 
 /** POST /admin/users: tài khoản vừa tạo + các giải đã thêm làm trọng tài. */

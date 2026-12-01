@@ -13,6 +13,8 @@ try { require.resolve('@electric-sql/pglite'); } catch { hasPglite = false; }
 
 const svc = require('../src/services/tournamentService');
 const refs = require('../src/services/refereeService');
+const usersSvc = require('../src/services/userService');
+const courtsSvc = require('../src/services/courtService');
 const { verifyPassword } = require('../src/auth');
 
 const ADMIN = { id: '00000000-0000-4000-8000-0000000000f1', full_name: 'Admin', role: 'admin' };
@@ -145,5 +147,40 @@ describe('tài khoản trọng tài do BTC quản lý (PGlite)', { skip: hasPgli
     await rejectsWith(refs.createAccount(pool, ORG_A, {
       username: 'tt.org', fullName: 'Org', password: 'matkhau-123', role: 'user', refereeTournamentIds: [ta.id],
     }), 403);
+  });
+
+  test('admin sửa quyền trọng tài giải & xoá tài khoản thường (giữ nhật ký, chặn xoá admin)', async () => {
+    const u = await refs.createAccount(pool, ADMIN, {
+      username: 'acc.crud', fullName: 'TT CRUD', password: 'matkhau-123', role: 'user', refereeTournamentIds: [ta.id],
+    });
+    const list1 = await usersSvc.listUsers(pool, { q: 'acc.crud' });
+    assert.deepEqual(list1[0].referee_tournament_ids, [ta.id]);
+
+    // Thêm tb làm trọng tài, bỏ ta → phải gỡ sân / trận của ta nếu có, giữ nhật ký.
+    await courtsSvc.setCourtReferee(pool, ADMIN, ta.id, 1, u.id);
+    const updated = await refs.updateAccount(pool, ADMIN, u.id, { fullName: 'TT CRUD Mới', refereeTournamentIds: [tb.id] });
+    assert.equal(updated.full_name, 'TT CRUD Mới');
+    assert.deepEqual(updated.refereeTournamentIds, [tb.id]);
+    assert.equal((await pool.query('SELECT 1 FROM court_referees WHERE tournament_id = $1 AND user_id = $2', [ta.id, u.id])).rows.length, 0);
+
+    // Gán trọng tài sân trên tb và tạo nhật ký có actor là u để kiểm tra migration 021 ON DELETE SET NULL.
+    await courtsSvc.setCourtReferee(pool, ADMIN, tb.id, 1, u.id);
+    await pool.query(
+      `INSERT INTO tournament_events (tournament_id, actor_user_id, action, details) VALUES ($1, $2, 'court_referee', '{}'::jsonb)`,
+      [tb.id, u.id],
+    );
+
+    // Chặn xoá admin, tự xoá, hoặc người không phải admin; xoá tài khoản thường thành công và giữ nhật ký.
+    const anotherAdmin = await usersSvc.createUser(pool, { username: 'adm.extra', fullName: 'Extra Admin', password: 'matkhau-123', role: 'admin' });
+    await rejectsWith(refs.deleteAccount(pool, ADMIN, anotherAdmin.id), 409, 'CANNOT_DELETE_ADMIN');
+    await rejectsWith(refs.deleteAccount(pool, ADMIN, ADMIN.id), 409, 'SELF_DELETE');
+    await rejectsWith(refs.deleteAccount(pool, ORG_A, u.id), 403);
+
+    const del = await refs.deleteAccount(pool, ADMIN, u.id);
+    assert.equal(del.deleted, u.id);
+    assert.equal((await pool.query('SELECT 1 FROM users WHERE id = $1', [u.id])).rows.length, 0);
+    assert.equal((await pool.query('SELECT 1 FROM court_referees WHERE user_id = $1', [u.id])).rows.length, 0);
+    const keptEv = await pool.query(`SELECT actor_user_id FROM tournament_events WHERE tournament_id = $1 AND action = 'court_referee'`, [tb.id]);
+    assert.ok(keptEv.rows.length >= 1 && keptEv.rows.some((r) => r.actor_user_id === null));
   });
 });

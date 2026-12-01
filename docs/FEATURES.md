@@ -478,12 +478,12 @@ Tiền tố `/api`. Request ghi phải có header `X-Requested-With: fetch`. L�
 | POST | `/auth/dev-login` | — (chỉ khi `DEV_LOGIN=1`) | Đăng nhập dev |
 | GET | `/me` | — | Người đang đăng nhập |
 | POST | `/me/password` `{currentPassword, newPassword}` | đã đăng nhập | Tự đổi mật khẩu |
-| GET · POST | `/admin/users[?q=]` · `{username, fullName, password, role, refereeTournamentIds?}` | quản trị viên | Danh sách · tạo tài khoản; `refereeTournamentIds` (≤ 20) thêm làm trọng tài các giải đó cùng giao dịch — giải không tồn tại / đã xoá → `422 TOURNAMENT_NOT_FOUND`, không tạo gì |
-| PATCH | `/admin/users/:id` `{fullName?, role?, password?, disabled?}` | quản trị viên | Sửa, đặt lại mật khẩu, khoá / mở khoá |
+| GET · POST | `/admin/users[?q=]` · `{username, fullName, password, role, refereeTournamentIds?}` | quản trị viên | Danh sách (kèm `referee_tournament_ids`) · tạo tài khoản; `refereeTournamentIds` (≤ 50) thêm làm trọng tài các giải đó cùng giao dịch — giải không tồn tại / đã xoá → `422 TOURNAMENT_NOT_FOUND`, không tạo gì |
+| PATCH · DELETE | `/admin/users/:id` `{fullName?, role?, password?, disabled?, refereeTournamentIds?}` | quản trị viên | Sửa, đặt lại mật khẩu, khoá / mở khoá, đồng bộ giải làm trọng tài · xoá tài khoản thường không phải admin (`409 CANNOT_DELETE_ADMIN`, `409 SELF_DELETE`, `409 USER_OWNS_TOURNAMENT`; giữ lại nhật ký với `actor_user_id = NULL`) |
 | GET | `/tournaments` · `/tournaments/:slug` | công khai (Nháp: BTC) | Danh sách giải · chi tiết giải + nội dung |
 | POST | `/tournaments` | Quản trị viên | Tạo giải |
 | PATCH | `/tournaments/:id` `{name?, slug?, venue?, startsAt?, courts?, slotMinutes?, status?}` | BTC | Sửa giải, đổi trạng thái (slug trùng → `409 SLUG_TAKEN`) |
-| DELETE | `/tournaments/:id` `{confirmSlug}` | Quản trị viên / người tạo giải | Xoá mềm (khôi phục 7 ngày); giải đang diễn ra → `409 TOURNAMENT_ONGOING` |
+| DELETE | `/tournaments/:id` `{confirmSlug?, force?}` | Quản trị viên / người tạo giải | Xoá mềm (khôi phục 7 ngày); mặc định giải đang diễn ra → `409 TOURNAMENT_ONGOING` và cần `confirmSlug`; truyền `force: true` để xoá không cần điều kiện |
 | POST · GET | `/tournaments/:id/restore` · `/deleted-tournaments` | Quản trị viên / người tạo giải | Khôi phục (quá hạn → `409 RESTORE_EXPIRED`) · giải đã xoá còn khôi phục được |
 | GET | `/tournaments/:id/matches?court&status&categoryId` | công khai | Lịch / danh sách trận |
 | GET | `/tournaments/:id/slots` | Như xem lịch | Khung giờ của lưới lịch sân `[{id, startsAt, minutes, kind, label}]` |

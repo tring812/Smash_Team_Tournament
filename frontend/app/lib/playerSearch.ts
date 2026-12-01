@@ -7,6 +7,13 @@ const lower = (v: string) => v.normalize("NFC").toLowerCase().replace(/\s+/g, " 
 /** Bỏ dấu + chữ thường: "Nguyễn Ân" → "nguyen an". */
 export const fold = (v: string) => lower(strip(v));
 
+/** Tên gọn (2 chữ cuối mỗi VĐV): "Nguyễn Đăng Khôi / Lê Đức Bình An" → "Đăng Khôi / Bình An". */
+export function shortTeamName(s: { name: string; players?: { name: string }[] } | null, fallback = "?"): string {
+  if (!s) return fallback;
+  const names = s.players?.length ? s.players.map((p) => p.name) : s.name.split(" / ");
+  return names.map((n) => n.trim().split(/\s+/).slice(-2).join(" ")).join(" / ");
+}
+
 export interface Matcher {
   /** Mọi từ khoá đều có trong `text`. */
   test: (text: string) => boolean;

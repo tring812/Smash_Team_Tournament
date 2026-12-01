@@ -6,7 +6,7 @@ import { useState } from "react";
 import { AlertTriangle, CalendarClock, Trash2 } from "lucide-react";
 import { api, isoToVnLocal, vnLocalToIso } from "../../../lib/api";
 import type { Match, Tournament } from "../../../lib/types";
-import { Button, Card, Field, Notice } from "../../../components/ui";
+import { Button, Card, Field, Modal, Notice } from "../../../components/ui";
 import { useAdmin } from "./AdminContext";
 
 /**
@@ -85,14 +85,15 @@ export function DangerZone() {
   const { t, busy, act } = useAdmin();
   const router = useRouter();
   const [confirm, setConfirm] = useState("");
+  const [forceOpen, setForceOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (!t.canDelete) return null;
   const ongoing = t.status === "ongoing";
 
-  async function remove() {
+  async function remove(force = false) {
     setError(null);
     try {
-      await api(`/tournaments/${t.id}`, { method: "DELETE", body: { confirmSlug: confirm } });
+      await api(`/tournaments/${t.id}`, { method: "DELETE", body: force ? { force: true } : { confirmSlug: confirm } });
       router.push("/"); // trang chủ có mục "Giải đã xoá" để khôi phục
     } catch (e) {
       setError((e as Error).message);
@@ -106,17 +107,41 @@ export function DangerZone() {
         <strong>Xoá giải</strong> cùng toàn bộ nội dung, đội, VĐV đăng ký, trận, biên bản, nhật ký và phân công trọng tài.
         Giải biến khỏi trang công khai ngay; <strong>khôi phục được trong 7 ngày</strong> (trang chủ → mục &quot;Giải đã xoá&quot;), sau đó xoá hẳn.
       </p>
-      {ongoing ? (
-        <p className="mt-3 rounded-2xl bg-slate-50 p-3 text-sm text-slate-700">Giải đang diễn ra — đổi trạng thái (Đã kết thúc / Nháp…) rồi mới xoá được.</p>
-      ) : (
-        <div className="mt-4 grid gap-3 sm:max-w-md">
-          <Field label={`Gõ "${t.slug}" để xác nhận`} value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" spellCheck={false} />
-          <Button variant="danger" disabled={busy || confirm !== t.slug} onClick={() => void act(remove, "Đã xoá giải")}>
-            <Trash2 className="h-4 w-4" aria-hidden />Xoá giải
-          </Button>
-          {error && <Notice kind="error">{error}</Notice>}
+      <div className="mt-4 grid gap-3 sm:max-w-md">
+        {ongoing ? (
+          <p className="rounded-2xl bg-slate-50 p-3 text-sm text-slate-700">
+            Giải đang diễn ra — dùng nút <strong>Xoá không cần điều kiện</strong> bên dưới hoặc đổi trạng thái trước khi xoá thường.
+          </p>
+        ) : (
+          <>
+            <Field label={`Gõ "${t.slug}" để xác nhận`} value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" spellCheck={false} />
+            <Button variant="danger" disabled={busy || confirm !== t.slug} onClick={() => void act(() => remove(false), "Đã xoá giải")}>
+              <Trash2 className="h-4 w-4" aria-hidden />Xoá giải
+            </Button>
+          </>
+        )}
+        <Button variant="danger" disabled={busy} onClick={() => setForceOpen(true)}>
+          <Trash2 className="h-4 w-4" aria-hidden />Xoá không cần điều kiện
+        </Button>
+        {error && <Notice kind="error">{error}</Notice>}
+      </div>
+      <Modal open={forceOpen} onClose={() => setForceOpen(false)} title="Xoá giải không cần điều kiện?">
+        <div className="space-y-4">
+          <p className="text-sm text-slate-600">
+            Xoá ngay giải <strong>{t.name}</strong> ({t.slug}) bất kể trạng thái hiện tại, không cần nhập lại đường dẫn.
+            Giải vẫn có thể khôi phục trong 7 ngày tại mục <em>Giải đã xoá</em>.
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setForceOpen(false)}>Huỷ</Button>
+            <Button variant="primary" disabled={busy} onClick={async () => {
+              setForceOpen(false);
+              await act(() => remove(true), "Đã xoá giải");
+            }}>
+              <Trash2 className="h-4 w-4" aria-hidden />Xác nhận xoá ngay
+            </Button>
+          </div>
         </div>
-      )}
+      </Modal>
     </section>
   );
 }

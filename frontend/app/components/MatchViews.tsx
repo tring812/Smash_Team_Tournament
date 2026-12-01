@@ -3,6 +3,7 @@ import type { GroupStanding, Match, MatchStatus, StandingRow } from "../lib/type
 import { fmtTime } from "../lib/api";
 import { LATE_MINUTES, type Projection } from "../lib/projection";
 import { DqBadge, EmptyState } from "./ui";
+import { shortTeamName } from "../lib/playerSearch";
 
 /* Huy hiệu trạng thái luôn có chữ, không chỉ dựa vào màu. */
 const STATUS: Record<MatchStatus, { label: string; cls: string }> = {
@@ -43,8 +44,8 @@ export function MatchCard({ m, compact = false, hideSheet = false, eta }: { m: M
     const won = m.winner === side;
     return (
       <div className={`flex items-center justify-between gap-3 ${won ? "font-bold text-slate-900" : "text-slate-700"}`}>
-        <span className="min-w-0 truncate">
-          {s ? <>{s.name}{s.disqualified && <DqBadge />}</> : <span className="italic text-slate-400">{m.status === "bye" ? "—" : "Chờ đội thắng"}</span>}
+        <span className="min-w-0 text-[13px] sm:text-sm leading-snug break-words">
+          {s ? <><span className="sm:hidden">{shortTeamName(s)}</span><span className="hidden sm:inline">{s.name}</span>{s.disqualified && <DqBadge />}</> : <span className="italic text-slate-400">{m.status === "bye" ? "—" : "Chờ đội thắng"}</span>}
           {won && <span className="sr-only"> (thắng)</span>}
         </span>
         <span className="tabular flex shrink-0 gap-2">

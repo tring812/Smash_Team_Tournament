@@ -29,7 +29,7 @@ module.exports = function registerTournamentsRoutes(api, { pool, id, me, touch }
     res.json(await svc.listDeletedTournaments(pool, me(req)));
   });
   api.delete('/tournaments/:id', auth.requireAuth, async (req, res) => {
-    const out = await svc.deleteTournament(pool, me(req), id(req.params.id), schemas.deleteTournament.parse(req.body ?? {}).confirmSlug);
+    const out = await svc.deleteTournament(pool, me(req), id(req.params.id), schemas.deleteTournament.parse(req.body ?? {}));
     touch(res, out.id);
     res.json(out);
   });

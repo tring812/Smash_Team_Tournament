@@ -28,3 +28,15 @@ test('đã chọn VĐV: cùng một hồ sơ (mọi trận + bảng đấu) ở 
   assert.match(results, /export function PlayerProfile\(/);
   assert.match(results, /<StandingsTables groups=\{groups\} highlight=\{highlight\} single \/>/);
 });
+
+test("tên VĐV trên mobile dùng shortTeamName và không cắt bằng truncate", async () => {
+  const { readFileSync } = await import("node:fs");
+  const matchViews = readFileSync(new URL("../app/components/MatchViews.tsx", import.meta.url), "utf8");
+  const tvPage = readFileSync(new URL("../app/t/[slug]/tv/page.tsx", import.meta.url), "utf8");
+
+  assert.match(results, /shortTeamName\(opp\)/);
+  assert.doesNotMatch(results, /<h2[^>]*truncate/);
+  assert.match(matchViews, /shortTeamName\(s\)/);
+  assert.doesNotMatch(matchViews, /<span className="min-w-0 truncate">/);
+  assert.match(tvPage, /shortTeamName/);
+});
