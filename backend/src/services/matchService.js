@@ -210,7 +210,8 @@ async function recordScore(pool, viewer, matchId, input) {
         { current: { games: m.games, version: m.version, status: m.status } });
     }
 
-    const games = input.games ?? m.games;
+    // Bỏ cuộc giữ nguyên tỉ số đã ghi trên server: không nhận tỉ số chưa kiểm tra từ client.
+    const games = input.action === 'walkover' ? m.games : input.games ?? m.games;
     /** @type {string} */ let status;
     /** @type {string|null} */ let winnerId = null;
 
@@ -366,11 +367,16 @@ async function reopenMatch(pool, viewer, matchId) {
     } else if (m.stage === 'knockout') {
       await c.query(`UPDATE categories SET stage = 'knockout' WHERE id = $1`, [m.category_id]);
     }
-    if (m.court !== null) await courts.assertCourtFree(c, m.tournament_id, m.court, m.id);
-    await courts.assertPlayersFree(c, await courts.lockMatch(c, m.id));
+    // W.O. xử trước khi ra sân (chưa gọi, chưa có điểm) → về hàng chờ; trận đã ra sân / có điểm → về "đang đánh".
+    const neverPlayed = m.status === 'walkover' && !m.called_at && !m.games.some(([a, b]) => a + b > 0);
+    if (!neverPlayed) {
+      if (m.court !== null) await courts.assertCourtFree(c, m.tournament_id, m.court, m.id);
+      await courts.assertPlayersFree(c, await courts.lockMatch(c, m.id));
+    }
     const { rows } = await c.query(
-      `UPDATE matches SET status = 'live', winner_entry_id = NULL, finished_at = NULL, version = version + 1, updated_at = now()
-        WHERE id = $1 RETURNING *`, [matchId],
+      `UPDATE matches SET status = CASE WHEN $2 THEN (CASE WHEN scheduled_at IS NULL THEN 'pending' ELSE 'scheduled' END) ELSE 'live' END,
+              winner_entry_id = NULL, finished_at = NULL, version = version + 1, updated_at = now()
+        WHERE id = $1 RETURNING *`, [matchId, neverPlayed],
     );
     await c.query(
       `INSERT INTO match_score_events (match_id, actor_user_id, action, games) VALUES ($1, $2, 'reopen', $3::jsonb)`,

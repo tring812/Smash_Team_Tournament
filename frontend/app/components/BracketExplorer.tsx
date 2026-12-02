@@ -236,7 +236,7 @@ function TreeCard({ m, no, roundLabel, tbdA, tbdB, canScore, canCorrect, onCorre
       {!bye && (
         <div className="flex min-h-4 items-center justify-between gap-2 px-1 text-[11px]">
           <span className="tabular truncate font-semibold text-slate-500">
-            {m.games.length > 0 ? scoreLine(m) : m.status === "walkover" ? "Thắng W.O." : ""}
+            {m.status === "walkover" ? "Thắng W.O." : m.games.length > 0 ? scoreLine(m) : ""}
           </span>
           <MatchActions m={m} canScore={canScore} canCorrect={canCorrect} onCorrect={onCorrect} compact />
         </div>

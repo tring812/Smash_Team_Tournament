@@ -53,9 +53,9 @@ function MatchRow({ m, personKey }: { m: Match; personKey: string }) {
         <span className="flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
           <span>{stageText}</span>
           <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3" aria-hidden />{m.court ? `Sân ${m.court}` : "Chưa xếp sân"}</span>
-          {done && score && (
+          {done && (score || m.status === "walkover") && (
             <span className={`tabular font-semibold ${won ? "text-emerald-700" : "text-slate-600"}`}>
-              {won === null ? "" : won ? "Thắng " : "Thua "}{score}
+              {won === null ? "" : won ? "Thắng " : "Thua "}{m.status === "walkover" ? "W.O." : score}
             </span>
           )}
           {(done || m.status === "live") && (

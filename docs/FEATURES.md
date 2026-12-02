@@ -373,7 +373,8 @@ Thua một trận vòng bảng không loại đội khỏi các trận còn lạ
 - **Sửa kết quả**: BTC đính chính tỉ số hoặc W.O. của trận đã chốt, kể cả khi giải đã kết thúc. Bắt buộc ghi lý do; nhật ký giữ người sửa, thời điểm và kết quả trước/sau. Trận không trở về `live`, không nhận sân, giữ thời điểm kết thúc và không xoá biên bản cũ.
 - Nếu sửa kết quả vòng bảng sau khi đã tạo nhánh, danh sách và thứ tự đội vào nhánh phải giữ nguyên (`409 QUALIFIERS_CHANGED` nếu đổi). Ở vòng loại trực tiếp, đổi đội thắng chỉ được nếu trận kế tiếp chưa gọi hoặc bắt đầu (`409 NEXT_STARTED`). Sửa tỉ số giữ nguyên đội thắng không thay đổi đội vòng sau.
 - Nếu bán kết cấp đội cho cả chung kết và tranh hạng Ba–Tư, sửa đội thắng phải cập nhật cả hai trận cùng lúc. Nếu một trong hai trận đã được gọi thì phải rút về trước; nếu đã bắt đầu hoặc kết thúc thì không đổi đội thắng.
-- **Mở lại** là API cũ để đưa trận về `live`, không dùng cho đính chính trên trang quản trị. Vòng bảng chỉ mở lại trước khi tạo nhánh; vòng sau không được đang được gọi hoặc đã bắt đầu. Không mở lại khi có đội bị truất quyền, hoặc khi giải đã **Kết thúc** (`409 TOURNAMENT_CLOSED` — trận sẽ kẹt vì không nhập điểm được). Vẫn phải kiểm tra sân/VĐV rảnh (`409 COURT_BUSY` / `PLAYER_BUSY`).
+- **Mở lại** là API cũ để đưa trận về `live`, không dùng cho đính chính trên trang quản trị. Vòng bảng chỉ mở lại trước khi tạo nhánh; vòng sau không được đang được gọi hoặc đã bắt đầu. Không mở lại khi có đội bị truất quyền, hoặc khi giải đã **Kết thúc** (`409 TOURNAMENT_CLOSED` — trận sẽ kẹt vì không nhập điểm được). Vẫn phải kiểm tra sân/VĐV rảnh (`409 COURT_BUSY` / `PLAYER_BUSY`). Riêng trận **W.O. xử trước khi ra sân** (chưa gọi, chưa có điểm) mở lại thì về hàng chờ (`scheduled` nếu đã xếp lịch, không thì `pending`), không chiếm sân / VĐV.
+- **Bỏ cuộc** (`action: walkover`) giữ nguyên tỉ số đã ghi trên server; `games` gửi kèm bị bỏ qua.
 
 ### 7.8 Vòng đời trận
 
@@ -388,7 +389,8 @@ stateDiagram-v2
   live --> walkover: bỏ cuộc / đối thủ bị truất quyền
   scheduled --> walkover: bỏ cuộc / đối thủ bị truất quyền
   finished --> live: BTC mở lại
-  walkover --> live: BTC mở lại
+  walkover --> live: BTC mở lại (đã ra sân / có điểm)
+  walkover --> scheduled: BTC mở lại W.O. chưa ra sân
   pending --> cancelled: đội bị truất quyền (vòng bảng)
   scheduled --> cancelled: đội bị truất quyền (vòng bảng)
   live --> cancelled: đội bị truất quyền (vòng bảng)
