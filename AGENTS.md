@@ -31,7 +31,7 @@ bảng = group, trọng tài = referee, sân = court, MSSV = student ID, SĐT = 
 
 ## Commands
 
-Node ≥ 20.19 (CI uses 22). Run from the package folder.
+Node ≥ 22 (CI uses 22; `npm test` relies on Node expanding the `test/*.test.js` glob itself, which Node 20 cannot do on Windows). Run from the package folder.
 
 ```bash
 cd backend && npm ci && npm test          # all backend tests, PGlite, no Postgres needed
