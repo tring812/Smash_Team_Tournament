@@ -18,8 +18,8 @@ type Draft = {
 };
 
 /**
- * TÀI KHOẢN — chỉ quản trị viên hệ thống. Không có đăng ký công khai: admin cấp tài khoản cho BTC/trọng tài,
- * đặt lại mật khẩu khi quên, khoá khi cần (không xoá để giữ nhật ký).
+ * TÀI KHOẢN — chỉ quản trị viên hệ thống. Quản lý CRUD tài khoản (trừ quản trị viên),
+ * khoá/mở khoá, đặt lại mật khẩu và gán/sửa quyền trọng tài cho các giải đấu.
  */
 export default function AccountsPage() {
   const [viewer, setViewer] = useState<Viewer | null | undefined>(undefined);
@@ -28,6 +28,7 @@ export default function AccountsPage() {
   const [version, setVersion] = useState(0);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [delTarget, setDelTarget] = useState<Account | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -46,19 +47,22 @@ export default function AccountsPage() {
     (s) => (viewer?.role === "admin"
       ? api<TournamentSummary[]>("/tournaments", { signal: s }).then(sortTournaments)
       : Promise.resolve([])),
-    [viewer?.role], 300_000,
+    [viewer?.role, version], 300_000,
   );
+  const tournamentNames = new Map((tournaments.data ?? []).map((x) => [x.id, x.name]));
 
-  async function run(fn: () => Promise<unknown>, ok: string) {
+  async function run(fn: () => Promise<unknown>, ok: string, inModal = false) {
     setBusy(true);
-    setMsg(null);
+    if (inModal) setModalError(null); else setMsg(null);
     try {
       await fn();
       setMsg({ kind: "ok", text: ok });
+      setModalError(null);
       setVersion((v) => v + 1);
       return true;
     } catch (err) {
-      setMsg({ kind: "error", text: (err as Error).message });
+      const text = (err as Error).message;
+      if (inModal) setModalError(text); else setMsg({ kind: "error", text });
       return false;
     } finally {
       setBusy(false);
@@ -78,12 +82,15 @@ export default function AccountsPage() {
           ...(d.role === "user" ? { refereeTournamentIds: d.refereeOf ?? [] } : {}),
         },
       }),
-      `Đã cập nhật ${d.fullName}${d.password ? " — mật khẩu mới có hiệu lực, các phiên cũ bị đăng xuất" : ""}`)
+      `Đã cập nhật ${d.fullName}${d.password ? " — mật khẩu mới có hiệu lực, các phiên cũ bị đăng xuất" : ""}`, true)
       : await run(() => api("/admin/users", {
         method: "POST",
-        body: { username: d.username, fullName: d.fullName, role: d.role, password: d.password, refereeTournamentIds: d.refereeOf ?? [] },
-      }), `Đã tạo tài khoản @${d.username.toLowerCase()}${d.refereeOf?.length
-        ? ` và thêm làm trọng tài ${d.refereeOf.length} giải — có thể phân công trận ngay` : ""} — gửi mật khẩu cho người dùng qua kênh riêng`);
+        body: {
+          username: d.username, fullName: d.fullName, role: d.role, password: d.password,
+          ...(d.role === "user" ? { refereeTournamentIds: d.refereeOf ?? [] } : {}),
+        },
+      }), `Đã tạo tài khoản @${d.username.toLowerCase()}${d.role === "user" && d.refereeOf?.length
+        ? ` và thêm làm trọng tài ${d.refereeOf.length} giải — có thể phân công trận ngay` : ""} — gửi mật khẩu cho người dùng qua kênh riêng`, true);
     if (ok) setDraft(null);
   }
 
@@ -96,9 +103,9 @@ export default function AccountsPage() {
   return (
     <div className="space-y-6">
       <PageHeader variant="atlas" eyebrow="Hệ thống" title="Tài khoản"
-        desc={viewer.role === "admin" ? "Tạo tài khoản cho Ban tổ chức và trọng tài, đặt lại mật khẩu, khoá tài khoản." : "Đổi mật khẩu của bạn."}
+        desc={viewer.role === "admin" ? "Tạo, sửa, khoá hoặc xoá tài khoản (trừ quản trị viên) và gán quyền trọng tài theo giải." : "Đổi mật khẩu của bạn."}
         actions={viewer.role === "admin" && (
-          <Button variant="primary" onClick={() => setDraft({ username: "", fullName: "", role: "user", password: tempPassword(), refereeOf: [] })}>
+          <Button variant="primary" onClick={() => { setModalError(null); setDraft({ username: "", fullName: "", role: "user", password: tempPassword(), refereeOf: [] }); }}>
             <UserPlus className="w-4 h-4" aria-hidden />Tạo tài khoản
           </Button>
         )} />
@@ -142,18 +149,30 @@ export default function AccountsPage() {
                       </td>
                       <td className="py-3 pr-3 text-slate-600">{u.username ? `@${u.username}` : "—"}</td>
                       <td className="py-3 pr-3">
-                        {u.role === "admin"
-                          ? <span className="inline-flex items-center gap-1 font-bold text-primary"><ShieldCheck className="h-4 w-4" aria-hidden />Quản trị</span>
-                          : <span className="text-slate-600">Người dùng</span>}
+                        {u.role === "admin" ? (
+                          <span className="inline-flex items-center gap-1 font-bold text-primary"><ShieldCheck className="h-4 w-4" aria-hidden />Quản trị</span>
+                        ) : (
+                          <div>
+                            <span className="text-slate-600">Người dùng</span>
+                            {(u.referee_tournament_ids?.length ?? 0) > 0 && (
+                              <p className="mt-0.5 text-xs text-slate-500">
+                                Trọng tài: {u.referee_tournament_ids!.map((id) => tournamentNames.get(id) ?? "Giải").join(", ")}
+                              </p>
+                            )}
+                          </div>
+                        )}
                       </td>
                       <td className="hidden py-3 pr-3 text-slate-500 md:table-cell">{u.last_login_at ? fmtTime(u.last_login_at) : "Chưa đăng nhập"}</td>
                       <td className="py-3">
                         <div className="flex justify-end gap-1">
                           <Button variant="ghost" className="px-3" disabled={busy} aria-label={`Sửa ${u.full_name}`}
-                            onClick={() => setDraft({
-                              id: u.id, username: u.username ?? "", hadUsername: Boolean(u.username),
-                              fullName: u.full_name, role: u.role, password: "", refereeOf: u.referee_tournament_ids ?? [],
-                            })}>
+                            onClick={() => {
+                              setModalError(null);
+                              setDraft({
+                                id: u.id, username: u.username ?? "", hadUsername: Boolean(u.username),
+                                fullName: u.full_name, role: u.role, password: "", refereeOf: u.referee_tournament_ids ?? [],
+                              });
+                            }}>
                             <Pencil className="h-4 w-4" aria-hidden />
                           </Button>
                           {u.id !== viewer.id && (
@@ -166,7 +185,7 @@ export default function AccountsPage() {
                           )}
                           {u.role !== "admin" && u.id !== viewer.id && (
                             <Button variant="danger" className="px-3" disabled={busy} aria-label={`Xoá ${u.full_name}`}
-                              onClick={() => setDelTarget(u)}>
+                              onClick={() => { setModalError(null); setDelTarget(u); }}>
                               <Trash2 className="h-4 w-4" aria-hidden />
                             </Button>
                           )}
@@ -181,9 +200,10 @@ export default function AccountsPage() {
         </Card>
       )}
 
-      <Modal open={Boolean(draft)} onClose={() => setDraft(null)} title={draft?.id ? "Sửa tài khoản" : "Tạo tài khoản"}>
+      <Modal open={Boolean(draft)} onClose={() => { setModalError(null); setDraft(null); }} title={draft?.id ? "Sửa tài khoản" : "Tạo tài khoản"}>
         {draft && (
           <form onSubmit={save} className="space-y-4">
+            {modalError && <Notice kind="error">{modalError}</Notice>}
             <Field label="Họ tên" value={draft.fullName} onChange={(e) => setDraft({ ...draft, fullName: e.target.value })} required maxLength={255} />
             {draft.hadUsername ? (
               <p className="text-sm text-slate-600">Tên đăng nhập: <strong>@{draft.username}</strong> (không đổi được)</p>
@@ -230,23 +250,24 @@ export default function AccountsPage() {
             </div>
             <p className="text-xs text-slate-500">Tối thiểu 8 ký tự. Gửi mật khẩu cho người dùng qua kênh riêng và nhắc họ đổi sau lần đăng nhập đầu.</p>
             <div className="flex justify-end gap-2">
-              <Button variant="ghost" onClick={() => setDraft(null)}>Huỷ</Button>
+              <Button variant="ghost" onClick={() => { setModalError(null); setDraft(null); }}>Huỷ</Button>
               <Button type="submit" variant="primary" loading={busy}>{draft.id ? "Lưu" : "Tạo tài khoản"}</Button>
             </div>
           </form>
         )}
       </Modal>
-      <Modal open={Boolean(delTarget)} onClose={() => setDelTarget(null)} title={`Xoá tài khoản ${delTarget?.full_name ?? ""}?`}>
+      <Modal open={Boolean(delTarget)} onClose={() => { setModalError(null); setDelTarget(null); }} title={`Xoá tài khoản ${delTarget?.full_name ?? ""}?`}>
         {delTarget && (
           <div className="space-y-4">
+            {modalError && <Notice kind="error">{modalError}</Notice>}
             <p className="text-sm text-slate-600">
-              Xoá hẳn tài khoản <strong>@{delTarget.username}</strong> khỏi hệ thống và gỡ mọi phân công trọng tài/sân hiện tại. Nhật ký thi đấu và điểm đã chấm vẫn được giữ lại.
+              Xoá hẳn tài khoản <strong>{delTarget.username ? `@${delTarget.username}` : delTarget.full_name}</strong> khỏi hệ thống và gỡ mọi phân công trọng tài/sân hiện tại. Nhật ký thi đấu và điểm đã chấm vẫn được giữ lại.
             </p>
             <div className="flex justify-end gap-2">
-              <Button variant="ghost" onClick={() => setDelTarget(null)}>Huỷ</Button>
-              <Button variant="primary" loading={busy} onClick={async () => {
+              <Button variant="ghost" onClick={() => { setModalError(null); setDelTarget(null); }}>Huỷ</Button>
+              <Button variant="danger" loading={busy} onClick={async () => {
                 const target = delTarget;
-                if (await run(() => api(`/admin/users/${target.id}`, { method: "DELETE" }), `Đã xoá tài khoản ${target.full_name}`)) {
+                if (await run(() => api(`/admin/users/${target.id}`, { method: "DELETE" }), `Đã xoá tài khoản ${target.full_name}`, true)) {
                   setDelTarget(null);
                 }
               }}>
