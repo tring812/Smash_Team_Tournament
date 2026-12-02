@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { BWF_RULES, gameState, evaluateMatch } = require('../src/domain/scoring');
 const { snakeDraw, roundRobin, groupName } = require('../src/domain/draw');
 const { computeStandings } = require('../src/domain/standings');
-const { seedOrder, seedsFromGroups, buildBracket, roundLabel } = require('../src/domain/bracket');
+const { seedOrder, seedsFromGroups, selectGroupSeeds, buildBracket, roundLabel } = require('../src/domain/bracket');
 
 describe('scoring.gameState (BWF 21/30)', () => {
   const ok = [
@@ -208,5 +208,32 @@ describe('bracket', () => {
     assert.equal(roundLabel(3, 3), 'Chung kết');
     assert.equal(roundLabel(2, 3), 'Bán kết');
     assert.equal(roundLabel(1, 4), 'Vòng 1/8');
+  });
+  test('selectGroupSeeds picks best runner-up for 3 groups x 1 qualifier with thirdPlace and avoids same-group semi', () => {
+    const groups = [
+      {
+        standings: [
+          { entryId: 'A1', rank: 1, played: 2, won: 2, gamesFor: 4, gamesAgainst: 0, pointsFor: 84, pointDiff: 40 },
+          { entryId: 'A2', rank: 2, played: 2, won: 1, gamesFor: 3, gamesAgainst: 2, pointsFor: 90, pointDiff: 10 },
+          { entryId: 'A3', rank: 3, played: 2, won: 0, gamesFor: 0, gamesAgainst: 4, pointsFor: 40, pointDiff: -44 },
+        ],
+      },
+      {
+        standings: [
+          { entryId: 'B1', rank: 1, played: 1, won: 1, gamesFor: 2, gamesAgainst: 0, pointsFor: 42, pointDiff: 12 },
+          { entryId: 'B2', rank: 2, played: 1, won: 0, gamesFor: 0, gamesAgainst: 2, pointsFor: 30, pointDiff: -12 },
+        ],
+      },
+      {
+        standings: [{ entryId: 'C1', rank: 1, played: 0, won: 0, gamesFor: 0, gamesAgainst: 0, pointsFor: 0, pointDiff: 0 }],
+      },
+    ];
+    assert.deepEqual(selectGroupSeeds(groups, { advancePerGroup: 1, thirdPlace: false }), ['A1', 'B1', 'C1']);
+    const withWildcard = selectGroupSeeds(groups, { advancePerGroup: 1, thirdPlace: true });
+    assert.deepEqual(withWildcard, ['B1', 'A1', 'C1', 'A2']);
+    assert.notEqual(withWildcard[0], 'A1', 'nhất bảng A không gặp lại nhì bảng A ngay bán kết');
+    // Một bảng duy nhất (advance=3) không tự thêm đội thứ 4.
+    const single = [{ standings: groups[0].standings.concat([{ entryId: 'A4', rank: 4, played: 2, won: 0, gamesFor: 0, gamesAgainst: 4, pointsFor: 20, pointDiff: -60 }]) }];
+    assert.deepEqual(selectGroupSeeds(single, { advancePerGroup: 3, thirdPlace: true }), ['A1', 'A2', 'A3']);
   });
 });

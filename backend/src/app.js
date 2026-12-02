@@ -38,6 +38,10 @@ function createApp({ pool, config }) {
       log('info', 'http_request', {
         request_id: req.id, method: req.method, path: req.route?.path ?? req.path, status: res.statusCode,
         duration_ms: Number(process.hrtime.bigint() - t0) / 1e6, user_id: req.viewer?.id ?? null,
+        // TẠM (DEBUG_CLIENT_IP=1): so req.ip với chuỗi X-Forwarded-For để biết TRUST_PROXY đã đúng số proxy chưa.
+        ...(config.debugClientIp ? {
+          client_ip: req.ip, ips: req.ips, socket_ip: req.socket.remoteAddress, xff: req.headers['x-forwarded-for'] ?? null,
+        } : {}),
       });
     });
     next();

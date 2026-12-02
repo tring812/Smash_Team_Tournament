@@ -32,3 +32,9 @@ test('TRUST_PROXY: số reverse proxy phía trước (mặc định 1, 0 = chạ
   assert.throws(() => loadConfig({ ...good, TRUST_PROXY: 'yes' }), /TRUST_PROXY/);
   assert.throws(() => loadConfig({ ...good, TRUST_PROXY: '-1' }), /TRUST_PROXY/);
 });
+
+test('DEBUG_CLIENT_IP: mặc định tắt, chỉ bật khi đúng "1"', () => {
+  assert.equal(loadConfig(good).debugClientIp, false);
+  assert.equal(loadConfig({ ...good, DEBUG_CLIENT_IP: 'true' }).debugClientIp, false);
+  assert.equal(loadConfig({ ...good, DEBUG_CLIENT_IP: '1' }).debugClientIp, true);
+});

@@ -15,6 +15,7 @@
  * @property {boolean} cookieSecure
  * @property {boolean} devLogin           bật /api/auth/dev-login (chỉ dev, DEV_LOGIN=1)
  * @property {number} [trustProxy]        số reverse proxy phía trước (TRUST_PROXY, mặc định 1; 0 = chạy trực tiếp)
+ * @property {boolean} [debugClientIp]    TẠM: ghi IP + X-Forwarded-For vào log mỗi request (DEBUG_CLIENT_IP=1) để chọn TRUST_PROXY
  */
 
 /**
@@ -52,13 +53,16 @@ function loadConfig(env = process.env) {
   const trustProxy = Number(rawTrust);
   if (!/^\d{1,2}$/.test(rawTrust)) errors.push('TRUST_PROXY phải là số proxy phía trước (0, 1, 2…)');
 
+  // TẠM, mặc định tắt: log IP thật / X-Forwarded-For để xác định đúng TRUST_PROXY. IP là dữ liệu cá nhân → tắt sau khi kiểm tra.
+  const debugClientIp = env.DEBUG_CLIENT_IP === '1';
+
   const devLogin = env.DEV_LOGIN === '1';
   if (devLogin && nodeEnv === 'production') errors.push('DEV_LOGIN không được bật ở production');
 
   if (errors.length) {
     throw new Error(`Cấu hình không hợp lệ:\n - ${errors.join('\n - ')}`);
   }
-  return { nodeEnv, port, databaseUrl, sessionSecret, publicOrigin, cookieSecure: nodeEnv === 'production', devLogin, trustProxy };
+  return { nodeEnv, port, databaseUrl, sessionSecret, publicOrigin, cookieSecure: nodeEnv === 'production', devLogin, trustProxy, debugClientIp };
 }
 
 module.exports = { loadConfig };
