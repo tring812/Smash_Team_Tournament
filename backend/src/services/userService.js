@@ -3,7 +3,7 @@
  * Quản lý tài khoản (web giải độc lập).
  *  - role 'admin' : quản trị hệ thống — tạo giải, quản lý tài khoản, toàn quyền mọi giải.
  *  - role 'user'  : tài khoản thường — được admin/BTC gán làm BTC hoặc trọng tài của từng giải.
- * Không xoá cứng tài khoản (còn gắn với nhật ký, phân công) — chỉ KHOÁ.
+ * Có thể khoá, hoặc admin xoá tài khoản thường không sở hữu giải (nhật ký giữ lại qua ON DELETE SET NULL).
  */
 const { HttpError } = require('../errors');
 const { USER_COLUMNS, hashPassword, verifyPassword } = require('../auth');

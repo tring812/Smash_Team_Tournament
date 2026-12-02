@@ -195,6 +195,8 @@ export interface GroupStanding {
   groupId: string;
   name: string;
   complete: boolean;
+  /** Bảng còn < 2 đội thi đấu: không có trận để đánh, không "đã xong" nhưng đội còn lại vẫn đi tiếp. */
+  solo?: boolean;
   standings: StandingRow[];
 }
 

@@ -9,6 +9,7 @@ import {
 import { api, loginUrl } from "../../../lib/api";
 import type { Tournament } from "../../../lib/types";
 import { Notice } from "../../../components/ui";
+import { useFlash } from "../../../lib/useFlash";
 import { AtlasBrand } from "../../../components/AtlasBrand";
 import { AdminContext, type ActFn, type AdminCtx } from "./AdminContext";
 
@@ -24,7 +25,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
+  const [msg, setMsg, dismissMsg] = useFlash();
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [desktop, setDesktop] = useState(false);
@@ -86,11 +87,11 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [setMsg]);
 
   const ctx = useMemo<AdminCtx | null>(
     () => (t ? { t, version, busy, act, setError: (text) => setMsg({ kind: "error", text }) } : null),
-    [t, version, busy, act],
+    [t, version, busy, act, setMsg],
   );
 
   const navGroups = [
@@ -208,7 +209,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         {/* relative: phần tử absolute bên trong (sr-only…) bám vào vùng cuộn này — nếu không chúng thoát ra, kéo dài cả trang và sidebar trôi mất khi cuộn */}
         <div ref={content} className="relative flex-1 overflow-y-auto p-3 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] sm:p-6 lg:p-7">
           <div className="mx-auto max-w-[1440px] space-y-5">
-            {msg && <div className="sticky top-0 z-20" aria-live="polite"><Notice kind={msg.kind}>{msg.text}</Notice></div>}
+            {msg && <div className="sticky top-0 z-20" aria-live="polite"><Notice kind={msg.kind} onClose={dismissMsg}>{msg.text}</Notice></div>}
             <AdminContext.Provider value={ctx}>{children}</AdminContext.Provider>
           </div>
         </div>
