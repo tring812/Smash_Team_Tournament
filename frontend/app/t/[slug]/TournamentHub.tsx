@@ -20,6 +20,7 @@ import { CardSkeleton, EmptyState, PageHeader, textInputClass } from "../../comp
 
 const BracketExplorer = dynamic(() => import("../../components/BracketExplorer").then((m) => m.BracketExplorer), { loading: () => <CardSkeleton rows={3} /> });
 const BracketViewToggle = dynamic(() => import("../../components/BracketExplorer").then((m) => m.BracketViewToggle));
+const CorrectResultModal = dynamic(() => import("./admin/CorrectResultModal").then((m) => m.CorrectResultModal));
 const PersonPicker = dynamic(() => import("../../components/PlayerResults").then((m) => m.PersonPicker), { loading: () => <CardSkeleton rows={2} /> });
 const PlayerProfile = dynamic(() => import("../../components/PlayerResults").then((m) => m.PlayerProfile), { loading: () => <CardSkeleton rows={3} /> });
 
@@ -114,6 +115,7 @@ export function TournamentHub({ tab }: { tab: HubTab }) {
     [bracketPath, tick, resultTick], streaming ? 30_000 : 10_000, bracketPath ? `hub:${bracketPath}` : undefined,
   );
 
+  const [correcting, setCorrecting] = useState<Match | null>(null);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- ghi lại thời điểm dữ liệu mới về (hiển thị "lần cuối")
   useEffect(() => { if (matches.data || standingsRaw.data || bracket.data) setUpdatedAt(new Date()); }, [matches.data, standingsRaw.data, bracket.data, patch]);
@@ -346,7 +348,14 @@ export function TournamentHub({ tab }: { tab: HubTab }) {
           ))}
         </section>
       )}
-      {tab === "bracket" && (bracketData ? <BracketExplorer bracket={bracketData} view={bracketView} /> : <CardSkeleton rows={4} />)}
+      {tab === "bracket" && (bracketData ? (
+        <BracketExplorer bracket={bracketData} view={bracketView}
+          canScore={canManage || t.data.viewerRole === "referee"} canCorrect={canManage} onCorrect={setCorrecting} />
+      ) : <CardSkeleton rows={4} />)}
+      {canManage && correcting && (
+        <CorrectResultModal key={correcting.id} match={correcting} onClose={() => setCorrecting(null)}
+          onDone={() => { void bracket.refresh(); void t.refresh(); void matches.refresh(); }} />
+      )}
     </div>
   );
 }

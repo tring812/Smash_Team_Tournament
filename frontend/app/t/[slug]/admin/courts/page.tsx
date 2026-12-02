@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRightLeft, CalendarClock, Clock, Coffee, Megaphone, PenLine, Search, Sparkles, Undo2, UserCheck } from "lucide-react";
+import { ArrowRightLeft, CalendarClock, Clock, Coffee, FileText, Megaphone, PenLine, Pencil, Search, Sparkles, Undo2, UserCheck } from "lucide-react";
 import { api, fmtTime, isoToVnLocal } from "../../../../lib/api";
 import { usePoll } from "../../../../lib/usePoll";
 import { useLive } from "../../../../lib/useLive";
@@ -13,6 +13,7 @@ import type { CourtBoard, Match, ScheduleSlot, Side, Staff } from "../../../../l
 import { Button, Card, CardSkeleton, Modal, PageHeader, textInputClass } from "../../../../components/ui";
 import { matchTitle } from "../../../../components/MatchViews";
 import { useAdmin } from "../AdminContext";
+import { CorrectResultModal } from "../CorrectResultModal";
 import { MoveMatchModal } from "../MoveMatchModal";
 import { NoRefereeHint, RefereeOptions } from "../RefereeOptions";
 
@@ -154,6 +155,7 @@ export default function CourtsPage() {
   const uncall = (m: Match, court: number) =>
     act(() => api(`/matches/${m.id}/uncall`, { method: "POST" }), `Đã rút trận khỏi sân ${court}`, boardOnly);
   const [moving, setMoving] = useState<Match | null>(null);
+  const [correcting, setCorrecting] = useState<Match | null>(null);
 
   // Bảng thao tác của một ô: chỉ mở khi nhấn ô / tên sân.
   const [sheet, setSheet] = useState<{ court: number; slotId: string | null } | null>(null);
@@ -163,6 +165,7 @@ export default function CourtsPage() {
   const onCall = (m: Match, court: number) => { closeSheet(); if (beforeOpening) setEarly({ m, court }); else void doCall(m, court); };
   const onUncall = (m: Match, court: number) => { closeSheet(); if (hasPoints(m)) setUncalling({ m, court }); else void uncall(m, court); };
   const onMove = (m: Match) => { closeSheet(); setMoving(m); };
+  const onCorrect = (m: Match) => { closeSheet(); setCorrecting(m); };
 
   // Mở trang / đổi ngày → cuộn lưới tới khung đang diễn ra.
   const gridRef = useRef<HTMLDivElement>(null);
@@ -194,10 +197,12 @@ export default function CourtsPage() {
   const matcher = makeMatcher(query);
   const found = pool.filter((q) => !matcher || matcher.test(searchText(q.match)));
   const LIMIT = 40;
+  const history = sheet ? matches.filter((m) => isDone(m) && m.court === sheet.court && !listed.has(m.id))
+    .sort((x, y) => y.updatedAt.localeCompare(x.updatedAt)) : [];
 
   const rowProps = {
     court: sheet?.court ?? 0, courtBusy: Boolean(sc?.current), busy, staff: staff.data ?? [], savingMatch, proj,
-    courtRef: sc?.referee ?? null, onCall, onMove, onAssignRef: assignMatchReferee,
+    courtRef: sc?.referee ?? null, onCall, onMove, onCorrect, onAssignRef: assignMatchReferee,
     onOpenCourt: (c: number) => openSheet(c, sheet?.slotId ?? null),
   };
 
@@ -401,12 +406,24 @@ export default function CourtsPage() {
               )}
               {found.length > LIMIT && <p className="mt-2 text-center text-xs text-slate-500">Còn {found.length - LIMIT} trận — gõ để lọc thêm.</p>}
             </section>
+
+            {history.length > 0 && (
+              <section aria-label={`Lịch sử sân ${sc.court}`}>
+                <h4 className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">Đã đấu ở sân {sc.court} · {history.length}</h4>
+                <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+                  {history.slice(0, LIMIT).map((m) => <SheetRow key={m.id} m={m} q={undefined} {...rowProps} />)}
+                </ul>
+              </section>
+            )}
           </div>
         )}
       </Modal>
 
       <MoveMatchModal key={moving?.id ?? "none"} match={moving} courts={t.courts} busyCourts={busyCourts} onClose={() => setMoving(null)}
         onDone={() => { void board.refresh(); void matchesPoll.refresh(); }} />
+
+      {correcting && <CorrectResultModal key={correcting.id} match={correcting} onClose={() => setCorrecting(null)}
+        onDone={() => { void board.refresh(); void matchesPoll.refresh(); }} />}
 
       <Modal open={Boolean(early)} onClose={() => setEarly(null)} title="Giải chưa khai mạc">
         {early && (
@@ -527,13 +544,13 @@ function MatchRefSelect({ m, courtRef, staff, saving, onAssign }: {
   );
 }
 
-/** Một trận trong bảng thao tác: trạng thái, lý do chưa gọi được, Gọi vào sân / dời / trọng tài trận. */
-function SheetRow({ m, q, suggested = false, withRef = false, court, courtBusy, busy, staff, savingMatch, proj, courtRef, onCall, onMove, onAssignRef, onOpenCourt }: {
+/** Một trận trong bảng thao tác: trạng thái, lý do chưa gọi được, Gọi vào sân / dời / trọng tài trận; trận đã xong → biên bản / sửa kết quả. */
+function SheetRow({ m, q, suggested = false, withRef = false, court, courtBusy, busy, staff, savingMatch, proj, courtRef, onCall, onMove, onCorrect, onAssignRef, onOpenCourt }: {
   m: Match; q: QueueItem | undefined; suggested?: boolean;
   /** Hiện ô chọn trọng tài trận (trận của ô); hàng trận chờ bỏ đi cho gọn. */
   withRef?: boolean; court: number; courtBusy: boolean; busy: boolean; staff: Staff[];
   savingMatch: string | null; proj: Map<string, Projection>; courtRef: { id: string; name: string } | null;
-  onCall: (m: Match, court: number) => void; onMove: (m: Match) => void;
+  onCall: (m: Match, court: number) => void; onMove: (m: Match) => void; onCorrect: (m: Match) => void;
   onAssignRef: (m: Match, refereeUserId: string) => Promise<void>; onOpenCourt: (court: number) => void;
 }) {
   const st = statusOf(m, proj.get(m.id), court);
@@ -575,7 +592,19 @@ function SheetRow({ m, q, suggested = false, withRef = false, court, courtBusy, 
               )}
             </p>
           ) : null}
-          {isDone(m) && m.games.length > 0 && <p className="tabular mt-1 text-xs font-bold text-slate-600">{scoreLine(m)}</p>}
+          {isDone(m) && (
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+              {m.games.length > 0 && <span className="tabular font-bold text-slate-600">{scoreLine(m)}</span>}
+              <Link href={`/bien-ban/${m.id}`} className="inline-flex min-h-9 items-center gap-1 font-semibold text-slate-600 underline decoration-slate-400/60 underline-offset-2 hover:text-primary">
+                <FileText className="h-3.5 w-3.5" aria-hidden />Biên bản
+              </Link>
+              {m.a && m.b && (
+                <button type="button" onClick={() => onCorrect(m)} className="inline-flex min-h-9 cursor-pointer items-center gap-1 font-semibold text-primary">
+                  <Pencil className="h-3.5 w-3.5" aria-hidden />Sửa kết quả
+                </button>
+              )}
+            </div>
+          )}
           {waiting && !q && <p className="mt-1 text-xs text-slate-500">Chưa đủ 2 đội — chưa gọi được.</p>}
           {isOnCourt(m) && m.court !== null && m.court !== court && (
             <Button variant="ghost" className="mt-1 min-h-9 px-2 text-xs" onClick={() => onOpenCourt(m.court!)}>Mở sân {m.court}</Button>
