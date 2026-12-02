@@ -6,6 +6,7 @@ import { KeyRound, Lock, LockOpen, Pencil, Search, ShieldCheck, Trash2, UserPlus
 import { api, fmtTime, loginUrl } from "../lib/api";
 import { tempPassword } from "../lib/password";
 import { usePoll } from "../lib/usePoll";
+import { useFlash } from "../lib/useFlash";
 import { sortTournaments } from "../lib/tournamentOrder";
 import type { Account, TournamentSummary, Viewer } from "../lib/types";
 import { Button, Card, CardSkeleton, EmptyState, Field, Modal, Notice, PageHeader, Select } from "../components/ui";
@@ -29,7 +30,7 @@ export default function AccountsPage() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [delTarget, setDelTarget] = useState<Account | null>(null);
   const [modalError, setModalError] = useState<string | null>(null);
-  const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const [msg, setMsg, dismissMsg] = useFlash();
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -110,7 +111,7 @@ export default function AccountsPage() {
           </Button>
         )} />
 
-      {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
+      {msg && <Notice kind={msg.kind} onClose={dismissMsg}>{msg.text}</Notice>}
 
       <ChangePassword />
 
@@ -287,7 +288,7 @@ function ChangePassword() {
   const [next, setNext] = useState("");
   const [again, setAgain] = useState("");
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const [msg, setMsg, dismissMsg] = useFlash();
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -308,7 +309,7 @@ function ChangePassword() {
   return (
     <Card title="Đổi mật khẩu của bạn">
       <form onSubmit={submit} className="grid gap-4 md:grid-cols-3">
-        {msg && <div className="md:col-span-3"><Notice kind={msg.kind}>{msg.text}</Notice></div>}
+        {msg && <div className="md:col-span-3"><Notice kind={msg.kind} onClose={dismissMsg}>{msg.text}</Notice></div>}
         <Field label="Mật khẩu hiện tại" type="password" value={cur} onChange={(e) => setCur(e.target.value)} required autoComplete="current-password" />
         <Field label="Mật khẩu mới" type="password" value={next} onChange={(e) => setNext(e.target.value)} required minLength={8} maxLength={128} autoComplete="new-password" hint="Tối thiểu 8 ký tự" />
         <Field label="Nhập lại mật khẩu mới" type="password" value={again} onChange={(e) => setAgain(e.target.value)} required minLength={8} autoComplete="new-password" />
