@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { ChevronRight, LayoutGrid, MapPin, X } from "lucide-react";
 import type { Category, GroupStanding, Match, StandingRow } from "../lib/types";
 import { nextMatch, peopleOf, shortTeamName, type Appearance, type Person } from "../lib/playerSearch";
@@ -19,17 +20,29 @@ const sideOf = (m: Match, key: string): "a" | "b" | null =>
   m.a && peopleOf(m.a).some((p) => p.key === key) ? "a"
     : m.b && peopleOf(m.b).some((p) => p.key === key) ? "b" : null;
 
+const isDone = (m: Match) => m.status === "finished" || m.status === "walkover";
+
 function MatchRow({ m, personKey }: { m: Match; personKey: string }) {
   const me = sideOf(m, personKey);
   const opp = me === "a" ? m.b : m.a;
-  const done = m.status === "finished" || m.status === "walkover";
+  const done = isDone(m);
   const won = done && m.winner ? m.winner === me : null;
   const score = m.games.map((g) => (me === "b" ? `${g[1]}-${g[0]}` : `${g[0]}-${g[1]}`)).join(", ");
+  const stageText = m.stage === "group" && m.groupName ? `Bảng ${m.groupName} · ${m.roundLabel}` : m.stage === "knockout" ? `Nhánh · ${m.roundLabel}` : m.roundLabel;
   return (
-    <li className="grid grid-cols-[3.75rem_minmax(0,1fr)_auto] items-center gap-3 py-2.5">
+    <li className="grid grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-3 py-2.5">
       <span className="tabular leading-tight">
-        <span className="block text-base font-bold text-slate-900">{m.scheduledAt ? hhmm.format(new Date(m.scheduledAt)) : "--:--"}</span>
-        <span className="block text-xs text-slate-500">{m.scheduledAt ? ddmm.format(new Date(m.scheduledAt)) : "Chưa xếp"}</span>
+        {m.scheduledAt ? (
+          <>
+            <span className="block text-base font-bold text-slate-900">{hhmm.format(new Date(m.scheduledAt))}</span>
+            <span className="block text-xs text-slate-500">{ddmm.format(new Date(m.scheduledAt))}</span>
+          </>
+        ) : (
+          <>
+            <span className="block text-sm font-bold text-slate-900">{done ? "Đã đấu" : "--:--"}</span>
+            <span className="block text-xs text-slate-500">{done ? (m.status === "walkover" ? "Bỏ cuộc" : "Hoàn tất") : "Chưa xếp"}</span>
+          </>
+        )}
       </span>
       <span className="min-w-0">
         <span className="block text-[13px] sm:text-sm leading-snug break-words text-slate-800">
@@ -38,11 +51,11 @@ function MatchRow({ m, personKey }: { m: Match; personKey: string }) {
           </span>
         </span>
         <span className="flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
-          <span>{m.roundLabel}</span>
+          <span>{stageText}</span>
           <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3" aria-hidden />{m.court ? `Sân ${m.court}` : "Chưa xếp sân"}</span>
-          {done && score && (
+          {done && (score || m.status === "walkover") && (
             <span className={`tabular font-semibold ${won ? "text-emerald-700" : "text-slate-600"}`}>
-              {won === null ? "" : won ? "Thắng " : "Thua "}{score}
+              {won === null ? "" : won ? "Thắng " : "Thua "}{m.status === "walkover" ? "W.O." : score}
             </span>
           )}
           {(done || m.status === "live") && (
@@ -55,7 +68,8 @@ function MatchRow({ m, personKey }: { m: Match; personKey: string }) {
   );
 }
 
-function AppearanceBlock({ a, personKey }: { a: Appearance; personKey: string }) {
+function AppearanceBlock({ a, personKey, onlyDone = false }: { a: Appearance; personKey: string; onlyDone?: boolean }) {
+  const list = onlyDone ? a.matches.filter(isDone) : a.matches;
   return (
     <section className="rounded-xl bg-slate-50 p-3">
       <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -70,9 +84,9 @@ function AppearanceBlock({ a, personKey }: { a: Appearance; personKey: string })
         )}
       </header>
       {a.partner && <p className="mt-0.5 text-xs text-slate-500">Đánh cặp với <span className="font-semibold text-slate-700">{a.partner}</span></p>}
-      {a.matches.length ? (
+      {list.length ? (
         <ol className="mt-1 divide-y divide-slate-200">
-          {a.matches.map((m) => <MatchRow key={m.id} m={m} personKey={personKey} />)}
+          {list.map((m) => <MatchRow key={m.id} m={m} personKey={personKey} />)}
         </ol>
       ) : <p className="mt-2 text-xs text-slate-500">Chưa có lịch thi đấu cho nội dung này.</p>}
     </section>
@@ -142,8 +156,14 @@ export function PlayerProfile({ p, standings, highlight, onClear }: {
   highlight?: (r: StandingRow) => boolean;
   onClear: () => void;
 }) {
+  const [filter, setFilter] = useState<"all" | "done">("all");
   const next = nextMatch(p);
-  const total = p.appearances.reduce((n, a) => n + a.matches.length, 0);
+  const allMatches = p.appearances.flatMap((a) => a.matches);
+  const total = allMatches.length;
+  const doneMatches = allMatches.filter(isDone);
+  const wins = doneMatches.filter((m) => m.winner && sideOf(m, p.key) === m.winner).length;
+  const losses = doneMatches.length - wins;
+  const shownAppearances = filter === "done" ? p.appearances.filter((a) => a.matches.some(isDone)) : p.appearances;
   return (
     <section aria-label={`Hồ sơ VĐV ${p.name}`} className="overflow-hidden rounded-2xl bg-surface shadow-md ring-2 ring-amber-500">
       <header className="flex flex-wrap items-center gap-3 border-b border-slate-100 p-3 sm:p-4">
@@ -152,6 +172,7 @@ export function PlayerProfile({ p, standings, highlight, onClear }: {
           <h2 className="text-base sm:text-lg font-bold leading-snug break-words text-slate-900">{p.name}</h2>
           <p className="text-xs leading-snug break-words text-slate-500">
             {p.club || "Chưa có CLB"} · {p.appearances.length} nội dung · {total} trận
+            {doneMatches.length > 0 && ` · ${doneMatches.length} đã đấu (${wins} thắng – ${losses} thua)`}
             {p.sameNameAsOther && <span className="ml-1.5 rounded bg-slate-100 px-1.5 py-px font-semibold text-slate-600">trùng tên — xem CLB</span>}
           </p>
         </div>
@@ -169,8 +190,22 @@ export function PlayerProfile({ p, standings, highlight, onClear }: {
       </header>
       <div className="grid gap-4 p-3 sm:p-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <section aria-labelledby="pp-matches" className="space-y-2">
-          <h3 id="pp-matches" className="text-sm font-bold uppercase tracking-wide text-slate-500">Các trận ({total})</h3>
-          {p.appearances.map((a) => <AppearanceBlock key={a.category.id} a={a} personKey={p.key} />)}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 id="pp-matches" className="text-sm font-bold uppercase tracking-wide text-slate-500">Các trận ({total})</h3>
+            {doneMatches.length > 0 && (
+              <div role="group" aria-label="Lọc lịch sử đấu" className="atlas-filter-bar flex gap-1 bg-slate-100 p-0.5 text-xs">
+                <button type="button" aria-pressed={filter === "all"} onClick={() => setFilter("all")}
+                  className="atlas-choice min-h-8 cursor-pointer rounded-full px-2.5 font-semibold transition-colors">
+                  Tất cả ({total})
+                </button>
+                <button type="button" aria-pressed={filter === "done"} onClick={() => setFilter("done")}
+                  className="atlas-choice min-h-8 cursor-pointer rounded-full px-2.5 font-semibold transition-colors">
+                  Lịch sử ({doneMatches.length})
+                </button>
+              </div>
+            )}
+          </div>
+          {shownAppearances.map((a) => <AppearanceBlock key={a.category.id} a={a} personKey={p.key} onlyDone={filter === "done"} />)}
         </section>
         <section aria-labelledby="pp-groups" className="space-y-2">
           <h3 id="pp-groups" className="text-sm font-bold uppercase tracking-wide text-slate-500">Bảng đấu</h3>

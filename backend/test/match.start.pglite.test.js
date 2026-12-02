@@ -229,4 +229,32 @@ describe('Bắt đầu và hoàn thành trận (PGlite)', { skip: hasPglite ? fa
     await matchSvc.recordScore(pool, REF, a.id, { action: 'walkover', version: a.version, walkoverWinner: 'a' });
     assert.equal((await matchSvc.getMatch(pool, a.id)).status, 'walkover');
   });
+
+  test('bỏ cuộc bỏ qua tỉ số client gửi kèm, giữ tỉ số đã ghi trên server', async () => {
+    const { a } = await fixture();
+    await matchSvc.recordScore(pool, REF, a.id, { action: 'save', version: a.version, games: [[5, 3]] });
+    const live = await matchSvc.getMatch(pool, a.id);
+    await matchSvc.recordScore(pool, REF, a.id, { action: 'walkover', version: live.version, walkoverWinner: 'b', games: [[99, 0], [99, 0]] });
+    const m = await matchSvc.getMatch(pool, a.id);
+    assert.equal(m.status, 'walkover');
+    assert.equal(m.winner, 'b');
+    assert.deepEqual(m.games, [[5, 3]]);
+  });
+
+  test('mở lại W.O. chưa ra sân → về hàng chờ; W.O. đã có điểm → về đang đánh', async () => {
+    const { a, b } = await fixture();
+    await matchSvc.recordScore(pool, REF, a.id, { action: 'walkover', version: a.version, walkoverWinner: 'a' });
+    const reopened = await matchSvc.reopenMatch(pool, ADMIN, a.id);
+    assert.equal(reopened.status, 'pending', 'chưa xếp lịch → chờ xếp, không chiếm VĐV / sân');
+    assert.equal(reopened.winner_entry_id, null);
+    // VĐV của trận vừa mở lại không bị coi là đang thi đấu.
+    const other = await assign(b.id, 1);
+    assert.equal((await start(other.id)).status, 'live');
+
+    const fresh = await matchSvc.getMatch(pool, a.id);
+    await matchSvc.recordScore(pool, REF, a.id, { action: 'save', version: fresh.version, games: [[4, 2]] });
+    const live = await matchSvc.getMatch(pool, a.id);
+    await matchSvc.recordScore(pool, REF, a.id, { action: 'walkover', version: live.version, walkoverWinner: 'b' });
+    assert.equal((await matchSvc.reopenMatch(pool, ADMIN, a.id)).status, 'live');
+  });
 });

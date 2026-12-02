@@ -5,8 +5,9 @@ import { useMemo, useState } from "react";
 import { ArrowRight, MapPin, Radio, RefreshCw } from "lucide-react";
 import { api, loginUrl } from "../lib/api";
 import { usePoll } from "../lib/usePoll";
+import { makeMatcher } from "../lib/playerSearch";
 import type { Match } from "../lib/types";
-import { Button, EmptyState, Notice, PageHeader } from "../components/ui";
+import { Button, EmptyState, Notice, PageHeader, SearchBox } from "../components/ui";
 import { MatchCard } from "../components/MatchViews";
 
 type QueueFilter = "all" | "urgent" | `court:${number}`;
@@ -15,6 +16,7 @@ type QueueFilter = "all" | "urgent" | `court:${number}`;
 export default function RefereeQueuePage() {
   const q = usePoll((signal) => api<Match[]>("/referee/queue", { signal }), [], 10_000);
   const [filter, setFilter] = useState<QueueFilter>("all");
+  const [query, setQuery] = useState("");
   const header = <PageHeader variant="atlas" eyebrow="Trọng tài" title="Bàn trọng tài" desc="Chỉ hiện các trận BTC đã phân công cho bạn. Bấm thẳng vào thẻ trận để chấm điểm." />;
 
   const matches = useMemo(() => q.data ?? [], [q.data]);
@@ -29,13 +31,17 @@ export default function RefereeQueuePage() {
 
   const urgentCount = useMemo(() => matches.filter(isUrgent).length, [matches]);
   const visible = useMemo(() => {
-    if (filter === "urgent") return matches.filter(isUrgent);
+    const matcher = makeMatcher(query);
+    const byText = matcher
+      ? matches.filter((m) => matcher.test(`${m.category.code} ${m.a?.code ?? ""} ${m.b?.code ?? ""} ${m.a?.name ?? ""} ${m.b?.name ?? ""} ${m.groupName ? `bảng ${m.groupName}` : ""} ${m.roundLabel} ${m.court ? `sân ${m.court}` : ""}`))
+      : matches;
+    if (filter === "urgent") return byText.filter(isUrgent);
     if (filter.startsWith("court:")) {
       const c = Number(filter.slice(6));
-      return matches.filter((m) => m.court === c);
+      return byText.filter((m) => m.court === c);
     }
-    return matches;
-  }, [matches, filter]);
+    return byText;
+  }, [matches, filter, query]);
 
   const urgentRows = useMemo(() => (filter === "all" ? visible.filter(isUrgent) : []), [visible, filter]);
   const laterRows = useMemo(() => (filter === "all" ? visible.filter((m) => !isUrgent(m)) : visible), [visible, filter]);
@@ -113,6 +119,10 @@ export default function RefereeQueuePage() {
               );
             })}
           </div>
+
+          <SearchBox value={query} onChange={setQuery} label="Tìm trận được phân công" placeholder="Mã đội (MS-A1), tên VĐV, nội dung, sân…"
+            shown={visible.length} total={matches.length} />
+          {visible.length === 0 && <p className="py-4 text-center text-sm text-muted">Không có trận khớp bộ lọc.</p>}
 
           {urgentRows.length > 0 && (
             <section aria-labelledby="ref-urgent-h" className="space-y-2.5">

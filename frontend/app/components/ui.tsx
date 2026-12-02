@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
-import { X } from "lucide-react";
+import { Search, X } from "lucide-react";
 
 /* Thẻ, biểu mẫu và banner dùng chung bảng màu Atlas. */
 
@@ -132,6 +132,23 @@ export const Modal = memo(ModalBase);
 
 export const textInputClass =
   "atlas-field w-full min-h-11 px-3.5 sm:px-4 py-2.5 text-base sm:text-sm rounded-lg border focus:ring-2 focus:ring-primary/35 outline-none transition-all";
+
+/** Ô lọc danh sách tại chỗ (kính lúp + input search); kèm "x/y khớp" khi đang lọc. */
+export function SearchBox({ value, onChange, label, placeholder, shown, total, className = "" }: {
+  value: string; onChange: (v: string) => void; label: string; placeholder: string; shown?: number; total?: number; className?: string;
+}) {
+  return (
+    <div className={className}>
+      <label className="relative block">
+        <span className="sr-only">{label}</span>
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
+        <input type="search" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} autoComplete="off"
+          className={`${textInputClass} pl-9 sm:pl-9`} />
+      </label>
+      {value.trim() && total !== undefined && <p className="mt-1.5 text-xs text-slate-500" aria-live="polite">{shown}/{total} khớp</p>}
+    </div>
+  );
+}
 
 export function Field({ label, hint, ...p }: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }) {
   return (

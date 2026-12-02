@@ -1,14 +1,14 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useContext, useState, type FormEvent } from "react";
 import { Button, Field, Modal, Notice, Select } from "../../../components/ui";
 import { api } from "../../../lib/api";
 import { completeScore } from "../../../lib/matchControls";
 import type { Game, Match, ResultCorrection } from "../../../lib/types";
-import { useAdmin } from "./AdminContext";
+import { AdminContext } from "./AdminContext";
 
-export function CorrectResultModal({ match, onClose }: { match: Match; onClose: () => void }) {
-  const { act } = useAdmin();
+export function CorrectResultModal({ match, onClose, onDone }: { match: Match; onClose: () => void; onDone?: (updated: Match) => void }) {
+  const admin = useContext(AdminContext);
   const [winner, setWinner] = useState<"" | "a" | "b">(match.status === "walkover" ? match.winner ?? "" : "");
   const [scores, setScores] = useState<[string, string][]>(() => Array.from(
     { length: match.rules.gamesToWin * 2 - 1 },
@@ -43,8 +43,9 @@ export function CorrectResultModal({ match, onClose }: { match: Match; onClose: 
     setError(null);
     setSaving(true);
     try {
-      await api(`/matches/${match.id}/result`, { method: "PUT", body });
-      await act(async () => undefined, "Đã sửa kết quả và lưu lý do vào nhật ký");
+      const updated = await api<Match>(`/matches/${match.id}/result`, { method: "PUT", body });
+      if (admin) await admin.act(async () => updated, "Đã sửa kết quả và lưu lý do vào nhật ký");
+      onDone?.(updated);
       onClose();
     } catch (err) {
       setError((err as Error).message);
