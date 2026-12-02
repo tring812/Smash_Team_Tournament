@@ -146,4 +146,10 @@ describe('Phục hồi sân (PGlite)', { skip: hasPglite ? false : 'chưa cài @
     assert.equal(m.slotId, null);
     assert.equal(m.court, null);
   });
+  test('không gọi trận ra sân khi giải đã kết thúc', async () => {
+    const { t, a } = await fixture();
+    await svc.updateTournament(pool, ADMIN, t.id, { status: 'completed' });
+    await assert.rejects(courts.callMatch(pool, ADMIN, a.id, { court: 1 }), (e) => e.code === 'TOURNAMENT_CLOSED');
+    assert.equal((await matchSvc.getMatch(pool, a.id)).calledAt ?? null, null);
+  });
 });
