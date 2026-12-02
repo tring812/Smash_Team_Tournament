@@ -30,7 +30,7 @@ type Draft = {
 /**
  * Chia bảng TAY: khi BTC đã bốc thăm ở nơi khác (lễ bốc thăm, phần mềm khác) → xếp từng đội vào bảng rồi lưu.
  * Dùng `POST /categories/:id/draw { groups }` (như chia bảng theo file): mọi đội đang thi đấu phải có bảng,
- * mỗi bảng ≥ 2 đội; bảng trống bị bỏ, số bảng của nội dung đổi theo. Đã bốc thăm → lưu = bốc lại (lịch vòng bảng tạo lại).
+ * mỗi bảng ≥ 1 đội; bảng trống bị bỏ, số bảng của nội dung đổi theo. Đã bốc thăm → lưu = bốc lại (lịch vòng bảng tạo lại).
  * Đội nhận mã theo nội dung "<mã>-<bảng><thứ tự xếp>" (vd MS-A1) để tìm cặp đấu khi xếp sân tay.
  */
 export function ManualGroups({ cat, entries }: { cat: Category; entries: Entry[] }) {
@@ -74,8 +74,6 @@ export function ManualGroups({ cat, entries }: { cat: Category; entries: Entry[]
   /** Lý do chưa lưu được (giống kiểm tra của máy chủ) — hiện cạnh nút Lưu. */
   const problems: string[] = [];
   if (unassigned.length) problems.push(`còn ${unassigned.length} đội chưa xếp bảng`);
-  const small = names.filter((g) => members(g).length === 1);
-  if (small.length) problems.push(`bảng ${small.join(", ")} mới có 1 đội (cần ≥ 2)`);
   const used = names.filter((g) => members(g).length > 0);
   if (!used.length) problems.push("chưa xếp đội nào");
 

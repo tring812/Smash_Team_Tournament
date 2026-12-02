@@ -19,7 +19,7 @@ const crypto = require('node:crypto');
 const { randomDraw, knockoutDraw, partitionKey, shuffle } = require('../domain/draw');
 const { computeStandings } = require('../domain/standings');
 const { effectiveRules } = require('../domain/roundRules');
-const { seedsFromGroups, buildBracket, bracketFromPairs } = require('../domain/bracket');
+const { selectGroupSeeds, buildBracket, bracketFromPairs } = require('../domain/bracket');
 const { notFound, forbidden, conflict, unprocessable } = require('../errors');
 const { STARTED_SQL, CALLED_SQL, runQueries, insertRoundRobin, entryPlayers, entryCode, loadCategory, clearStaffAssignments } = require('./shared');
 
@@ -409,7 +409,7 @@ function manualGroups(entries, manual, rng) {
     if (!/^[\p{L}0-9]{1,4}$/u.test(name)) throw unprocessable(`Tên bảng "${g.name}" không hợp lệ (1–4 chữ/số, vd A, B, 1)`);
     if (names.has(name)) throw unprocessable(`Bảng ${name} bị lặp`);
     names.add(name);
-    if (g.entryIds.length < 2) throw unprocessable(`Bảng ${name} cần ít nhất 2 đội`);
+    if (g.entryIds.length < 1) throw unprocessable(`Bảng ${name} chưa có đội nào`);
     for (const id of g.entryIds) {
       if (!active.has(id)) throw unprocessable(`Bảng ${name}: có đội không thuộc nội dung hoặc đã bị truất quyền`);
       if (seen.has(id)) throw unprocessable(`Bảng ${name}: một đội nằm ở 2 bảng`);
@@ -430,7 +430,7 @@ function manualGroups(entries, manual, rng) {
  * (nếu tồn tại cách chia khác).
  * @param {Pool} pool @param {Viewer} viewer @param {string} categoryId
  * `opts.manual`: BẢNG CÓ SẴN (lễ bốc thăm trực tiếp / BTC tự chia) — [{ name, entryIds }], phải phủ đúng mọi
- * đội đang thi đấu của nội dung, mỗi đội 1 lần, mỗi bảng ≥ 2 đội; số bảng của nội dung đổi theo.
+ * đội đang thi đấu của nội dung, mỗi đội 1 lần, mỗi bảng ≥ 1 đội; số bảng của nội dung đổi theo.
  * @param {{ rng?: (n: number) => number, manual?: { name: string, entryIds: string[] }[] }} [opts]  rng chỉ để test
  */
 async function drawGroups(pool, viewer, categoryId, opts = {}) {
@@ -728,9 +728,7 @@ async function generateKnockout(pool, viewer, categoryId, opts = {}) {
         throw conflict('THIRD_PLACE_NEEDS_SEMIFINALS', 'Tranh hạng Ba–Tư cần hai trận bán kết có đủ đội — thêm cặp hoặc bỏ ô miễn đấu ở bán kết');
       }
     } else {
-      const seeds = seedsFromGroups(
-        standings.map((g) => g.standings.filter((r) => !r.disqualified).map((r) => r.entryId)), cat.advance_per_group,
-      );
+      const seeds = selectGroupSeeds(standings, { advancePerGroup: cat.advance_per_group, thirdPlace: Boolean(cat.third_place) });
       if (seeds.length < 2) throw conflict('NOT_ENOUGH_QUALIFIERS', 'Cần ít nhất 2 đội vào vòng loại trực tiếp');
       if (cat.third_place && seeds.length < 4) {
         throw conflict('THIRD_PLACE_NEEDS_SEMIFINALS', 'Tranh hạng Ba–Tư cần hai trận bán kết có đủ đội (ít nhất 4 đội vào nhánh)');

@@ -153,4 +153,57 @@ describe('Tranh hạng Ba–Tư (PGlite)', { skip: hasPglite ? false : 'chưa c�
     await finish(final.id);
     assert.equal((await categories.loadCategory(pool, cat.id)).stage, 'completed');
   });
+
+  test('3 bảng · 1 đội/bảng · tranh hạng Ba–Tư: lấy thêm 1 nhì bảng tốt nhất (kể cả khi có bảng 1 đội) và chặn sửa tỉ số làm đổi suất vớt', async () => {
+    const t = await tournaments.createTournament(pool, ADMIN, { slug: `tp-wildcard-${++seq}`, name: 'Giải Wildcard', startsAt: future(4), courts: 2 });
+    const cat = await categories.createCategory(pool, ADMIN, t.id, {
+      code: 'MS', name: 'Đơn nam', isDoubles: false, groupCount: 3, advancePerGroup: 1, thirdPlace: true,
+    });
+    await entries.addEntries(pool, ADMIN, cat.id, ['A1', 'A2', 'B1', 'B2', 'C1'].map((player1Name) => ({ player1Name })));
+    const byName = new Map((await tournaments.listEntries(pool, cat.id)).map((e) => [e.player1_name, e.id]));
+    await tournaments.drawGroups(pool, ADMIN, cat.id, {
+      manual: [
+        { name: 'A', entryIds: [byName.get('A1'), byName.get('A2')] },
+        { name: 'B', entryIds: [byName.get('B1'), byName.get('B2')] },
+        { name: 'C', entryIds: [byName.get('C1')] }, // 1 đội/bảng → 0 trận
+      ],
+    });
+    const ms = await matches.listMatches(pool, t.id, { categoryId: cat.id });
+    assert.equal(ms.length, 2, 'chỉ bảng A và B có trận vòng tròn; bảng C 1 đội không có trận');
+    // Bảng A: A1 thắng A2 với cách biệt sát nút (21-19, 21-19) → A2 có hiệu số tốt hơn B2 (21-4, 21-5).
+    const mA = ms.find((m) => m.groupName === 'A');
+    const mB = ms.find((m) => m.groupName === 'B');
+    const aWinsClose = mA.a.id === byName.get('A1') ? [[21, 19], [21, 19]] : [[19, 21], [19, 21]];
+    const bWinsBlowout = mB.a.id === byName.get('B1') ? [[21, 4], [21, 5]] : [[4, 21], [5, 21]];
+    await finish(mA.id, aWinsClose);
+    await finish(mB.id, bWinsBlowout);
+
+    const out = await tournaments.generateKnockout(pool, ADMIN, cat.id);
+    assert.equal(out.qualifiers, 4);
+    assert.equal(out.matches, 4);
+    assert.ok(out.thirdPlaceId);
+    const { semis } = await bracket(cat);
+    const semiPairs = semis.map((s) => new Set([s.a.id, s.b.id]));
+    assert.ok(semiPairs.some((p) => p.has(byName.get('A2'))), 'A2 được chọn làm suất nhì bảng tốt nhất');
+    assert.ok(!semiPairs.some((p) => p.has(byName.get('A1')) && p.has(byName.get('A2'))), 'nhất bảng A và nhì bảng A không gặp nhau ngay bán kết');
+
+    // Sửa tỉ số mA thành thắng đậm để B2 vượt lên thành nhì bảng tốt nhất → phải chặn QUALIFIERS_CHANGED.
+    const latestMa = await matches.getMatch(pool, mA.id);
+    const aWinsBlowout = mA.a.id === byName.get('A1') ? [[21, 2], [21, 3]] : [[2, 21], [3, 21]];
+    await assert.rejects(matches.correctResult(pool, ADMIN, mA.id, {
+      action: 'finish', version: latestMa.version, reason: 'Đổi hiệu số', games: aWinsBlowout,
+    }), pastCode('QUALIFIERS_CHANGED'));
+
+    // Trường hợp toàn bộ 3 bảng chỉ có 1 đội/bảng (0 trận) và tắt tranh 3–4 → vẫn tạo nhánh được.
+    const cat1 = await categories.createCategory(pool, ADMIN, t.id, {
+      code: 'WS', name: 'Đơn nữ', isDoubles: false, groupCount: 3, advancePerGroup: 1, thirdPlace: false,
+    });
+    await entries.addEntries(pool, ADMIN, cat1.id, ['N1', 'N2', 'N3'].map((player1Name) => ({ player1Name })));
+    const wsIds = (await tournaments.listEntries(pool, cat1.id)).map((e) => e.id);
+    await tournaments.drawGroups(pool, ADMIN, cat1.id, {
+      manual: wsIds.map((eid, i) => ({ name: String.fromCharCode(65 + i), entryIds: [eid] })),
+    });
+    const wsOut = await tournaments.generateKnockout(pool, ADMIN, cat1.id);
+    assert.equal(wsOut.qualifiers, 3);
+  });
 });

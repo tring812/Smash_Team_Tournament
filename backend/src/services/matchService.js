@@ -5,7 +5,7 @@
  * Tách từ tournamentService; nơi gọi require thẳng tệp này.
  */
 
-const { roundLabel, seedsFromGroups } = require('../domain/bracket');
+const { roundLabel, selectGroupSeeds } = require('../domain/bracket');
 const { evaluateMatch } = require('../domain/scoring');
 const { effectiveRules } = require('../domain/roundRules');
 const { notFound, forbidden, conflict, unprocessable } = require('../errors');
@@ -309,9 +309,9 @@ async function correctResult(pool, viewer, matchId, input) {
       if (dq.rows.length) throw conflict('WINNER_DISQUALIFIED', 'Không thể đưa đội đã bị truất quyền đi tiếp');
       await assertDownstreamWaiting(c, downstreamIds(m));
     }
-    const qualifiers = async () => JSON.stringify(seedsFromGroups(
-      (await groupStandings(c, cat.id)).map((g) => g.standings.filter((r) => !r.disqualified).map((r) => r.entryId)),
-      cat.advance_per_group,
+    const qualifiers = async () => JSON.stringify(selectGroupSeeds(
+      await groupStandings(c, cat.id),
+      { advancePerGroup: cat.advance_per_group, thirdPlace: Boolean(cat.third_place) },
     ));
     const beforeSeeds = m.stage === 'group' && cat.stage !== 'groups' ? await qualifiers() : null;
     await c.query(

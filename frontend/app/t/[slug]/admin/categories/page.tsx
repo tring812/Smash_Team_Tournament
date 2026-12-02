@@ -72,7 +72,7 @@ export default function CategoriesPage() {
   const anyStarted = (matches.data ?? []).some(started);
   // Mọi trận vòng bảng đã có kết quả (hoặc bị huỷ) → mới tạo được nhánh loại trực tiếp.
   const groupMatches = (matches.data ?? []).filter((m) => m.stage === "group");
-  const groupsDone = groupMatches.length > 0 && groupMatches.every((m) => ["finished", "walkover", "bye", "cancelled"].includes(m.status));
+  const groupsDone = matches.data !== undefined && groupMatches.every((m) => ["finished", "walkover", "bye", "cancelled"].includes(m.status));
   const swapA = list.find((x) => x.id === swap.a);
   // Danh sách đội: thu gọn mặc định khi dài (> 8), tìm theo tên / CLB / mã đội.
   const [listOpen, setListOpen] = useState<Record<string, boolean>>({});
