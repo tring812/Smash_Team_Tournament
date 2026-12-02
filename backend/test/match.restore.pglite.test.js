@@ -146,4 +146,42 @@ describe('Phục hồi sân (PGlite)', { skip: hasPglite ? false : 'chưa cài @
     assert.equal(m.slotId, null);
     assert.equal(m.court, null);
   });
+  test('huỷ truất quyền lấy giờ hiện tại của khung nếu khung đã dời trong lúc trận bị huỷ', async () => {
+    const { t, a } = await fixture();
+    const start = new Date(Date.now() + 10 * 86_400_000).toISOString();
+    const slots = require('../src/services/slotService');
+    const [s] = await slots.createSlots(pool, ADMIN, t.id, { startAt: start, count: 1, minutes: 20, kind: 'play' });
+    await slots.placeMatch(pool, ADMIN, a.id, { slotId: s.id, court: 1 });
+    await entrySvc.disqualifyEntry(pool, ADMIN, a.a.id, 'Kiểm thử');
+    const moved = new Date(Date.parse(start) + 60 * 60_000).toISOString();
+    await slots.updateSlot(pool, ADMIN, s.id, { startAt: moved, minutes: 25 });
+    await entrySvc.reinstateEntry(pool, ADMIN, a.a.id);
+    const m = await matchSvc.getMatch(pool, a.id);
+    assert.equal(m.status, 'scheduled');
+    assert.equal(m.slotId, s.id);
+    assert.equal(m.court, 1);
+    assert.equal(new Date(m.scheduledAt).toISOString(), moved);
+    assert.equal(m.slotMinutes, 25);
+  });
+  test('huỷ truất quyền trả trận về hàng chờ nếu khung đã bị xoá trong lúc trận bị huỷ', async () => {
+    const { t, a } = await fixture();
+    const start = new Date(Date.now() + 11 * 86_400_000).toISOString();
+    const slots = require('../src/services/slotService');
+    const [s] = await slots.createSlots(pool, ADMIN, t.id, { startAt: start, count: 1, minutes: 20, kind: 'play' });
+    await slots.placeMatch(pool, ADMIN, a.id, { slotId: s.id, court: 1 });
+    await entrySvc.disqualifyEntry(pool, ADMIN, a.a.id, 'Kiểm thử');
+    await slots.deleteSlot(pool, ADMIN, s.id);
+    await entrySvc.reinstateEntry(pool, ADMIN, a.a.id);
+    const m = await matchSvc.getMatch(pool, a.id);
+    assert.equal(m.status, 'pending');
+    assert.equal(m.slotId, null);
+    assert.equal(m.court, null);
+    assert.equal(m.scheduledAt, null);
+  });
+  test('không gọi trận ra sân khi giải đã kết thúc', async () => {
+    const { t, a } = await fixture();
+    await svc.updateTournament(pool, ADMIN, t.id, { status: 'completed' });
+    await assert.rejects(courts.callMatch(pool, ADMIN, a.id, { court: 1 }), (e) => e.code === 'TOURNAMENT_CLOSED');
+    assert.equal((await matchSvc.getMatch(pool, a.id)).calledAt ?? null, null);
+  });
 });

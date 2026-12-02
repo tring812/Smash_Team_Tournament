@@ -6,7 +6,8 @@ import { Clock, FileText, Pencil, PenLine, Swords } from "lucide-react";
 import { api, fmtTime } from "../../../../lib/api";
 import { usePoll } from "../../../../lib/usePoll";
 import type { Match, MatchStatus, Staff } from "../../../../lib/types";
-import { Button, Card, CardSkeleton, DqBadge, EmptyState, PageHeader, textInputClass } from "../../../../components/ui";
+import { Button, Card, CardSkeleton, DqBadge, EmptyState, PageHeader, SearchBox, textInputClass } from "../../../../components/ui";
+import { makeMatcher } from "../../../../lib/playerSearch";
 import { StatusBadge, matchTitle } from "../../../../components/MatchViews";
 import { useAdmin } from "../AdminContext";
 import { CorrectResultModal } from "../CorrectResultModal";
@@ -27,6 +28,7 @@ export default function MatchesPage() {
   const { t, version, busy, setError } = useAdmin();
   const [cat, setCat] = useState("");
   const [status, setStatus] = useState<(typeof FILTERS)[number]["id"]>("all");
+  const [query, setQuery] = useState("");
   const matches = usePoll((s) => api<Match[]>(`/tournaments/${t.id}/matches${cat ? `?categoryId=${cat}` : ""}`, { signal: s }), [t.id, cat, version], 15_000);
   const staff = usePoll((s) => api<Staff[]>(`/tournaments/${t.id}/staff`, { signal: s }), [t.id, version], 120_000);
   const [moving, setMoving] = useState<Match | null>(null);
@@ -56,10 +58,18 @@ export default function MatchesPage() {
 
   // "Mời ra sân" = đã gọi vào sân, chưa có điểm. "Sắp đánh" không gồm các trận đó (đã ở bộ lọc riêng).
   // "Chưa chọn TT" = trận mở chưa có trọng tài trận lẫn trọng tài sân.
-  const rows = useMemo(() => (matches.data ?? []).filter((m) => m.status !== "bye" && (
+  const byStatus = useMemo(() => (matches.data ?? []).filter((m) => m.status !== "bye" && (
     status === "all"
     || (status === "unassigned" ? ["pending", "scheduled", "live"].includes(m.status) && !m.referee && !(m.court && m.courtReferee)
       : status === "called" ? Boolean(m.calledAt) : m.status === status && !(status === "scheduled" && m.calledAt)))), [matches.data, status]);
+  const rows = useMemo(() => {
+    const matcher = makeMatcher(query);
+    if (!matcher) return byStatus;
+    return byStatus.filter((m) => matcher.test([
+      matchTitle(m), m.a?.code, m.b?.code, m.a?.name, m.b?.name, m.a?.club, m.b?.club,
+      m.court ? `sân ${m.court}` : "", m.referee?.name, m.courtReferee?.name,
+    ].filter(Boolean).join(" ")));
+  }, [byStatus, query]);
   /** Sân đang có trận (đang đánh / đã gọi) — làm mờ khi chuyển sân. */
   const busyCourts = useMemo(() => (matches.data ?? []).filter((m) => m.court && (m.status === "live" || m.calledAt)).map((m) => m.court!), [matches.data]);
 
@@ -86,6 +96,9 @@ export default function MatchesPage() {
           </select>
         </label>
       </div>
+
+      <SearchBox value={query} onChange={setQuery} label="Tìm trận" placeholder="Mã đội (MS-A1), tên VĐV, CLB, bảng, sân, trọng tài…"
+        shown={rows.length} total={byStatus.length} />
 
       <Card>
         {!matches.data ? <div className="p-4 sm:p-5"><CardSkeleton /></div> : rows.length === 0 ? (

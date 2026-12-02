@@ -192,7 +192,9 @@ async function callMatch(pool, viewer, matchId, input) {
     const m = await lockMatch(c, matchId);
     await requireOrganizer(c, m.tournament_id, viewer);
     // Khoá theo giải để 2 BTC bấm gọi cùng lúc không cùng chiếm một sân.
-    await c.query('SELECT id FROM tournaments WHERE id = $1 FOR UPDATE', [m.tournament_id]);
+    const t = (await c.query('SELECT status FROM tournaments WHERE id = $1 FOR UPDATE', [m.tournament_id])).rows[0];
+    // Giải đã kết thúc thì không ai bắt đầu / nhập điểm được nữa → gọi ra sân chỉ làm kẹt sân.
+    if (t.status === 'completed') throw conflict('TOURNAMENT_CLOSED', 'Giải đã kết thúc');
     if (!['pending', 'scheduled'].includes(m.status)) {
       throw conflict('MATCH_NOT_WAITING', m.status === 'live' ? 'Trận đang đánh' : 'Trận không còn ở trạng thái chờ');
     }

@@ -14,24 +14,10 @@ Module._extensions[".tsx"] = (mod, filename) => {
   });
   mod._compile(outputText, filename);
 };
-const { RedLineBrand, StartingCourt } = load("../app/components/RedLineBrand.tsx");
 const { AtlasBrand } = load("../app/components/AtlasBrand.tsx");
 const { Button, PageHeader, Card, Field, Notice } = load("../app/components/ui.tsx");
 const render = (component, props) => renderToStaticMarkup(createElement(component, props));
 
-test("nhận diện có tên Red Line và ngữ cảnh cầu lông", () => {
-  const html = render(RedLineBrand);
-  assert.match(html, /Red /);
-  assert.match(html, /Line/);
-  assert.match(html, /Smash Team · Cầu lông/);
-  assert.match(html, /aria-hidden="true"/);
-});
-test("minh hoạ là véc-tơ trang trí, không gọi ảnh từ xa", () => {
-  const html = render(StartingCourt);
-  assert.match(html, /<svg/);
-  assert.match(html, /aria-hidden="true"/);
-  assert.doesNotMatch(html, /<image|<img|https?:/);
-});
 test("nút mới vẫn khoá khi bận và không tự gửi biểu mẫu", () => {
   const html = render(Button, { loading: true, children: "Xác nhận kết quả" });
   assert.match(html, /type="button"/);

@@ -335,7 +335,7 @@ Thua một trận vòng bảng không loại đội khỏi các trận còn lạ
 - **Trước bốc thăm**: loại đội bị truất quyền khỏi danh sách chia bảng.
 - **Vòng bảng**: chỉ huỷ các trận chưa chốt; giữ nguyên kết quả đã chốt và biên bản. Đội bị truất quyền không được xếp hạng hoặc đi tiếp. Không thể thay VĐV của đội đã thi đấu, kể cả khi trận đang bị huỷ.
 - **Loại trực tiếp**: trận đang chờ của đội → đối thủ thắng **W.O** và đi tiếp; nếu chưa biết đối thủ, hệ thống tự xử W.O khi đối thủ tới.
-- **Huỷ truất quyền**: chỉ trước khi tạo nhánh; thực hiện trước bốc thăm hoặc khi đội vẫn có trong bảng đã bốc. Khôi phục đúng trạng thái, tỉ số, sân, giờ cũ của các trận (trừ trận gặp đội khác cũng bị truất quyền).
+- **Huỷ truất quyền**: chỉ trước khi tạo nhánh; thực hiện trước bốc thăm hoặc khi đội vẫn có trong bảng đã bốc. Khôi phục đúng trạng thái, tỉ số, sân, giờ cũ của các trận (trừ trận gặp đội khác cũng bị truất quyền). Riêng trận chờ nằm trong khung giờ của lưới lịch: khung đã **dời** trong lúc trận bị huỷ thì trận lấy giờ / thời lượng **hiện tại** của khung; khung đã **bị xoá** thì trận về *Chưa xếp*.
 - Nếu trận phục hồi đang đánh hoặc đã gọi vào sân, phải kiểm tra sân/VĐV còn rảnh, kể cả VĐV ở nội dung khác và xung đột giữa các trận cùng đợt phục hồi. Xung đột → `409 COURT_BUSY` / `PLAYER_BUSY`, hoàn tác toàn bộ thao tác (đội vẫn bị truất quyền, các trận vẫn bị huỷ, không thêm nhật ký). Trận đã kết thúc hoặc chỉ có sân dự kiến không nhận sân nên không bị chặn bởi kiểm tra này.
 
 ### 7.5 Xếp lịch sân
@@ -402,7 +402,7 @@ stateDiagram-v2
 
 ### 7.9 Điều phối sân
 - **Sân bận** khi có trận đang đánh, hoặc trận đã gọi mà chưa có điểm. **VĐV bận** khi đang ở một trận như vậy (kể cả nội dung khác; so theo tên chuẩn hoá không phân biệt hoa thường).
-- **Gọi trận** (`POST /matches/:id/call`): trận phải đang chờ và đủ 2 đội; sân và mọi VĐV phải rảnh. Giờ gọi lưu ở `called_at`; **giờ dự kiến (`scheduled_at`) và sân dự kiến giữ nguyên** (sân dự kiến cất ở `planned_court`, `court` = sân đang dùng). Hai BTC bấm cùng lúc: khoá theo giải, chỉ một người thành công.
+- **Gọi trận** (`POST /matches/:id/call`): trận phải đang chờ và đủ 2 đội; sân và mọi VĐV phải rảnh. Giờ gọi lưu ở `called_at`; **giờ dự kiến (`scheduled_at`) và sân dự kiến giữ nguyên** (sân dự kiến cất ở `planned_court`, `court` = sân đang dùng). Hai BTC bấm cùng lúc: khoá theo giải, chỉ một người thành công. Giải đã **Kết thúc** thì không gọi được (`409 TOURNAMENT_CLOSED` — trận sẽ kẹt vì không ai nhập điểm được).
 - **Gợi ý trận kế tiếp** cho từng sân trống (tham lam, không 2 gợi ý nào chung VĐV): bỏ trận có VĐV bận → ưu tiên trận mà không VĐV nào vừa đánh xong dưới **10 phút** → ưu tiên trận lịch dự kiến ở chính sân đó → giờ dự kiến sớm nhất → vòng/lượt. BTC vẫn gọi được trận khác (trừ trận có VĐV bận).
 - **Rút trận** chỉ khi chưa có điểm; trận về lại **đúng giờ và sân dự kiến** ban đầu (vị trí cũ trong hàng chờ). Đã có điểm thì **chuyển sân** (sân mới phải trống).
 - **Dời trận chờ**: server từ chối nếu trong ± (phút mỗi trận) quanh giờ mới có trận khác cùng sân (`COURT_TAKEN`) hoặc cùng VĐV (`PLAYER_TAKEN`).
