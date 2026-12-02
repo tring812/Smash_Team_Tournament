@@ -8,9 +8,9 @@ import { usePoll } from "../../../../lib/usePoll";
 import { useLive } from "../../../../lib/useLive";
 import { useMatchPatches } from "../../../../lib/useMatchPatches";
 import { makeMatcher, shortTeamName } from "../../../../lib/playerSearch";
-import { LATE_MINUTES, isOnCourt, projectSchedule, type Projection } from "../../../../lib/projection";
+import { LATE_MINUTES, isOnCourt, projectSchedule, since, type Projection } from "../../../../lib/projection";
 import type { CourtBoard, Match, ScheduleSlot, Side, Staff } from "../../../../lib/types";
-import { Button, CardSkeleton, Modal, PageHeader, textInputClass } from "../../../../components/ui";
+import { Button, Card, CardSkeleton, Modal, PageHeader, textInputClass } from "../../../../components/ui";
 import { matchTitle } from "../../../../components/MatchViews";
 import { useAdmin } from "../AdminContext";
 import { MoveMatchModal } from "../MoveMatchModal";
@@ -23,25 +23,28 @@ const MIN = 60_000;
 const dayOf = (iso: string) => isoToVnLocal(iso).slice(0, 10);
 const timeOf = (iso: string) => isoToVnLocal(iso).slice(11, 16);
 const fmtDay = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
-/** Mã đội gọn trong ô: "MS-A1" → "A1" (mã nội dung hiện riêng); chưa có mã → tên gọn. */
-const code = (s: Side | null) => s?.code?.replace(/^[^-]+-/, "") || (s ? shortTeamName(s).split(" / ")[0]! : "?");
-const pair = (m: Match) => `${code(m.a)}–${code(m.b)}`;
+/** Mã đội gọn trong ô: "MS-A1" → "A1" (mã nội dung hiện riêng); chưa có mã → bỏ trống phần mã. */
+const teamCode = (s: Side | null) => s?.code?.replace(/^[^-]+-/, "") || null;
+const pair = (m: Match) => {
+  const a = teamCode(m.a);
+  const b = teamCode(m.b);
+  return a || b ? `${a ?? "?"}–${b ?? "?"}` : m.roundLabel;
+};
+const pairNames = (m: Match) => `${shortTeamName(m.a)} vs ${shortTeamName(m.b)}`;
 const where = (m: Match) => (m.stage === "group" ? `Bảng ${m.groupName} · ${m.roundLabel}` : m.roundLabel);
 const searchText = (m: Match) => `${m.category.code} ${m.a?.code ?? ""} ${m.b?.code ?? ""} ${m.a?.name ?? ""} ${m.b?.name ?? ""} ${where(m)}`;
 const isWaiting = (m: Match) => (m.status === "pending" || m.status === "scheduled") && !m.calledAt;
 const isDone = (m: Match) => m.status === "finished" || m.status === "walkover";
 const scoreLine = (m: Match) => m.games.map((g) => `${g[0]}-${g[1]}`).join(", ");
 const hasPoints = (m: Match) => m.games.some((g) => g[0] + g[1] > 0);
-/** "12′" kể từ `iso`. */
-const since = (iso: string | null, now: number) => (iso ? `${Math.max(0, Math.floor((now - new Date(iso).getTime()) / MIN))}′` : "");
 
 type Tone = "wait" | "late" | "called" | "live" | "done";
-const TONE: Record<Tone, { cell: string; text: string; dot: string }> = {
-  wait: { cell: "border-l-slate-300 bg-surface", text: "text-slate-500", dot: "bg-slate-400" },
-  late: { cell: "border-l-amber-400 bg-surface", text: "text-amber-700", dot: "bg-amber-500" },
-  called: { cell: "border-l-amber-500 bg-amber-50", text: "text-amber-800", dot: "bg-amber-500" },
-  live: { cell: "border-l-red-600 bg-red-50", text: "text-red-700", dot: "bg-red-600" },
-  done: { cell: "border-l-emerald-500 bg-slate-50", text: "text-emerald-700", dot: "bg-emerald-600" },
+const TONE: Record<Tone, { text: string; dot: string; badge: string }> = {
+  wait: { text: "text-slate-500", dot: "bg-slate-400", badge: "bg-slate-100 text-slate-600" },
+  late: { text: "text-amber-700", dot: "bg-amber-500", badge: "bg-amber-50 text-amber-800" },
+  called: { text: "text-amber-800", dot: "bg-amber-500", badge: "bg-amber-400 text-black" },
+  live: { text: "text-red-700", dot: "bg-red-600", badge: "bg-red-600 text-white" },
+  done: { text: "text-emerald-700", dot: "bg-emerald-600", badge: "bg-emerald-50 text-emerald-700" },
 };
 
 /** Trạng thái ngắn của một trận trong ô sân `court`: chờ / trễ +N′ / đã gọi / đang đánh / xong. */
@@ -207,51 +210,60 @@ export default function CourtsPage() {
       {board.error && <p role="alert" className="text-red-700">{board.error}</p>}
       {!b ? <CardSkeleton rows={4} /> : (
         <>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            {days.length > 1 && (
-              <div role="tablist" aria-label="Ngày thi đấu" className="flex gap-1 overflow-x-auto">
-                {days.map((d, i) => (
-                  <button key={d} type="button" role="tab" aria-selected={d === day} onClick={() => setPickedDay(d)}
-                    className={`min-h-9 shrink-0 cursor-pointer rounded-full px-3 text-xs font-bold ${d === day ? "bg-black text-white" : "border border-slate-200 bg-surface text-slate-700 hover:border-slate-400"}`}>
-                    N{i + 1} · {fmtDay(d)}{d === today && " · hôm nay"}
-                  </button>
-                ))}
-              </div>
-            )}
-            <dl className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
-              <Count dot="bg-emerald-600" label="Trống" n={count.free} />
-              <Count dot="bg-amber-500" label="Đã gọi" n={count.called} />
-              <Count dot="bg-red-600" label="Đang đánh" n={count.live} />
-              <Count dot="bg-slate-400" label="Chờ gọi" n={b.queue.length} />
-            </dl>
-            <div className="ml-auto flex items-center gap-3 text-xs text-slate-500">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              {days.length > 1 && (
+                <div role="tablist" aria-label="Ngày thi đấu" className="atlas-filter-bar flex gap-1 overflow-x-auto bg-slate-100 p-1">
+                  {days.map((d, i) => (
+                    <button key={d} type="button" role="tab" aria-selected={d === day} onClick={() => setPickedDay(d)}
+                      className="atlas-choice min-h-9 shrink-0 cursor-pointer rounded-full px-3.5 text-xs font-bold transition-colors">
+                      N{i + 1} · {fmtDay(d)}{d === today && " · hôm nay"}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <dl className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                <Count dot="bg-emerald-600" label="Trống" n={count.free} />
+                <Count dot="bg-amber-500" label="Đã gọi" n={count.called} />
+                <Count dot="bg-red-600" label="Đang đánh" n={count.live} />
+                <Count dot="bg-slate-400" label="Chờ gọi" n={b.queue.length} />
+              </dl>
+            </div>
+            <div className="flex items-center gap-3 text-xs text-slate-500">
               <span className="flex items-center gap-1.5"><span aria-hidden className={`h-1.5 w-1.5 rounded-full ${live ? "bg-emerald-600" : "bg-slate-400"}`} />{live ? "Trực tiếp" : "Tự cập nhật 5 giây"}</span>
-              <Link href={`/t/${t.slug}/admin/schedule`} className="inline-flex min-h-9 items-center gap-1 rounded-full border border-slate-200 bg-surface px-3 font-bold text-slate-700 hover:border-slate-400">
+              <Link href={`/t/${t.slug}/admin/schedule`} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-slate-200 bg-surface px-3.5 font-bold text-slate-700 hover:border-slate-400">
                 <CalendarClock className="h-3.5 w-3.5" aria-hidden />Xếp lịch
               </Link>
             </div>
           </div>
 
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-surface shadow-sm">
+          <Card className="overflow-hidden">
             <div ref={gridRef} className="max-h-[calc(100dvh-13rem)] overflow-auto overscroll-x-contain">
-              <table className="w-full border-separate border-spacing-0 text-xs" style={{ minWidth: `${3.25 + courts.length * 5.25}rem` }}>
-                <thead className="sticky top-0 z-20">
-                  <tr className="bg-slate-50">
-                    <th scope="col" className="sticky left-0 z-30 w-13 border-b border-r border-slate-200 bg-slate-50 px-2 py-1 text-left text-[10px] font-bold uppercase tracking-wide text-slate-500">Giờ</th>
+              <table className="w-full table-fixed border-separate border-spacing-0 text-sm" style={{ minWidth: `${6 + courts.length * 13.5}rem` }}>
+                <colgroup>
+                  <col className="w-24 sm:w-28" />
+                  {courts.map((c) => <col key={c.court} />)}
+                </colgroup>
+                <thead className="sticky top-0 z-20 bg-slate-50 text-left text-xs font-bold uppercase tracking-wide text-slate-500">
+                  <tr>
+                    <th scope="col" className="sticky left-0 z-30 border-b border-slate-100 bg-slate-50 px-4 py-3">Giờ</th>
                     {courts.map((c) => (
-                      <th key={c.court} scope="col" className="border-b border-r border-slate-200 p-0 last:border-r-0">
+                      <th key={c.court} scope="col" className="border-b border-l border-slate-100 p-0">
                         <button type="button" onClick={() => openSheet(c.court, nowSlot?.id ?? null)} aria-label={`Mở sân ${c.court}`}
-                          className="flex min-h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-none! px-1 text-xs font-bold text-slate-800 hover:bg-slate-100">
-                          <span aria-hidden className={`h-2 w-2 rounded-full ${!c.current ? "bg-emerald-600" : c.current.status === "live" ? "bg-red-600" : "bg-amber-500"}`} />
+                          className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-none! px-4 py-2.5 text-left text-xs font-bold uppercase tracking-wide text-slate-500 transition-colors hover:bg-surface-2 hover:text-slate-800">
+                          <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${!c.current ? "bg-emerald-600" : c.current.status === "live" ? "bg-red-600" : "bg-amber-500"}`} />
                           Sân {c.court}
                         </button>
                       </th>
                     ))}
                   </tr>
-                  <tr className="bg-surface">
-                    <th scope="row" className="sticky left-0 z-30 border-b-2 border-r border-b-slate-300 border-r-slate-200 bg-surface px-2 text-left text-[10px] font-bold uppercase leading-tight text-primary">Trên<br />sân</th>
+                  <tr className="bg-surface normal-case tracking-normal">
+                    <th scope="row" className="sticky left-0 z-30 border-b border-slate-200 bg-surface px-4 py-3 align-top text-left">
+                      <span className="block text-sm font-semibold text-primary">Trên sân</span>
+                      <span className="mt-0.5 block text-xs font-normal text-slate-500">Hiện tại</span>
+                    </th>
                     {courts.map((c) => (
-                      <td key={c.court} className="border-b-2 border-r border-b-slate-300 border-r-slate-100 p-0.5 last:border-r-0">
+                      <td key={c.court} className="border-b border-l border-slate-200 p-0 align-top">
                         <NowCell c={c} sug={c.suggestionId ? queueById.get(c.suggestionId)?.match : undefined} now={now}
                           onOpen={() => openSheet(c.court, nowSlot?.id ?? null)} />
                       </td>
@@ -261,7 +273,7 @@ export default function CourtsPage() {
                 <tbody>
                   {!daySlots.length && (
                     <tr>
-                      <td colSpan={courts.length + 1} className="px-3 py-6 text-center text-sm text-slate-500">
+                      <td colSpan={courts.length + 1} className="px-4 py-8 text-center text-sm text-slate-500">
                         {slotsPoll.data ? <>Chưa có lưới giờ. Tạo khung giờ và xếp trận ở <Link href={`/t/${t.slug}/admin/schedule`} className="font-bold text-primary underline">Xếp lịch sân</Link>; vẫn gọi trận được bằng cách nhấn tên sân.</> : "Đang tải lưới giờ…"}
                       </td>
                     </tr>
@@ -271,9 +283,9 @@ export default function CourtsPage() {
                     const time = timeOf(s.startsAt);
                     if (s.kind === "break") {
                       return (
-                        <tr key={s.id}>
-                          <th scope="row" className="sticky left-0 z-10 border-b border-r border-slate-200 bg-slate-100 px-2 py-1 text-left font-mono text-[11px] font-bold text-slate-500">{time}</th>
-                          <td colSpan={courts.length} className="border-b border-slate-200 bg-[repeating-linear-gradient(135deg,var(--color-slate-100)_0_6px,var(--color-surface)_6px_12px)] px-2 py-1 text-center text-[11px] font-semibold text-slate-500">
+                        <tr key={s.id} className="border-t border-slate-100">
+                          <th scope="row" className="tabular sticky left-0 z-10 border-t border-slate-100 bg-slate-50 px-4 py-2.5 text-left text-sm font-semibold text-slate-500">{time}</th>
+                          <td colSpan={courts.length} className="border-t border-l border-slate-100 bg-[repeating-linear-gradient(135deg,var(--color-slate-100)_0_6px,var(--color-surface)_6px_12px)] px-4 py-2.5 text-center text-xs font-semibold text-slate-500">
                             <span className="inline-flex items-center gap-1.5"><Coffee className="h-3.5 w-3.5" aria-hidden />{s.label ?? "Nghỉ"}</span>
                           </td>
                         </tr>
@@ -281,9 +293,9 @@ export default function CourtsPage() {
                     }
                     return (
                       <tr key={s.id} ref={isNow ? nowRowRef : undefined} aria-current={isNow ? "time" : undefined}>
-                        <th scope="row" className={`sticky left-0 z-10 border-b border-r border-slate-200 px-2 py-1 text-left align-middle ${isNow ? "bg-primary text-white" : "bg-slate-50 text-slate-900"}`}>
-                          <span className="block font-mono text-[12px] font-bold leading-tight">{time}</span>
-                          <span className={`block text-[9px] leading-tight ${isNow ? "text-white/80" : "text-slate-400"}`}>{isNow ? "bây giờ" : `${s.minutes}′`}</span>
+                        <th scope="row" className={`tabular sticky left-0 z-10 border-t border-slate-100 px-4 py-3 text-left align-top ${isNow ? "bg-surface-2 shadow-[inset_3px_0_0_var(--color-primary)]" : "bg-surface"}`}>
+                          <span className={`block text-sm font-semibold leading-snug ${isNow ? "text-primary" : "text-slate-900"}`}>{time}</span>
+                          <span className="mt-0.5 block text-xs font-normal text-slate-500">{isNow ? "Bây giờ" : `${s.minutes}′`}</span>
                         </th>
                         {courts.map((c) => {
                           const here = byCell.get(`${s.id}:${c.court}`) ?? [];
@@ -291,21 +303,12 @@ export default function CourtsPage() {
                           const st = first ? statusOf(first, proj.get(first.id), c.court) : null;
                           const picked = sheet?.court === c.court && sheet.slotId === s.id;
                           return (
-                            <td key={c.court} className={`border-b border-r border-slate-100 p-0.5 last:border-r-0 ${isNow ? "bg-primary/5" : ""}`}>
+                            <td key={c.court} className={`border-t border-l border-slate-100 p-0 align-top ${isNow ? "bg-surface-2/40" : "bg-surface"}`}>
                               <button type="button" onClick={() => openSheet(c.court, s.id)}
-                                aria-label={`Sân ${c.court} lúc ${time}: ${first && st ? `${first.category.code} ${pair(first)}, ${st.label}${here.length > 1 ? `, thêm ${here.length - 1} trận` : ""}` : "trống"}`}
-                                className={`flex min-h-11 w-full cursor-pointer flex-col justify-center rounded-md! border-l-[3px] px-1.5 py-0.5 text-left transition-shadow hover:ring-1 hover:ring-slate-300 ${st ? TONE[st.tone].cell : "border-l-transparent"} ${picked ? "ring-2 ring-primary" : ""}`}>
+                                aria-label={`Sân ${c.court} lúc ${time}: ${first && st ? `${first.category.code} ${pair(first)} (${pairNames(first)}), ${st.label}${here.length > 1 ? `, thêm ${here.length - 1} trận` : ""}` : "trống"}`}
+                                className={`flex min-h-18 w-full min-w-0 cursor-pointer flex-col justify-start rounded-none! px-4 py-3 text-left transition-colors hover:bg-surface-2/70 ${picked ? "ring-2 ring-inset ring-primary" : ""}`}>
                                 {first && st && (
-                                  <>
-                                    <span className="flex min-w-0 items-baseline gap-1">
-                                      <span className="shrink-0 text-[9px] font-bold text-slate-400">{first.category.code}</span>
-                                      <span className={`truncate font-mono text-[12px] font-bold ${st.tone === "done" ? "text-slate-400" : "text-slate-900"}`}>{pair(first)}</span>
-                                      {here.length > 1 && <span className="ml-auto shrink-0 rounded bg-slate-200 px-1 text-[9px] font-bold text-slate-700">+{here.length - 1}</span>}
-                                    </span>
-                                    <span className={`flex min-w-0 items-center gap-1 text-[10px] font-semibold leading-tight ${TONE[st.tone].text}`}>
-                                      <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${TONE[st.tone].dot}`} /><span className="truncate">{st.label}</span>
-                                    </span>
-                                  </>
+                                  <CompactCell m={first} tone={st.tone} statusLabel={st.label} extra={here.length - 1} />
                                 )}
                               </button>
                             </td>
@@ -317,7 +320,7 @@ export default function CourtsPage() {
                 </tbody>
               </table>
             </div>
-          </div>
+          </Card>
           <ul aria-label="Chú thích" className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-500">
             {([["wait", "Chờ"], ["late", "Trễ +N′ (dự kiến)"], ["called", "Đã gọi"], ["live", "Đang đánh"], ["done", "Xong"]] as const).map(([k, label]) => (
               <li key={k} className="flex items-center gap-1"><span aria-hidden className={`h-2 w-2 rounded-full ${TONE[k].dot}`} />{label}</li>
@@ -450,30 +453,54 @@ function Count({ dot, label, n }: { dot: string; label: string; n: number }) {
   );
 }
 
-/** Ô hàng "Trên sân": trận đang ở sân (mã đội, game đang đánh, thời gian chiếm sân) hoặc "Trống" + gợi ý trận kế tiếp. */
+/** Nội dung gọn trong 1 ô lưới (trên sân hoặc khung giờ): mã ở trên, tên cặp đấu ở dưới, huy hiệu trạng thái giống trang Trận đấu. */
+function CompactCell({ m, tone, statusLabel, extra = 0 }: { m: Match; tone: Tone; statusLabel: string; extra?: number }) {
+  return (
+    <>
+      <span className="tabular block w-full truncate text-xs text-slate-500">
+        {m.category.code} · {pair(m)}
+        {extra > 0 && <span className="ml-1.5 text-slate-400">+{extra} trận</span>}
+      </span>
+      <span title={pairNames(m)} className={`mt-0.5 block w-full truncate text-sm ${tone === "done" ? "text-slate-400" : "text-slate-900"}`}>
+        {shortTeamName(m.a)} <span className="text-slate-400">vs</span> {shortTeamName(m.b)}
+      </span>
+      <span className="mt-1.5 inline-flex items-center gap-1.5">
+        <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold ${TONE[tone].badge}`}>
+          {tone === "live" && <span aria-hidden className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />}
+          {statusLabel}
+        </span>
+      </span>
+    </>
+  );
+}
+
+/** Ô hàng "Trên sân": trận đang ở sân hoặc "Trống" + gợi ý trận kế tiếp. */
 function NowCell({ c, sug, now, onOpen }: { c: CourtRow; sug: Match | undefined; now: number; onOpen: () => void }) {
   const m = c.current;
   const last = m?.games[m.games.length - 1];
   const tone: Tone | null = !m ? null : m.status === "live" ? "live" : "called";
+  const statusLabel = m ? `${m.status === "live" ? `${last ? `${last[0]}-${last[1]}` : "Đang đánh"}` : "Đã gọi"} · ${since(m.courtSince, now)}` : "";
   return (
     <button type="button" onClick={onOpen}
-      aria-label={`Sân ${c.court} hiện tại: ${m ? `${m.category.code} ${pair(m)}, ${m.status === "live" ? "đang đánh" : "đã gọi"}` : `trống${sug ? `, gợi ý ${pair(sug)}` : ""}`}`}
-      className={`flex min-h-12 w-full cursor-pointer flex-col justify-center rounded-md! border-l-[3px] px-1.5 py-0.5 text-left transition-shadow hover:ring-1 hover:ring-slate-300 ${tone ? TONE[tone].cell : "border-l-emerald-500 bg-emerald-50/60"}`}>
+      aria-label={`Sân ${c.court} hiện tại: ${m ? `${m.category.code} ${pair(m)} (${pairNames(m)}), ${m.status === "live" ? "đang đánh" : "đã gọi"}` : `trống${sug ? `, gợi ý ${pair(sug)} (${pairNames(sug)})` : ""}`}`}
+      className="flex min-h-18 w-full min-w-0 cursor-pointer flex-col justify-start rounded-none! px-4 py-3 text-left transition-colors hover:bg-surface-2/70">
       {m && tone ? (
-        <>
-          <span className="flex min-w-0 items-baseline gap-1">
-            <span className="shrink-0 text-[9px] font-bold text-slate-400">{m.category.code}</span>
-            <span className="truncate font-mono text-[12px] font-bold text-slate-900">{pair(m)}</span>
-          </span>
-          <span className={`truncate text-[10px] font-semibold leading-tight ${TONE[tone].text}`}>
-            {m.status === "live" ? `${last ? `${last[0]}-${last[1]}` : "Đang đánh"}` : "Đã gọi"} · {since(m.courtSince, now)}
-          </span>
-        </>
+        <CompactCell m={m} tone={tone} statusLabel={statusLabel} />
       ) : (
         <>
-          <span className="text-[11px] font-bold text-emerald-700">Trống</span>
-          <span className="flex min-w-0 items-center gap-0.5 text-[10px] leading-tight text-slate-500">
-            {sug ? <><Sparkles className="h-2.5 w-2.5 shrink-0" aria-hidden /><span className="truncate font-mono">{pair(sug)}</span></> : "—"}
+          <span className="tabular flex w-full min-w-0 items-center gap-1.5 truncate text-xs text-slate-500">
+            {sug ? (
+              <>
+                <Sparkles className="h-3 w-3 shrink-0 text-primary" aria-hidden />
+                <span className="truncate">Gợi ý · {sug.category.code} · {pair(sug)}</span>
+              </>
+            ) : "Sân sẵn sàng"}
+          </span>
+          <span title={sug ? pairNames(sug) : undefined} className="mt-0.5 block w-full truncate text-sm text-slate-900">
+            {sug ? <>{shortTeamName(sug.a)} <span className="text-slate-400">vs</span> {shortTeamName(sug.b)}</> : <span className="text-slate-400">—</span>}
+          </span>
+          <span className="mt-1.5 inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
+            Trống
           </span>
         </>
       )}
@@ -534,9 +561,9 @@ function SheetRow({ m, q, suggested = false, withRef = false, court, courtBusy, 
             {suggested && <span className="inline-flex items-center gap-0.5 rounded-full bg-primary/10 px-1.5 font-bold text-primary"><Sparkles className="h-3 w-3" aria-hidden />Gợi ý</span>}
             <span className={`ml-auto inline-flex items-center gap-1 font-semibold ${TONE[st.tone].text}`}><span aria-hidden className={`h-1.5 w-1.5 rounded-full ${TONE[st.tone].dot}`} />{st.label}</span>
           </div>
-          <p className="mt-0.5 font-semibold text-slate-900">
-            <span className="font-mono text-xs text-slate-500">{code(m.a)}</span> {m.a?.name ?? "Chưa rõ"} <span className="font-normal text-slate-400">vs</span>{" "}
-            <span className="font-mono text-xs text-slate-500">{code(m.b)}</span> {m.b?.name ?? "Chưa rõ"}
+          <p className="mt-0.5 text-slate-900">
+            {teamCode(m.a) && <span className="tabular mr-1.5 text-xs font-medium text-slate-500">{teamCode(m.a)}</span>}{m.a?.name ?? "Chưa rõ"} <span className="text-slate-400">vs</span>{" "}
+            {teamCode(m.b) && <span className="tabular mr-1.5 text-xs font-medium text-slate-500">{teamCode(m.b)}</span>}{m.b?.name ?? "Chưa rõ"}
           </p>
           {(q?.busyWith.length || q?.restingMinutes) ? (
             <p className="mt-1 flex flex-wrap gap-1">
