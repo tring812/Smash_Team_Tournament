@@ -43,6 +43,7 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
 
 ### Fixed
 - **Không gọi được trận ra sân khi giải đã Kết thúc** (`409 TOURNAMENT_CLOSED`): trước đây vẫn gọi được, nhưng không ai bắt đầu hay nhập điểm được nên sân bị kẹt "Mời ra sân" cho tới khi rút về.
+- **Huỷ truất quyền theo đúng lưới lịch hiện tại:** trận vòng bảng được khôi phục lấy giờ của khung **sau khi dời** (trước đây lấy lại giờ cũ, lệch với khung); khung đã bị xoá thì trận về *Chưa xếp* (trước đây có giờ nhưng không hiện trên lưới).
 - **Bỏ cuộc (W.O.)**: xử bỏ cuộc không còn lưu tỉ số do thiết bị gửi kèm (chưa được kiểm tra) — giữ nguyên tỉ số đã ghi trên server. Mở lại trận W.O. xử **trước khi ra sân** giờ đưa trận về hàng chờ thay vì "đang đánh" không có sân (trước đây làm VĐV bị coi là đang thi đấu, không gọi được trận khác). Lịch sử VĐV hiện **Thắng / Thua W.O.** cho trận bỏ cuộc (trước đây trống nếu chưa có điểm), thẻ nhánh hiện *Thắng W.O.* thay vì tỉ số dở dang.
 - **Bảng chỉ còn 1 đội không còn bị tính là "Đã xong":** khi một đội của bảng 2 đội bị truất quyền, bảng không có trận nào được đánh nên không hiện nhãn *Đã xong* nữa (`complete: false`, thêm `solo: true` trong BXH bảng); đội còn lại vẫn đứng đầu bảng và đi tiếp vào nhánh (thắng W.O.), và bảng này không chặn *Tạo nhánh loại trực tiếp*.
 - **Thanh thông báo tự tắt:** thông báo kết quả thao tác ở khu quản trị giải, trang Tài khoản và *Giải đã xoá* tự ẩn sau 4 giây (lỗi giữ 8 giây), có nút **×** để đóng ngay; thông báo mới đếm lại từ đầu thay vì nằm mãi trên đầu trang.

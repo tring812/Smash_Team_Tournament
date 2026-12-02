@@ -134,7 +134,7 @@ async function cancelDisqualifiedGroupMatches(c, categoryId, entryId = null) {
   const { rowCount } = await c.query(
     `UPDATE matches m SET
         pre_cancel = jsonb_build_object('status', m.status, 'winner', m.winner_entry_id, 'court', m.court,
-                                        'scheduled_at', m.scheduled_at, 'finished_at', m.finished_at),
+                                        'scheduled_at', m.scheduled_at, 'finished_at', m.finished_at, 'slot_id', m.slot_id),
         status = 'cancelled', winner_entry_id = NULL, finished_at = NULL, court = NULL, scheduled_at = NULL,
         version = version + 1, updated_at = now()
       WHERE m.category_id = $1 AND m.stage = 'group' AND m.status IN ('pending', 'scheduled', 'live')
@@ -254,12 +254,22 @@ async function reinstateEntry(pool, viewer, entryId) {
     }
     await c.query('SELECT id FROM tournaments WHERE id = $1 FOR UPDATE', [e.tournament_id]);
     await c.query('UPDATE entries SET disqualified_at = NULL, dq_reason = NULL WHERE id = $1', [entryId]);
+    // Trận chờ nằm trong khung: lúc bị huỷ, khung có thể đã dời (lấy giờ hiện tại của khung)
+    // hoặc đã bị xoá (slot_id thành NULL → về hàng chờ chưa xếp).
+    const waiting = `m.called_at IS NULL AND m.pre_cancel->>'status' IN ('pending', 'scheduled')`;
+    const slotGone = `${waiting} AND m.pre_cancel->>'slot_id' IS NOT NULL AND m.slot_id IS NULL`;
+    const inSlot = `${waiting} AND m.slot_id IS NOT NULL`;
     const { rows, rowCount } = await c.query(
       `UPDATE matches m SET
-          status = m.pre_cancel->>'status',
+          status = CASE WHEN ${slotGone} THEN 'pending' ELSE m.pre_cancel->>'status' END,
           winner_entry_id = (m.pre_cancel->>'winner')::uuid,
-          court = (m.pre_cancel->>'court')::int,
-          scheduled_at = (m.pre_cancel->>'scheduled_at')::timestamptz,
+          court = CASE WHEN ${slotGone} THEN NULL ELSE (m.pre_cancel->>'court')::int END,
+          scheduled_at = CASE WHEN ${slotGone} THEN NULL
+                              WHEN ${inSlot} THEN (SELECT s.starts_at FROM schedule_slots s WHERE s.id = m.slot_id)
+                              ELSE (m.pre_cancel->>'scheduled_at')::timestamptz END,
+          slot_minutes = CASE WHEN ${slotGone} THEN NULL
+                              WHEN ${inSlot} THEN (SELECT s.minutes FROM schedule_slots s WHERE s.id = m.slot_id)
+                              ELSE m.slot_minutes END,
           finished_at = (m.pre_cancel->>'finished_at')::timestamptz,
           pre_cancel = NULL, version = version + 1, updated_at = now()
         WHERE m.category_id = $1 AND m.stage = 'group' AND m.status = 'cancelled' AND m.pre_cancel IS NOT NULL
