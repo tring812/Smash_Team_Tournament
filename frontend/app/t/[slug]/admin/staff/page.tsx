@@ -6,9 +6,10 @@ import {
 } from "lucide-react";
 import { api, fmtTime } from "../../../../lib/api";
 import { usePoll } from "../../../../lib/usePoll";
+import { makeMatcher } from "../../../../lib/playerSearch";
 import { suggestUsername, tempPassword } from "../../../../lib/password";
 import type { RefereeAccount, Staff, Viewer } from "../../../../lib/types";
-import { Button, Card, CardSkeleton, EmptyState, Field, Modal, PageHeader } from "../../../../components/ui";
+import { Button, Card, CardSkeleton, EmptyState, Field, Modal, PageHeader, SearchBox } from "../../../../components/ui";
 import { useAdmin } from "../AdminContext";
 
 type Dialog =
@@ -41,6 +42,10 @@ export default function StaffPage() {
 
   const organizers = (staff.data ?? []).filter((s) => s.role === "organizer");
   const refs = referees.data ?? [];
+  const [listQuery, setListQuery] = useState("");
+  const listMatcher = makeMatcher(listQuery);
+  const shownRefs = listMatcher ? refs.filter((r) => listMatcher.test(`${r.full_name} ${r.username ?? ""}`)) : refs;
+  const shownOrganizers = listMatcher ? organizers.filter((s) => listMatcher.test(s.full_name)) : organizers;
   const add = (u: Viewer, role: "referee" | "organizer") =>
     act(() => api(`/tournaments/${t.id}/staff/${u.id}`, { method: "PUT", body: { role } }), `Đã thêm ${role === "referee" ? "trọng tài" : "BTC"} ${u.full_name}`);
 
@@ -95,6 +100,11 @@ export default function StaffPage() {
       <PageHeader eyebrow="Quản lý giải" title="Ban tổ chức & trọng tài"
         desc="Tạo tài khoản cho trọng tài ngay tại đây, gửi tên đăng nhập + mật khẩu cho họ. Quên mật khẩu thì đặt lại; hết giải thì khoá hoặc gỡ." />
 
+      {refs.length + organizers.length > 0 && (
+        <SearchBox value={listQuery} onChange={setListQuery} label="Tìm trọng tài hoặc BTC của giải" placeholder="Tìm tên hoặc tên đăng nhập trọng tài / BTC…"
+          shown={shownRefs.length + shownOrganizers.length} total={refs.length + organizers.length} />
+      )}
+
       <Card title={`Tài khoản trọng tài (${refs.length})`}
         actions={<Button variant="primary" disabled={busy}
           onClick={() => open({ kind: "create", fullName: "", username: "", usernameTouched: false, password: tempPassword() })}>
@@ -103,9 +113,9 @@ export default function StaffPage() {
         {!referees.data ? <CardSkeleton rows={2} /> : !refs.length ? (
           <EmptyState icon={<ClipboardList className="h-10 w-10" />} title="Chưa có trọng tài"
             desc="Tạo tài khoản mới, hoặc tìm tài khoản có sẵn ở ô bên dưới và thêm làm trọng tài." />
-        ) : (
+        ) : !shownRefs.length ? <p className="py-3 text-sm text-slate-500">Không có trọng tài khớp từ khoá.</p> : (
           <ul className="divide-y divide-slate-100">
-            {refs.map((r) => {
+            {shownRefs.map((r) => {
               const locked = Boolean(r.disabled_at);
               return (
                 <li key={r.id} className="flex flex-wrap items-center gap-3 py-3 text-sm">
@@ -181,9 +191,11 @@ export default function StaffPage() {
         </Card>
 
         <Card title={`Ban tổ chức (${organizers.length})`}>
-          {!organizers.length ? <EmptyState icon={<ShieldCheck className="w-10 h-10" />} title="Chưa có ai" /> : (
+          {!organizers.length ? <EmptyState icon={<ShieldCheck className="w-10 h-10" />} title="Chưa có ai" /> : !shownOrganizers.length ? (
+            <p className="py-3 text-sm text-slate-500">Không có BTC khớp từ khoá.</p>
+          ) : (
             <ul className="divide-y divide-slate-100">
-              {organizers.map((s) => (
+              {shownOrganizers.map((s) => (
                 <li key={s.user_id} className="flex items-center gap-3 py-3 text-sm">
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-on-primary" aria-hidden>{initials(s.full_name)}</span>
                   <span className="mr-auto min-w-0 truncate font-semibold text-slate-900">{s.full_name}</span>
