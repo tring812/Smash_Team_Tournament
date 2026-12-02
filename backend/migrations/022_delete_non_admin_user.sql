@@ -1,4 +1,4 @@
--- 021_delete_non_admin_user.sql — Cho phép admin xoá tài khoản không phải admin mà vẫn giữ nguyên
+-- 022_delete_non_admin_user.sql — Cho phép admin xoá tài khoản không phải admin mà vẫn giữ nguyên
 -- nhật ký BTC / điểm (actor_user_id / created_by → NULL qua trigger ON DELETE SET NULL của khoá ngoại).
 -- Idempotent. Runner tự ghi schema_migrations.
 

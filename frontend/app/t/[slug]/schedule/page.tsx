@@ -17,9 +17,7 @@ export default async function LegacyScheduleRedirect({
     const qs = out.toString();
     redirect(`${base}/bracket${qs ? `?${qs}` : ""}`);
   }
-  if (["court", "table"].includes(one("view"))) out.set("view", one("view"));
   if (/^\d{4}-\d{2}-\d{2}$/.test(one("day"))) out.set("day", one("day"));
-  if (/^\d{1,2}$/.test(one("court"))) out.set("court", one("court"));
   const qs = out.toString();
   redirect(`${base}${qs ? `?${qs}` : ""}`);
 }

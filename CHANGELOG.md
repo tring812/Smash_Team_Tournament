@@ -26,11 +26,12 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
 - **Biến `DEBUG_CLIENT_IP=1` (backend, tạm thời, mặc định tắt)**: ghi IP người dùng (`client_ip`), chuỗi `X-Forwarded-For` và IP kết nối vào log mỗi request, để kiểm tra `TRUST_PROXY` có đúng số proxy (Vercel → Render) không — nếu sai, giới hạn đăng nhập và số kết nối trực tiếp đang tính chung cho mọi người. Tắt lại sau khi kiểm tra.
 
 ### Removed
+- **Kiểu xem lịch *Theo giờ* và *Dạng bảng*** (tab Lịch thi đấu): lịch chỉ còn lưới **Theo sân** (cột = sân, hàng = khung giờ), bỏ luôn bộ chọn kiểu xem và bộ lọc *Sân*. Link cũ có `?view=time|table` hoặc `?court=` vẫn mở được, hiện lưới theo sân.
 - **Xếp lịch tự động** (hai thẻ *Vòng bảng* / *Loại trực tiếp* và `POST /tournaments/:id/schedule`): thay bằng lưới lịch sân, BTC tự xếp từng trận. Thẻ *Xếp tay từng trận* (bản trước) cũng được thay bằng lưới.
 
 ### Added
 - **Xoá giải không cần điều kiện (`DELETE /api/tournaments/:id { force: true }`):** cho phép quản trị viên hoặc người tạo giải xoá ngay giải đấu bất kể trạng thái (kể cả `ongoing`) và không cần nhập lại đường dẫn, kèm nút **Xoá không cần điều kiện** + hộp thoại xác nhận trong *Vùng nguy hiểm* (vẫn giữ khôi phục 7 ngày).
-- **CRUD tài khoản (trừ Admin) & sửa quyền trọng tài theo giải:** thêm `DELETE /api/admin/users/:id` và nút xoá cho tài khoản thường trên trang Tài khoản (chặn xoá admin/chính mình/người tạo giải; thêm migration `021_delete_non_admin_user.sql` giữ nhật ký với `actor_user_id = NULL`), trả `referee_tournament_ids` trong `GET /api/admin/users`, và cho phép chỉnh sửa trực tiếp danh sách giải làm trọng tài (`refereeTournamentIds`) khi sửa tài khoản qua `PATCH /api/admin/users/:id`.
+- **CRUD tài khoản (trừ Admin) & sửa quyền trọng tài theo giải:** thêm `DELETE /api/admin/users/:id` và nút xoá cho tài khoản thường trên trang Tài khoản (chặn xoá admin/chính mình/người tạo giải; thêm migration `022_delete_non_admin_user.sql` giữ nhật ký với `actor_user_id = NULL`), trả `referee_tournament_ids` trong `GET /api/admin/users`, và cho phép chỉnh sửa trực tiếp danh sách giải làm trọng tài (`refereeTournamentIds`) khi sửa tài khoản qua `PATCH /api/admin/users/:id`.
 
 ### Changed
 - **Màn hình chiếu trên điện thoại chia tab:** ở màn hình < 768px, trang `/t/<slug>/tv` có thanh tab dính đầu trang — mỗi tab 4 sân (*Sân 1–4*, *Sân 5–8*… tự tính theo số sân của giải) và tab **Trận tiếp theo** (giờ dự kiến, nhãn "trễ +N′"). Lướt dọc tự dừng ở đầu từng tab, tab đang xem sáng theo vị trí cuộn, bấm tab để nhảy tới; dữ liệu trực tiếp cập nhật không làm mất tab đang xem. Đầu trang gọn lại trên điện thoại (tên giải không còn bị bẻ dòng từng chữ). Bố cục TV / desktop giữ nguyên.
