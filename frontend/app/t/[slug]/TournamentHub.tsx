@@ -15,9 +15,7 @@ import type { Bracket, Match, StandingRow, Tournament } from "../../lib/types";
 import { MatchCard, StandingsTables } from "../../components/MatchViews";
 import { findPeople, findPerson, hasDiacritics, involves, makeMatcher, peopleOf, type Person } from "../../lib/playerSearch";
 import type { BracketView } from "../../components/BracketExplorer";
-import {
-  AllMatchesTable, CourtView, ScheduleViewToggle, SCHEDULE_VIEWS, TimeView, dayKey, dayLabel, type ScheduleView,
-} from "../../components/ScheduleViews";
+import { CourtView, dayKey, dayLabel } from "../../components/ScheduleViews";
 import { CardSkeleton, EmptyState, PageHeader, textInputClass } from "../../components/ui";
 
 const BracketExplorer = dynamic(() => import("../../components/BracketExplorer").then((m) => m.BracketExplorer), { loading: () => <CardSkeleton rows={3} /> });
@@ -47,7 +45,7 @@ const clock = new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", h
  *     (cùng một khung ở cả hai tab). Xoá ô tìm (nút ✕ hoặc xoá hết chữ) → về lại lịch / bảng chung ngay.
  * Tìm nhanh: dữ liệu để tìm (cả lịch + BXH) tải sẵn khi chạm vào ô tìm; URL đổi bằng history.replaceState (không gọi máy chủ
  * Next mỗi lần gõ / bấm như router.replace) nên chọn tên là hiện hồ sơ ngay.
- * Bộ lọc nằm trên URL: ?cat=MS (mọi tab) · ?q=tên gõ · ?p=VĐV đã chọn · ?view=time|court|table&day=&court= (lịch)
+ * Bộ lọc nằm trên URL: ?cat=MS (mọi tab) · ?q=tên gõ · ?p=VĐV đã chọn · ?day= (lịch, luôn xem theo sân)
  * · ?view=tree|table (loại trực tiếp).
  */
 export function TournamentHub({ tab }: { tab: HubTab }) {
@@ -56,10 +54,8 @@ export function TournamentHub({ tab }: { tab: HubTab }) {
   const search = useSearchParams();
   const catCode = search.get("cat") ?? "";
   const viewParam = search.get("view");
-  const scheduleView = (SCHEDULE_VIEWS.find((v) => v.id === viewParam)?.id ?? "time") as ScheduleView;
   const bracketView: BracketView = viewParam === "table" ? "table" : "tree";
   const day = search.get("day") ?? "";
-  const court = search.get("court") ?? "";
   const qParam = search.get("q") ?? "";
   const pickKey = search.get("p") ?? "";
 
@@ -153,7 +149,7 @@ export function TournamentHub({ tab }: { tab: HubTab }) {
   const mode: "browse" | "picking" | "picked" = pickKey ? "picked" : hit ? "picking" : "browse";
   const mine = useMemo(() => (picked ? involves([picked]) : null), [picked]);
   const inCat = (m: Match) => !cat || m.category.id === cat.id;
-  const shown = all.filter((m) => inCat(m) && (!day || (m.scheduledAt && dayKey(m.scheduledAt) === day)) && (!court || String(m.court) === court));
+  const shown = all.filter((m) => inCat(m) && (!day || (m.scheduledAt && dayKey(m.scheduledAt) === day)));
   const live = all.filter((m) => m.status === "live" && inCat(m));
   const rowHit = picked ? (r: StandingRow) => peopleOf(r).some((pl) => pl.key === picked.key) : undefined;
   // Đã chọn VĐV: chỉ giữ bảng có người đó (mọi nội dung); xem chung: theo nội dung đang chọn.
@@ -295,7 +291,6 @@ export function TournamentHub({ tab }: { tab: HubTab }) {
             </section>
           )}
 
-          {tab === "schedule" && <ScheduleViewToggle view={scheduleView} onChange={(v) => setParam("view", v === "time" ? "" : v)} />}
           {tab === "bracket" && <BracketViewToggle view={bracketView} onChange={(v) => setParam("view", v === "tree" ? "" : v)} />}
 
           <div className="flex flex-wrap items-end gap-3">
@@ -317,15 +312,6 @@ export function TournamentHub({ tab }: { tab: HubTab }) {
                     </select>
                   </label>
                 )}
-                {scheduleView !== "court" && (
-                  <label className="atlas-muted flex items-center gap-2 text-sm font-bold">
-                    Sân
-                    <select value={court} onChange={(e) => setParam("court", e.target.value)} className={`${textInputClass} w-auto cursor-pointer`}>
-                      <option value="">Tất cả</option>
-                      {Array.from({ length: Math.max(t.data.courts, ...all.map((m) => m.court ?? 0)) }, (_, i) => <option key={i + 1} value={i + 1}>Sân {i + 1}</option>)}
-                    </select>
-                  </label>
-                )}
               </div>
             )}
           </div>
@@ -344,9 +330,7 @@ export function TournamentHub({ tab }: { tab: HubTab }) {
 
       {mode === "browse" && tab === "schedule" && (!matches.data ? <CardSkeleton rows={4} /> : (
         <section aria-label="Trận đấu">
-          {scheduleView === "time" && <TimeView matches={shown} eta={eta} />}
-          {scheduleView === "court" && <CourtView matches={shown} courts={t.data.courts} eta={eta} />}
-          {scheduleView === "table" && <AllMatchesTable matches={shown} eta={eta} />}
+          <CourtView matches={shown} courts={t.data.courts} eta={eta} />
         </section>
       ))}
 

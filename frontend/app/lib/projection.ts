@@ -29,6 +29,21 @@ const keysOf = (s: Side | null): string[] =>
   (s?.players?.length ? s.players.map((p) => p.athleteId ?? `n:${p.name.trim().toLowerCase()}`) : s ? [`e:${s.id}`] : []);
 const peopleOf = (m: Match) => [...keysOf(m.a), ...keysOf(m.b)];
 
+/** Định dạng thời lượng đã trôi qua từ `iso` ("12′", >= 60′ → "2g15′" / "2g", >= 24g → "6 ngày"). */
+export function since(iso: string | null, now: number): string {
+  if (!iso) return "";
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return "";
+  const mins = Math.max(0, Math.floor((now - t) / MIN));
+  if (mins < 60) return `${mins}′`;
+  if (mins < 24 * 60) {
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return m ? `${h}g${m}′` : `${h}g`;
+  }
+  return `${Math.floor(mins / (24 * 60))} ngày`;
+}
+
 /** Trận đang chiếm sân (đang đánh hoặc đã gọi, chưa xong). */
 export const isOnCourt = (m: Match) => m.status === "live" || ((m.status === "pending" || m.status === "scheduled") && Boolean(m.calledAt));
 
