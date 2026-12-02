@@ -588,7 +588,10 @@ function standingsOfGroup(g, members, matches) {
     entryId: e.id, rank: null, played: 0, won: 0, lost: 0, gamesFor: 0, gamesAgainst: 0, pointsFor: 0, pointsAgainst: 0, pointDiff: 0,
     name: entryLabel(e), club: e.club ?? '', disqualified: true, dqReason: e.dq_reason, players: entryPlayers(e),
   }));
-  return { groupId: g.id, name: g.name, complete: finished.length === ms.length, standings: [...rows, ...dq] };
+  // Bảng còn < 2 đội thi đấu (đội kia bị truất quyền) không có trận nào để đánh: không coi là "đã xong",
+  // nhưng đội còn lại vẫn đứng đầu bảng và đi tiếp (thắng W.O.) — `solo` cho phép tạo nhánh dù bảng chưa "xong".
+  const solo = active.length < 2;
+  return { groupId: g.id, name: g.name, complete: !solo && finished.length === ms.length, solo, standings: [...rows, ...dq] };
 }
 
 /**
@@ -705,7 +708,7 @@ async function generateKnockout(pool, viewer, categoryId, opts = {}) {
     if (cat.format === 'knockout') return drawKnockout(c, viewer, cat, { pairs: opts.pairs });
     if (cat.stage !== 'groups') throw conflict('WRONG_STAGE', 'Chỉ tạo nhánh khi đang ở vòng bảng');
     const standings = await groupStandings(c, categoryId);
-    const pending = standings.filter((g) => !g.complete).map((g) => g.name);
+    const pending = standings.filter((g) => !g.complete && !g.solo).map((g) => g.name);
     if (pending.length) throw conflict('GROUPS_NOT_FINISHED', `Bảng ${pending.join(', ')} chưa đánh xong`);
     let bracket;
     /** @type {number} */ let qualifiers;

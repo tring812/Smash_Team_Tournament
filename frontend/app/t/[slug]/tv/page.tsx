@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Maximize, Megaphone } from "lucide-react";
 import { api, fmtTime } from "../../../lib/api";
 import { usePoll } from "../../../lib/usePoll";
@@ -14,6 +14,56 @@ import { shortTeamName } from "../../../lib/playerSearch";
 
 const clockFmt = new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit" });
 const fmtClock = (ms: number) => clockFmt.format(new Date(ms));
+
+/** Điện thoại: mỗi tab 4 sân. */
+const COURTS_PER_TAB = 4;
+const UPCOMING_TAB = "tv-tab-next";
+
+/**
+ * Điện thoại (< 768px): thanh tab dính đầu trang, mỗi tab là một đoạn của trang (Sân 1–4, Sân 5–8…, Trận tiếp theo).
+ * Lướt dọc tự dừng ở đầu từng đoạn (scroll-snap, xem atlas.css) và tab đang xem sáng theo vị trí cuộn; bấm tab để nhảy tới.
+ * Tab là vị trí cuộn của trang nên dữ liệu trực tiếp cập nhật không làm mất tab đang xem.
+ */
+function useScrollTabs(ids: string[]) {
+  const barRef = useRef<HTMLElement>(null);
+  const [active, setActive] = useState(0);
+  // Bấm tab → cuộn mượt qua các tab giữa: khoá cập nhật theo cuộn một lúc để thanh tab không nhấp nháy.
+  const lockUntil = useRef(0);
+  const key = ids.join("|");
+  useEffect(() => {
+    const list = key ? key.split("|") : [];
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const bar = barRef.current;
+      if (!bar || bar.offsetParent === null || Date.now() < lockUntil.current) return; // desktop: thanh tab ẩn
+      const edge = bar.getBoundingClientRect().bottom + 24;
+      const atEnd = window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+      let i = 0;
+      list.forEach((id, k) => { const el = document.getElementById(id); if (el && el.getBoundingClientRect().top <= edge) i = k; });
+      setActive(atEnd ? list.length - 1 : i);
+    };
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => { window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); cancelAnimationFrame(raf); };
+  }, [key]);
+  // Tab đang xem luôn nằm trong khung thanh tab (khi giải nhiều sân, thanh tab cuộn ngang).
+  useEffect(() => {
+    const bar = barRef.current, btn = bar?.querySelector<HTMLElement>(`[data-tab="${active}"]`);
+    if (bar && btn && (btn.offsetLeft < bar.scrollLeft || btn.offsetLeft + btn.offsetWidth > bar.scrollLeft + bar.clientWidth)) {
+      bar.scrollTo({ left: btn.offsetLeft - 16 });
+    }
+  }, [active]);
+  const go = useCallback((i: number) => {
+    setActive(i);
+    lockUntil.current = Date.now() + 700;
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.getElementById(key.split("|")[i] ?? "")?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+  }, [key]);
+  return { barRef, active, go };
+}
 
 /**
  * MÀN HÌNH CHIẾU TẠI NHÀ THI ĐẤU (TV / máy chiếu) — công khai, không cần đăng nhập.
@@ -51,13 +101,28 @@ export default function TvPage() {
   const late = (m: Match) => { const d = proj.get(m.id)?.delay ?? 0; return d >= LATE_MINUTES ? d : 0; };
   const when = (m: Match) => { const p = proj.get(m.id); return p ? fmtClock(p.start) : m.scheduledAt ? fmtTime(m.scheduledAt) : "—"; };
 
+  // Điện thoại: chia sân thành nhóm 4 sân (số sân theo giải, không cố định), cộng một tab "Trận tiếp theo".
+  const groups = useMemo(() => {
+    const out: (typeof courts)[] = [];
+    for (let i = 0; i < courts.length; i += COURTS_PER_TAB) out.push(courts.slice(i, i + COURTS_PER_TAB));
+    return out;
+  }, [courts]);
+  const tabs = [
+    ...groups.map((g, i) => {
+      const a = g[0]?.court, b = g[g.length - 1]?.court;
+      return { id: `tv-tab-${i}`, label: a === b ? `Sân ${a}` : `Sân ${a}–${b}` };
+    }),
+    { id: UPCOMING_TAB, label: "Trận tiếp theo" },
+  ];
+  const { barRef, active, go } = useScrollTabs(tabs.map((x) => x.id));
+
   if (t.error) return <main id="main" className="atlas-screen theme-fixed grid min-h-dvh place-items-center p-6 text-xl"><p role="alert">{t.error}</p></main>;
   const cols = courts.length <= 2 ? "lg:grid-cols-2" : courts.length <= 4 ? "lg:grid-cols-2" : courts.length <= 6 ? "lg:grid-cols-3" : "lg:grid-cols-4";
 
   return (
     <div className="atlas-screen theme-fixed min-h-dvh" style={{ colorScheme: "dark" }}>
-      <header className="atlas-band flex flex-wrap items-center justify-between gap-4 rounded-b-2xl border-b border-white/15 px-6 py-4">
-        <div className="min-w-0 flex-1"><p className="atlas-tag mb-2">Smash Team · Màn hình thi đấu</p><h1 className="atlas-display-title">{t.data?.name ?? "…"}</h1></div>
+      <header className="atlas-band max-md:snap-start flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-b-2xl border-b border-white/15 px-4 py-3 md:gap-4 md:px-6 md:py-4">
+        <div className="min-w-0 flex-1 max-md:basis-full"><p className="atlas-tag mb-2">Smash Team · Màn hình thi đấu</p><h1 className="atlas-display-title">{t.data?.name ?? "…"}</h1></div>
         <div className="flex flex-wrap items-center gap-4">
           <span className={`flex items-center gap-2 text-sm font-semibold ${live ? "text-emerald-400" : "text-neutral-400"}`}>
             <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${live ? "animate-pulse bg-emerald-400" : "bg-neutral-500"}`} />
@@ -71,18 +136,32 @@ export default function TvPage() {
         </div>
       </header>
 
-      <main id="main" className={`grid gap-4 p-4 sm:grid-cols-2 ${cols}`} aria-live="polite">
-        {courts.map(({ court, m, next }) => {
+      {/* Thanh tab — chỉ trên điện thoại; desktop / TV giữ nguyên bố cục lưới. */}
+      <nav ref={barRef} aria-label="Chuyển nhanh giữa các sân"
+        className="tv-tabbar sticky top-0 z-20 flex gap-2 overflow-x-auto border-b border-white/10 px-4 py-2.5 md:hidden"
+        style={{ background: "var(--atlas-bg)", scrollbarWidth: "none" }}>
+        {tabs.map((x, i) => (
+          <button key={x.id} type="button" data-tab={i} onClick={() => go(i)} aria-current={active === i ? "true" : undefined}
+            className={`min-h-11 shrink-0 cursor-pointer rounded-full px-4 text-sm font-bold transition-colors ${active === i ? "bg-white text-black" : "bg-white/10 text-neutral-200 hover:bg-white/20"}`}>
+            {x.label}
+          </button>
+        ))}
+      </nav>
+
+      <main id="main" className={`tv-snap grid gap-4 p-4 md:grid-cols-2 ${cols}`} aria-live="polite">
+        {groups.map((g, gi) => (
+          <div key={gi} id={`tv-tab-${gi}`} className="tv-tab grid gap-3 sm:grid-cols-2 md:contents">
+            {g.map(({ court, m, next }) => {
           const called = Boolean(m && m.status !== "live");
           const last = m?.games[m.games.length - 1];
           return (
             <section key={court} aria-label={`Sân ${court}`}
-              className={`flex min-h-56 min-w-0 flex-col rounded-xl border-2 border-t-4 p-5 ${!m ? "border-white/10 bg-white/[0.03]" : called ? "border-amber-400 bg-amber-400/10" : "border-red-500 bg-red-600/10"}`}>
-              <div className="mb-3 flex items-center justify-between">
-                <h2 className="headline text-4xl">Sân {court}</h2>
+              className={`flex min-w-0 flex-col rounded-xl border-2 border-t-4 p-4 md:min-h-56 md:p-5 ${!m ? "border-white/10 bg-white/[0.03]" : called ? "border-amber-400 bg-amber-400/10" : "border-red-500 bg-red-600/10"}`}>
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h2 className="headline text-3xl md:text-4xl">Sân {court}</h2>
                 {m && (called
-                  ? <span className="flex animate-pulse items-center gap-2 rounded-full bg-amber-400 px-4 py-1.5 text-lg font-black text-black"><Megaphone className="h-5 w-5" aria-hidden />MỜI RA SÂN</span>
-                  : <span className="rounded-full bg-red-600 px-4 py-1.5 text-lg font-black">ĐANG ĐÁNH{proj.get(m.id)?.overrun ? ` · QUÁ GIỜ +${proj.get(m.id)?.overrun}′` : ""}</span>)}
+                  ? <span className="flex animate-pulse items-center gap-2 rounded-full bg-amber-400 px-3 py-1 text-base font-black text-black md:px-4 md:py-1.5 md:text-lg"><Megaphone className="h-5 w-5" aria-hidden />MỜI RA SÂN</span>
+                  : <span className="rounded-full bg-red-600 px-3 py-1 text-center text-base font-black md:px-4 md:py-1.5 md:text-lg">ĐANG ĐÁNH{proj.get(m.id)?.overrun ? ` · QUÁ GIỜ +${proj.get(m.id)?.overrun}′` : ""}</span>)}
               </div>
               {!m ? <p className="mt-auto text-2xl text-neutral-400">Sân trống</p> : (
                 <>
@@ -113,12 +192,17 @@ export default function TvPage() {
               )}
             </section>
           );
-        })}
+            })}
+          </div>
+        ))}
       </main>
 
-      {upcoming.length > 0 && (
-        <footer className="rounded-t-2xl border-t border-white/10 px-6 py-4">
-          <h2 className="mb-2 text-sm font-bold uppercase tracking-widest text-neutral-400">Trận sắp tới</h2>
+      {/* Điện thoại: tab "Trận tiếp theo" (luôn có, kể cả khi trống). Desktop: dải dưới như cũ, ẩn khi không có trận. */}
+      <footer id={UPCOMING_TAB} className={`tv-tab rounded-t-2xl border-t border-white/10 px-4 py-4 max-md:min-h-[calc(100dvh-4rem)] md:px-6 ${upcoming.length ? "" : "md:hidden"}`}>
+        <h2 className="mb-2 text-sm font-bold uppercase tracking-widest text-neutral-400">
+          <span className="md:hidden">Trận tiếp theo · giờ dự kiến</span><span className="hidden md:inline">Trận sắp tới</span>
+        </h2>
+        {upcoming.length === 0 ? <p className="text-lg text-neutral-400">Chưa có trận nào đang chờ.</p> : (
           <ol className="grid gap-x-8 gap-y-2 text-lg md:grid-cols-2">
             {upcoming.map((m) => (
               <li key={m.id} className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5 text-sm sm:text-lg">
@@ -134,8 +218,8 @@ export default function TvPage() {
               </li>
             ))}
           </ol>
-        </footer>
-      )}
+        )}
+      </footer>
     </div>
   );
 }

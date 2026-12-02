@@ -152,12 +152,21 @@ export function Select({ label, children, ...p }: SelectHTMLAttributes<HTMLSelec
   );
 }
 
-export function Notice({ kind, children }: { kind: "error" | "ok"; children: ReactNode }) {
+/** Có onClose: hiện nút đóng (dùng cho thông báo tạm, đi cùng useFlash để tự tắt). */
+export function Notice({ kind, children, onClose }: { kind: "error" | "ok"; children: ReactNode; onClose?: () => void }) {
+  const tone = kind === "error" ? "border-red-200 bg-red-50 text-red-700" : "border-emerald-200 bg-emerald-50 text-emerald-800";
+  if (!onClose) {
+    return <p role={kind === "error" ? "alert" : "status"} className={`rounded-2xl border px-4 py-3 text-sm font-medium ${tone}`}>{children}</p>;
+  }
   return (
-    <p role={kind === "error" ? "alert" : "status"}
-      className={`rounded-2xl border px-4 py-3 text-sm font-medium ${kind === "error" ? "border-red-200 bg-red-50 text-red-700" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`}>
-      {children}
-    </p>
+    <div role={kind === "error" ? "alert" : "status"}
+      className={`flex items-start gap-2 rounded-2xl border py-1 pl-4 pr-1 text-sm font-medium ${tone}`}>
+      <p className="flex-1 py-2">{children}</p>
+      <button type="button" onClick={onClose} aria-label="Đóng thông báo"
+        className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full opacity-70 transition hover:bg-black/5 hover:opacity-100">
+        <X className="h-4 w-4" aria-hidden />
+      </button>
+    </div>
   );
 }
 
