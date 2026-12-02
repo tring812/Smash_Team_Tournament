@@ -26,6 +26,7 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
 - **Biến `DEBUG_CLIENT_IP=1` (backend, tạm thời, mặc định tắt)**: ghi IP người dùng (`client_ip`), chuỗi `X-Forwarded-For` và IP kết nối vào log mỗi request, để kiểm tra `TRUST_PROXY` có đúng số proxy (Vercel → Render) không — nếu sai, giới hạn đăng nhập và số kết nối trực tiếp đang tính chung cho mọi người. Tắt lại sau khi kiểm tra.
 
 ### Removed
+- **Kiểu xem lịch *Theo giờ* và *Dạng bảng*** (tab Lịch thi đấu): lịch chỉ còn lưới **Theo sân** (cột = sân, hàng = khung giờ), bỏ luôn bộ chọn kiểu xem và bộ lọc *Sân*. Link cũ có `?view=time|table` hoặc `?court=` vẫn mở được, hiện lưới theo sân.
 - **Xếp lịch tự động** (hai thẻ *Vòng bảng* / *Loại trực tiếp* và `POST /tournaments/:id/schedule`): thay bằng lưới lịch sân, BTC tự xếp từng trận. Thẻ *Xếp tay từng trận* (bản trước) cũng được thay bằng lưới.
 
 ### Added
