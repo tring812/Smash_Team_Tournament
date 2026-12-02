@@ -10,7 +10,7 @@ Module._extensions['.ts'] = (mod, filename) => {
   const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } });
   mod._compile(outputText, filename);
 };
-const { projectSchedule } = load('../app/lib/projection.ts');
+const { projectSchedule, since } = load('../app/lib/projection.ts');
 
 const MIN = 60_000;
 const T0 = Date.parse('2026-12-05T01:00:00.000Z'); // 08:00 giờ VN
@@ -67,4 +67,14 @@ test('trận chưa có giờ / sân không được dự kiến; thời lượng
   const p = projectSchedule([loose, noMinutes], T0, 30);
   assert.equal(p.has(loose.id), false);
   assert.equal(p.get(noMinutes.id).end, T0 + 30 * MIN);
+});
+
+test('since định dạng gọn phút / giờ / ngày', () => {
+  assert.equal(since(null, T0), '');
+  assert.equal(since('invalid', T0), '');
+  assert.equal(since(iso(10), T0), '0′');
+  assert.equal(since(iso(0), T0 + 45 * MIN), '45′');
+  assert.equal(since(iso(0), T0 + 120 * MIN), '2g');
+  assert.equal(since(iso(0), T0 + 135 * MIN), '2g15′');
+  assert.equal(since(iso(0), T0 + 9826 * MIN), '6 ngày');
 });
