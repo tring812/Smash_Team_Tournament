@@ -133,7 +133,10 @@ describe('Hồ sơ VĐV & bảng có sẵn (PGlite)', { skip: hasPglite ? false 
     const ids = added.map((e) => e.id);
     await rejectsWith(svc.drawGroups(pool, ADMIN, ws.id, { manual: [{ name: 'A', entryIds: ids.slice(0, 2) }, { name: 'B', entryIds: ids.slice(2, 4) }] }), 422, null, /chưa được xếp/);
     await rejectsWith(svc.drawGroups(pool, ADMIN, ws.id, { manual: [{ name: 'A', entryIds: ids.slice(0, 3) }, { name: 'B', entryIds: ids.slice(2) }] }), 422, null, /2 bảng/);
-    await rejectsWith(svc.drawGroups(pool, ADMIN, ws.id, { manual: [{ name: 'A', entryIds: ids.slice(0, 4) }, { name: 'B', entryIds: ids.slice(4) }] }), 422, null, /ít nhất 2/);
+    await rejectsWith(svc.drawGroups(pool, ADMIN, ws.id, { manual: [{ name: 'A', entryIds: ids }, { name: 'B', entryIds: [] }] }), 422, null, /chưa có đội/);
+    const onePerGroup = await svc.drawGroups(pool, ADMIN, ws.id, { manual: [{ name: 'A', entryIds: ids.slice(0, 4) }, { name: 'B', entryIds: ids.slice(4) }] });
+    assert.deepEqual(onePerGroup.groups, [{ name: 'A', size: 4 }, { name: 'B', size: 1 }]);
+    assert.equal(onePerGroup.matchCount, 6);
     const r = await svc.drawGroups(pool, ADMIN, ws.id, { manual: [{ name: 'Bảng A', entryIds: ids.slice(0, 3) }, { name: 'bảng b', entryIds: ids.slice(3) }] });
     assert.deepEqual(r.groups, [{ name: 'A', size: 3 }, { name: 'B', size: 2 }]);
     assert.equal(r.matchCount, 3 + 1);
