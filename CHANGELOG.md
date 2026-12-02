@@ -23,6 +23,7 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
 - **Sửa kết quả đã chốt có lý do** trong Trận đấu & trọng tài: BTC sửa tỉ số hoặc kết quả W.O. mà không mở lại trận hay chiếm sân. Nhật ký giữ kết quả trước, sau và người sửa. Thêm `PUT /matches/:id/result` và migration `013_score_correction.sql`.
 - **Sửa cặp đấu nội dung loại trực tiếp sau khi bốc thăm**: nội dung *Loại trực tiếp, không chia bảng* đã có nhánh giờ có nút **Sửa cặp đấu** cạnh *Bốc thăm lại* — mở sơ đồ nhánh với các cặp vòng đầu hiện tại, BTC đổi chỗ vài đội rồi **Lưu nhánh** (thay nhánh cũ, lịch đã xếp của nhánh bị xoá) thay vì phải bốc ngẫu nhiên lại. Chỉ khi chưa trận nào của nhánh có điểm hoặc được gọi vào sân. Dùng lại `POST /categories/:id/knockout { pairs }`, không đổi API.
 - **Truất quyền theo VĐV** trong trang Vận động viên: BTC chọn một nội dung hoặc toàn giải, xem các đội bị ảnh hưởng và ghi lý do riêng trong nhật ký. Thêm `POST /athletes/:id/disqualify`.
+- **Biến `DEBUG_CLIENT_IP=1` (backend, tạm thời, mặc định tắt)**: ghi IP người dùng (`client_ip`), chuỗi `X-Forwarded-For` và IP kết nối vào log mỗi request, để kiểm tra `TRUST_PROXY` có đúng số proxy (Vercel → Render) không — nếu sai, giới hạn đăng nhập và số kết nối trực tiếp đang tính chung cho mọi người. Tắt lại sau khi kiểm tra.
 
 ### Removed
 - **Xếp lịch tự động** (hai thẻ *Vòng bảng* / *Loại trực tiếp* và `POST /tournaments/:id/schedule`): thay bằng lưới lịch sân, BTC tự xếp từng trận. Thẻ *Xếp tay từng trận* (bản trước) cũng được thay bằng lưới.
