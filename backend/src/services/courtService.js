@@ -14,7 +14,7 @@ const { notFound, conflict, unprocessable } = require('../errors');
 const {
   withTx, requireOrganizer, logEvent, participantKey, FINAL_STATUSES, assertTournamentOpen,
 } = require('./tournamentService');
-const { presentMatch, MATCH_SELECT, requireStaffName, runQueries, CLEAR_NO_SHOW } = require('./shared');
+const { presentMatch, MATCH_SELECT, requireStaffName, runQueries, CLEAR_NO_SHOW, occupyingSql, isOccupying } = require('./shared');
 
 /** @typedef {import('./tournamentService').Pool} Pool */
 /** @typedef {import('./tournamentService').Queryable} Queryable */
@@ -23,7 +23,7 @@ const { presentMatch, MATCH_SELECT, requireStaffName, runQueries, CLEAR_NO_SHOW 
 const REST_MINUTES = 10;
 
 /** Trận đang chiếm sân/VĐV (SQL, alias m). */
-const OCCUPYING = `(m.status = 'live' OR (m.called_at IS NOT NULL AND m.status IN ('pending', 'scheduled')))`;
+const OCCUPYING = occupyingSql('m.');
 
 /** Cột người chơi để tính khoá VĐV (chống 1 người ở 2 sân). */
 const PLAYER_COLS = `ea.player1_athlete_id AS a1a, ea.player1_user_id AS a1u, ea.player1_name AS a1n,
@@ -38,7 +38,6 @@ function playersOf(r) {
     .map(([a, u, n]) => ({ key: /** @type {string} */ (participantKey(a, u, n)), name: n }));
 }
 
-const isOccupying = (r) => r.status === 'live' || (r.called_at && ['pending', 'scheduled'].includes(r.status));
 
 /** Trọng tài hiệu lực của trận (SQL, alias m): gán riêng, không thì trọng tài sân. */
 const EFFECTIVE_REF = `CASE WHEN m.no_referee THEN NULL ELSE COALESCE(m.referee_user_id,

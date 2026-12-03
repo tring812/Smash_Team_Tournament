@@ -11,7 +11,7 @@ const { effectiveRules } = require('../domain/roundRules');
 const { notFound, forbidden, conflict, unprocessable } = require('../errors');
 const rallies = require('./rallyStore');
 const { withTx, roleIn, requireOrganizer, logEvent, groupStandings, FINAL_STATUSES, assertTournamentOpen, logAutoOngoing } = require('./tournamentService');
-const { loadCategory, requireStaffName, matchSelectFrom, MATCH_SELECT, presentMatch, CLEAR_NO_SHOW } = require('./shared');
+const { loadCategory, requireStaffName, matchSelectFrom, MATCH_SELECT, presentMatch, CLEAR_NO_SHOW, isOccupying } = require('./shared');
 const courts = require('./courtService');
 
 /** @typedef {import('./tournamentService').Pool} Pool */
@@ -451,7 +451,7 @@ async function assignReferee(pool, viewer, matchId, refereeUserId, { none = fals
     if (m.status === 'live' && changesScorer && !force) {
       throw conflict('REFEREE_LOCKED', 'Trận đang đánh — xác nhận để đổi người chấm giữa trận');
     }
-    const live = m.status === 'live' || (m.called_at && ['pending', 'scheduled'].includes(m.status));
+    const live = isOccupying(m);
     const clash = await courts.findRefereeClash(c, m, refereeUserId, { live });
     if (clash) throw conflict(clash.code, clash.message);
     const { rows } = await c.query(

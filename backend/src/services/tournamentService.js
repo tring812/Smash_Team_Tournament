@@ -21,7 +21,7 @@ const { computeStandings } = require('../domain/standings');
 const { effectiveRules } = require('../domain/roundRules');
 const { selectGroupSeeds, buildBracket, bracketFromPairs } = require('../domain/bracket');
 const { notFound, forbidden, conflict, unprocessable } = require('../errors');
-const { STARTED_SQL, CALLED_SQL, runQueries, insertRoundRobin, entryPlayers, entryCode, loadCategory, clearStaffAssignments } = require('./shared');
+const { STARTED_SQL, CALLED_SQL, runQueries, insertRoundRobin, entryPlayers, entryCode, loadCategory, clearStaffAssignments, occupyingSql } = require('./shared');
 
 /**
  * Bốc lại / đổi bảng xoá trận rồi tạo lại → chặn nếu còn trận đã gọi vào sân (không thì "Mời ra sân" biến mất
@@ -179,7 +179,7 @@ async function assertStatusChange(c, tid, from, to) {
   if (to === 'completed') {
     const { rows } = await c.query(
       `SELECT court FROM matches
-        WHERE tournament_id = $1 AND (status = 'live' OR (called_at IS NOT NULL AND status IN ('pending', 'scheduled')))
+        WHERE tournament_id = $1 AND ${occupyingSql()}
         ORDER BY court NULLS LAST`, [tid],
     );
     if (rows.length) {
@@ -217,7 +217,7 @@ async function updateTournament(pool, viewer, tid, patch) {
       const { rows: active } = await c.query(
         `SELECT court FROM matches
           WHERE tournament_id = $1 AND court > $2
-            AND (status = 'live' OR (called_at IS NOT NULL AND status IN ('pending', 'scheduled')))
+            AND ${occupyingSql()}
           ORDER BY court DESC LIMIT 1`,
         [tid, patch.courts],
       );
