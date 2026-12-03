@@ -30,3 +30,7 @@ test("không dùng text-slate-200 / 300 (giao diện tối: gần trùng màu n�
 test("ô nhập trên điện thoại tối thiểu 16px (iPhone không tự phóng to)", () => {
   assert.match(readFileSync(join(root, "globals.css"), "utf8"), /\(pointer: coarse\) \{\s*:is\(input[^{]*select, textarea\) \{ font-size: max\(16px, 1em\); \}/);
 });
+
+test("khung cuộn là khối chứa của phần tử absolute bên trong (sr-only không nới vùng bố cục điện thoại)", () => {
+  assert.match(readFileSync(join(root, "globals.css"), "utf8"), /@layer base \{\s*:where\(\.overflow-auto, \.overflow-x-auto[^)]*\) \{ position: relative; \}/);
+});

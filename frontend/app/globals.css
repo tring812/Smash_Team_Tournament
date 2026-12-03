@@ -68,6 +68,13 @@
   color-scheme: dark;
 }
 
+/* Khung cuộn phải là khối chứa của phần tử absolute bên trong (vd nhãn sr-only trong thẻ trận): nếu không, chúng định vị
+   theo tổ tiên ngoài khung, thoát khỏi vùng cuộn và nới vùng bố cục của điện thoại (iPhone / Android thu nhỏ cả trang).
+   Đặt trong @layer base để các lớp sticky / absolute / fixed của Tailwind vẫn thắng. */
+@layer base {
+  :where(.overflow-auto, .overflow-x-auto, .overflow-y-auto, .overflow-scroll, .overflow-x-scroll) { position: relative; }
+}
+
 /* iOS Safari: phần tử tràn ngang làm rộng tài liệu ở <html> rồi thu nhỏ cả trang. Đặt ở html (áp lên viewport,
    không phá position: sticky như khi đặt hidden ở body); hidden là dự phòng cho Safari < 16 chưa có clip. */
 html { overflow-x: hidden; overflow-x: clip; }
