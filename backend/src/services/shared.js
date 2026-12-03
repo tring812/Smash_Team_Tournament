@@ -18,6 +18,10 @@ const STARTED_SQL = `(status IN ('live', 'finished', 'walkover') OR games <> '[]
 
 /** Trận đã gọi vào sân nhưng chưa có điểm ("Mời ra sân") — chưa "bắt đầu" nhưng đang chiếm sân / VĐV. */
 const CALLED_SQL = `(called_at IS NOT NULL AND status IN ('pending', 'scheduled'))`;
+/** Trận đang chiếm sân (đang đánh, hoặc đã gọi mà chưa bắt đầu). `alias`: tiền tố bảng, vd 'm.'. */
+const occupyingSql = (alias = '') => `(${alias}status = 'live' OR (${alias}called_at IS NOT NULL AND ${alias}status IN ('pending', 'scheduled')))`;
+/** Bản JS của occupyingSql cho một dòng matches. @param {{ status: string, called_at?: unknown }} r */
+const isOccupying = (r) => r.status === 'live' || Boolean(r.called_at && ['pending', 'scheduled'].includes(r.status));
 /** Xoá cờ "VĐV chưa vào sân" (SET …) khi trận bắt đầu / có điểm / có kết quả / bị rút về / được gọi lại. */
 const CLEAR_NO_SHOW = 'no_show_side = NULL, no_show_reported_at = NULL';
 
@@ -213,6 +217,6 @@ function presentMatch(r) {
 }
 
 module.exports = {
-  STARTED_SQL, CALLED_SQL, CLEAR_NO_SHOW, DISQUALIFIABLE_ENTRY_SQL, runQueries, insertRoundRobin, playersOfEntry, entryPlayers, entryCode,
+  STARTED_SQL, CALLED_SQL, occupyingSql, isOccupying, CLEAR_NO_SHOW, DISQUALIFIABLE_ENTRY_SQL, runQueries, insertRoundRobin, playersOfEntry, entryPlayers, entryCode,
   loadCategory, pruneAthletes, clearStaffAssignments, requireStaffName, matchSelectFrom, MATCH_SELECT, presentMatch,
 };
