@@ -56,7 +56,7 @@ export default function AthletesPage() {
         <Notice kind="error">{missing} VĐV chưa có MSSV hoặc SĐT — nếu có người trùng tên, hệ thống không phân biệt được. Bấm biểu tượng bút để bổ sung.</Notice>
       )}
 
-      <Card title={`Danh sách (${list.data?.length ?? 0})`}
+      <Card title={`Danh sách (${list.data?.length ?? 0})`} hint="Sửa thông tin hoặc truất quyền VĐV; MSSV / SĐT chỉ BTC thấy."
         actions={
           <div className="relative w-full sm:w-72">
             <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />

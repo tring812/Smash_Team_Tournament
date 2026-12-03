@@ -105,7 +105,7 @@ export default function StaffPage() {
           shown={shownRefs.length + shownOrganizers.length} total={refs.length + organizers.length} />
       )}
 
-      <Card title={`Tài khoản trọng tài (${refs.length})`}
+      <Card title={`Tài khoản trọng tài (${refs.length})`} hint="Tạo tài khoản rồi gửi tên đăng nhập + mật khẩu cho trọng tài; khoá khi hết giải."
         actions={<Button variant="primary" disabled={busy}
           onClick={() => open({ kind: "create", fullName: "", username: "", usernameTouched: false, password: tempPassword() })}>
           <UserPlus className="h-4 w-4" aria-hidden />Tạo tài khoản trọng tài
@@ -160,7 +160,7 @@ export default function StaffPage() {
       </Card>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="Thêm tài khoản có sẵn">
+        <Card title="Thêm tài khoản có sẵn" hint="Tìm người đã có tài khoản, rồi thêm làm trọng tài hoặc BTC của giải.">
           <form className="flex gap-2" role="search"
             onSubmit={async (e) => {
               e.preventDefault();
@@ -190,7 +190,7 @@ export default function StaffPage() {
           ))}
         </Card>
 
-        <Card title={`Ban tổ chức (${organizers.length})`}>
+        <Card title={`Ban tổ chức (${organizers.length})`} hint="Người được quản lý giải này; gỡ không xoá tài khoản.">
           {!organizers.length ? <EmptyState icon={<ShieldCheck className="w-10 h-10" />} title="Chưa có ai" /> : !shownOrganizers.length ? (
             <p className="py-3 text-sm text-slate-500">Không có BTC khớp từ khoá.</p>
           ) : (

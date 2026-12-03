@@ -46,7 +46,7 @@ export function TournamentInfoCard({ matches }: { matches: Match[] | null }) {
   }
 
   return (
-    <Card title="Thông tin giải">
+    <Card title="Thông tin giải" hint="Sửa tên, đường dẫn, giờ khai mạc, số sân; đổi số sân / phút mỗi trận nên xếp lại lịch.">
       <form onSubmit={save} className="grid gap-4">
         <Field label="Tên giải" required minLength={3} maxLength={200} value={form.name} onChange={set("name")} />
         <Field label="Đường dẫn (slug)" required pattern="[a-z0-9]+(-[a-z0-9]+)*" maxLength={80} value={form.slug} onChange={set("slug")}
