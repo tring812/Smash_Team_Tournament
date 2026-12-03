@@ -58,6 +58,7 @@ const schemas = {
     startsAt: z.iso.datetime({ offset: true }).optional(),
     courts: z.number().int().min(1).max(50).optional(),
     slotMinutes: z.number().int().min(5).max(240).optional(),
+    restMinutes: z.number().int().min(0).max(60).optional(),
     maxCategoriesPerAthlete: z.number().int().min(1).max(20).nullable().optional(),
     status: z.enum(['draft', 'published', 'ongoing', 'completed']).optional(),
   }),

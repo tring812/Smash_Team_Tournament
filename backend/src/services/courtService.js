@@ -6,7 +6,7 @@
  *  - Sân BẬN khi có trận đang đánh (status 'live') hoặc trận đã gọi vào sân mà chưa có điểm
  *    (called_at IS NOT NULL, status 'pending'/'scheduled').
  *  - VĐV BẬN khi đang ở một trận như trên (kể cả nội dung khác) → không gọi trận khác của họ.
- *  - VĐV vừa đánh xong < REST_MINUTES phút được ưu tiên nghỉ (gợi ý né, BTC vẫn gọi được).
+ *  - VĐV vừa đánh xong < `rest_minutes` phút (cài đặt giải, mặc định 10) được ưu tiên nghỉ (gợi ý né, BTC vẫn gọi được).
  *  - Gợi ý "trận kế tiếp" cho từng sân trống: tham lam, ưu tiên trận lịch dự kiến ở chính sân đó,
  *    rồi trận có giờ dự kiến sớm nhất, rồi theo vòng — giống cách trọng tài bàn chính gọi trận.
  */
@@ -20,7 +20,6 @@ const { presentMatch, MATCH_SELECT, requireStaffName, runQueries, CLEAR_NO_SHOW,
 /** @typedef {import('./tournamentService').Queryable} Queryable */
 /** @typedef {import('./tournamentService').Viewer} Viewer */
 
-const REST_MINUTES = 10;
 
 /** Trận đang chiếm sân/VĐV (SQL, alias m). */
 const OCCUPYING = occupyingSql('m.');
@@ -126,15 +125,16 @@ async function courtBoard(db, viewer, tid, opts = {}) {
   await requireOrganizer(db, tid, viewer);
   const now = opts.now ?? new Date();
   const [tRes, openRes, doneRes, refsRes, linkRes] = await runQueries(db, [
-    ['SELECT courts FROM tournaments WHERE id = $1', [tid]],
+    ['SELECT courts, rest_minutes FROM tournaments WHERE id = $1', [tid]],
     [`SELECT sel.*, ${PLAYER_COLS}
         FROM (${MATCH_SELECT} WHERE m.tournament_id = $1 AND m.status IN ('pending', 'scheduled', 'live')) sel
         LEFT JOIN entries ea ON ea.id = sel.entry_a_id
         LEFT JOIN entries eb ON eb.id = sel.entry_b_id`, [tid]],
     [`SELECT m.finished_at, ${PLAYER_COLS} FROM matches m
         LEFT JOIN entries ea ON ea.id = m.entry_a_id LEFT JOIN entries eb ON eb.id = m.entry_b_id
-       WHERE m.tournament_id = $1 AND m.status IN ('finished', 'walkover') AND m.finished_at > now() - make_interval(mins => $2)`,
-      [tid, REST_MINUTES]],
+       WHERE m.tournament_id = $1 AND m.status IN ('finished', 'walkover')
+         AND m.finished_at > now() - make_interval(mins => (SELECT rest_minutes FROM tournaments WHERE id = $1))`,
+      [tid]],
     [`SELECT cr.court, cr.user_id, u.full_name FROM court_referees cr JOIN users u ON u.id = cr.user_id WHERE cr.tournament_id = $1`, [tid]],
     ['SELECT id, user_id, full_name FROM athletes WHERE tournament_id = $1 AND user_id IS NOT NULL', [tid]],
   ]);
@@ -168,7 +168,7 @@ async function courtBoard(db, viewer, tid, opts = {}) {
       const busyWith = players.filter((p) => busy.has(p.key)).map((p) => ({ name: p.name, court: busy.get(p.key)?.court ?? null }));
       const restMs = Math.max(0, ...players.map((p) => {
         const f = lastFinished.get(p.key);
-        return f ? REST_MINUTES * 60_000 - (now.getTime() - new Date(f).getTime()) : 0;
+        return f ? t.rest_minutes * 60_000 - (now.getTime() - new Date(f).getTime()) : 0;
       }));
       return { r, players, busyWith, restingMinutes: Math.ceil(restMs / 60_000) };
     })
@@ -207,7 +207,7 @@ async function courtBoard(db, viewer, tid, opts = {}) {
     });
   }
   return {
-    restMinutes: REST_MINUTES,
+    restMinutes: t.rest_minutes,
     courts,
     queue: ready.map((c) => ({ match: presentMatch(c.r), busyWith: c.busyWith, restingMinutes: c.restingMinutes })),
   };
@@ -526,6 +526,6 @@ async function setCourtReferee(pool, viewer, tid, court, userId, move = false) {
 }
 
 module.exports = {
-  REST_MINUTES, courtBoard, callMatch, uncallMatch, uncallLocked, moveMatch, setCourtReferee, findRefereeClash, courtRefereeOf,
+  courtBoard, callMatch, uncallMatch, uncallLocked, moveMatch, setCourtReferee, findRefereeClash, courtRefereeOf,
   lockMatch, checkCourt, assertCourtFree, assertPlayersFree, findScheduleConflict, assertBracketOrder,
 };

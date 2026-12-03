@@ -234,6 +234,13 @@ describe('Điều phối sân (PGlite)', { skip: hasPglite ? false : 'chưa cài
       takenIds.add(q.match.id);
       names(q.match).forEach((n) => takenPeople.add(n));
     }
+    // Thời gian nghỉ là cài đặt của giải: 0 phút → không ai "đang nghỉ".
+    assert.equal(b.restMinutes, 10);
+    await svc.updateTournament(pool, ADMIN, t.id, { restMinutes: 0 });
+    const noRest = await board();
+    assert.equal(noRest.restMinutes, 0);
+    assert.ok(noRest.queue.every((q) => q.restingMinutes === 0));
+    await svc.updateTournament(pool, ADMIN, t.id, { restMinutes: 10 });
     const actions = (await svc.listEvents(pool, ADMIN, t.id)).map((e) => e.action);
     for (const a of ['call_match', 'uncall_match', 'move_match', 'court_referee']) assert.ok(actions.includes(a), a);
   });
