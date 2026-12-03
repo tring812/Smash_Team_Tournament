@@ -109,4 +109,30 @@ describe('VĐV kiêm trọng tài (PGlite)', { skip: hasPglite ? false : 'chưa 
     const q = b.queue.find((x) => x.match.id === withAn.id);
     assert.deepEqual(q.busyWith, [{ name: 'An', court: 1 }]);
   });
+
+  test('Bàn trọng tài: trận mình thi đấu không nằm trong danh sách chấm, nằm ở "trận của bạn"; Điều phối sân biết TT đang thi đấu', async () => {
+    const { t, an, withAn, other } = await fixture();
+    await athleteSvc.updateAthlete(pool, ADMIN, an, { userId: U.id });
+    // An phụ trách sân 1 và trận của An xếp ở sân 1: trước đây trận này hiện trong danh sách chấm của An.
+    await courts.setCourtReferee(pool, ADMIN, t.id, 1, U.id);
+    await pool.query('UPDATE matches SET court = 1 WHERE id = ANY($1::uuid[])', [[withAn.id, other.id]]);
+    const queue = await matchSvc.refereeQueue(pool, U);
+    assert.ok(queue.some((m) => m.id === other.id), 'trận người khác ở sân mình vẫn chấm');
+    assert.ok(!queue.some((m) => m.id === withAn.id), 'không chấm trận của chính mình');
+    // U là An ở mọi giải thử trong file này → chỉ xét giải của test.
+    const myHere = async () => (await matchSvc.myPlayerMatches(pool, U)).filter((m) => m.tournamentId === t.id);
+    let mine = await myHere();
+    assert.ok(mine.length > 0 && mine.every((m) => [m.a?.name, m.b?.name].includes('An')));
+    assert.deepEqual((await matchSvc.myPlayerMatches(pool, R)).filter((m) => m.tournamentId === t.id), []);
+    // An được gọi ra sân 2 (người khác chấm): lên đầu "trận của bạn", và bảng sân báo TT sân 1 đang thi đấu ở sân 2.
+    await courts.callMatch(pool, ADMIN, withAn.id, { court: 2, refereeUserId: R.id });
+    mine = await myHere();
+    assert.equal(mine[0].id, withAn.id);
+    assert.equal(mine[0].court, 2);
+    const b = await courts.courtBoard(pool, ADMIN, t.id);
+    assert.deepEqual(b.playing, [{ userId: U.id, court: 2 }]);
+    // Gọi trận khác vào sân 1 theo TT sân (An) bị chặn; chọn người khác thì được.
+    await rejectsWith(courts.callMatch(pool, ADMIN, other.id, { court: 1 }), 409, 'REFEREE_BUSY');
+    await courts.callMatch(pool, ADMIN, other.id, { court: 1, refereeUserId: R.id }).then(() => assert.fail('R đang chấm sân 2'), (e) => assert.equal(e.code, 'REFEREE_BUSY'));
+  });
 });

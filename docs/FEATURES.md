@@ -148,6 +148,7 @@ Cho biết **trận nào, đánh ở sân nào, lúc mấy giờ, tỉ số bao 
 ## 5. Chức năng trọng tài
 
 - **Bàn trọng tài** `/ref`: danh sách trận mình được nhập — chỉ các trận được BTC phân công trực tiếp cho mình, hoặc trận ở **sân mình phụ trách** (khi trận đó chưa gán riêng cho trọng tài khác). Trận chưa phân công trọng tài không hiện với tài khoản trọng tài (chỉ BTC/quản trị viên thao tác được). Trận đang đánh / vừa được gọi vào sân lên đầu, ưu tiên sân của mình.
+- **Người kiêm VĐV** (hồ sơ VĐV gắn tài khoản, xem 6.9): Bàn trọng tài có mục **Trận bạn thi đấu**; khi trận của mình được gọi ra sân / đang đánh, đầu trang hiện thông báo *"Bạn được gọi ra thi đấu ở sân N"*. Trận mình thi đấu không bao giờ nằm trong danh sách chấm (kể cả khi xếp ở sân mình phụ trách).
 - **Giải đã kết thúc** (`status = completed`): máy chủ từ chối nhập điểm, gọi / dời trận, xếp lịch (khung giờ, đặt / gỡ trận, *Chọn nhiều*) và gán trọng tài trận (`409 TOURNAMENT_CLOSED`); giải *Đã công bố* tự chuyển *Đang diễn ra* khi trận đầu tiên bắt đầu và nhật ký ghi `tournament_update` với `auto: true`. Hộp *Kết thúc giải?* liệt kê số trận chưa đánh theo nội dung; Bàn điểm đọc `tournamentStatus` của trận, hiện banner "Giải đã kết thúc — khoá nhập điểm" và khoá mọi nút. Thao tác nào bị máy chủ từ chối (lỗi 4xx) thì Bàn điểm **trả điểm và bên giao về như trước** (tải lại tỉ số máy chủ, bỏ nháp trên máy).
 - **Ghi điểm trực tiếp** `/ref/<matchId>`: không còn nút/bước **Bắt đầu trận** bắt buộc. Chọn người giao rồi nhập điểm như trước; thao tác chọn giao/lưu điểm đầu tiên tự chuyển trận chờ sang `live`. Không bắt buộc gán sân để ghi điểm; nếu có sân thì máy chủ kiểm tra sân rảnh, luôn kiểm tra VĐV rảnh kể cả khác nội dung. Bàn điểm không gọi API `/start`.
 - **Nhập điểm** `/ref/<matchId>`: chạm nửa màn hình của đội thắng pha cầu; tự nhận biết hết game theo **luật điểm của vòng đó** (hiện ở đầu màn hình, vd "11 điểm, trần 15 · 1 game" — xem [7.6](#76-tính-điểm)); hoàn tác; **Xác nhận kết quả** chỉ bật khi toàn bộ tỉ số hợp lệ, đủ số game thắng và mọi pha đã lưu. Đủ điểm nhưng chưa xác nhận thì trận vẫn `live`, tiếp tục giữ sân / VĐV. Xác nhận cập nhật bảng/nhánh, giải phóng sân và khoá ghi điểm. **Bỏ cuộc** giữ luồng riêng.
@@ -294,6 +295,8 @@ Trang **Quản trị › Vận động viên** (chỉ BTC): mỗi người một
   - gọi trận khi VĐV đang cầm còi trận đang ở sân → `409 PLAYER_BUSY`; gán trọng tài đang thi đấu, hoặc là VĐV của chính trận → `409 REFEREE_BUSY`;
   - xếp lịch: VĐV thi đấu cùng khung với trận mình cầm còi → `409 PLAYER_TAKEN` / `REFEREE_TAKEN`;
   - Điều phối sân: VĐV đang cầm còi hiện *đang ở sân N*, và sân không gợi ý trận của chính trọng tài sân đó.
+  - Điều phối sân: trọng tài đang thi đấu hiện *đang thi đấu sân N* trong ô chọn trọng tài (không chọn được); hộp thao tác sân cảnh báo khi **TT sân** đang thi đấu ở sân khác (gọi trận vào sân đó phải chọn người khác hoặc *Chưa có trọng tài*). `GET /tournaments/:id/courts` trả thêm `playing: [{userId, court}]`.
+  - Bàn trọng tài: mục *Trận bạn thi đấu* và thông báo khi được gọi ra sân (`GET /referee/my-matches`).
 - **Truất quyền**: chọn VĐV, một nội dung hoặc toàn giải (các nội dung VĐV đã đăng ký và còn đủ điều kiện thi đấu). Hộp thoại hiện đội bị ảnh hưởng, gồm cả cặp đôi, và yêu cầu lý do. Lý do chỉ hiện trong nhật ký BTC.
 - Hồ sơ được tạo / dùng lại tự động khi nhập đội; xoá đội / nội dung thì hồ sơ không còn ở đội nào bị xoá theo.
 
@@ -532,6 +535,7 @@ Tiền tố `/api`. Request ghi phải có header `X-Requested-With: fetch`. L�
 | PATCH · DELETE | `/entries/:id` | BTC | Sửa · xoá đội; sửa trùng hồ sơ VĐV với đội khác cùng nội dung → `409 ATHLETE_ALREADY_ENTERED` |
 | POST | `/entries/:id/disqualify` `{reason}` · `/entries/:id/reinstate` | BTC | Truất quyền theo đội (API cũ) · huỷ truất quyền theo đội |
 | GET | `/matches/:id[?rallies=0]` · `/referee/queue` | công khai · trọng tài | Chi tiết trận (`isThirdPlace` cho trận tranh hạng; `rallies` là biên bản, dùng `?rallies=0` bỏ biên bản) · hàng đợi trọng tài |
+| GET | `/referee/my-matches` | đã đăng nhập | Trận chưa xong mà mình thi đấu (hồ sơ VĐV gắn tài khoản), giải đang công bố / diễn ra; trận đã gọi / đang đánh lên đầu |
 | POST | `/matches/:id/start` `{version}` | Trọng tài / BTC | Chỉ giữ tương thích giao diện cũ; Bàn điểm mới không sử dụng. Bắt đầu trên sân đã gán, ghi nhật ký `start_match` (migration 012) |
 | PUT | `/matches/:id/score` `{action, version, games, walkoverWinner?}` | Trọng tài / BTC | Lưu điểm, xác nhận, bỏ cuộc. Trận có biên bản mà tỉ số khác biên bản → ghi mốc `override` (BTC sửa tay) |
 | PUT | `/matches/:id/result` `{action, version, reason, games?, walkoverWinner?}` | BTC | Đính chính kết quả đã chốt: `finish` cần `games`, `walkover` cần `walkoverWinner`; ghi `score_correct` (migration 013) |
