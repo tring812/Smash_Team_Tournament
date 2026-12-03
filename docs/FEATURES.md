@@ -214,7 +214,7 @@ Màn hình BTC dùng suốt ngày thi đấu — **lịch giờ chỉ là dự k
 - Ô **Trọng tài trận** có 3 kiểu: *Theo TT sân* (mặc định), một người cụ thể, hoặc **Chưa có trọng tài** — trận không theo trọng tài sân, chỉ BTC nhập điểm, không vào hàng đợi `/ref` của trọng tài sân và không tính là người đó đang chấm. Gán một người (lúc gọi trận hoặc ở ô chọn) hay chọn lại *Theo TT sân* thì bỏ lựa chọn này (`PUT /matches/:id/referee {refereeUserId: null, none: true}`, migration 025, trận trả thêm `noReferee`).
 - **Mỗi lượt một trọng tài chỉ cầm một sân** (migration 023):
   - Một người chỉ **phụ trách một sân** (`409 REFEREE_BUSY` kèm `fromCourt`); BTC xác nhận **Chuyển** (`move: true`) thì người đó rời sân cũ.
-  - **Ra sân thì chốt người chấm**: gọi trận / bắt đầu trận ghi trọng tài hiệu lực (gán riêng, không thì trọng tài sân) vào trận. Đổi trọng tài sân hay chuyển sân sau đó **không** đổi người chấm giữa trận. Rút trận về: người được chốt theo trọng tài sân (sân chưa đổi người) thì trận lại *theo sân*.
+  - **Ra sân thì chốt người chấm**: gọi trận / bắt đầu trận ghi trọng tài hiệu lực (gán riêng, không thì trọng tài sân) vào trận. Đổi trọng tài sân hay chuyển sân sau đó **không** đổi người chấm giữa trận. Rút trận về: người được chốt từ trọng tài sân thì trận lại *theo sân*, kể cả khi trọng tài sân đã đổi người (cờ `referee_from_court`, migration 028); người gán riêng thì giữ nguyên.
   - Gọi trận / gán trọng tài trận cho trận đang ở sân mà người đó đang chấm trận khác → `409 REFEREE_BUSY`.
   - Xếp lịch (đặt ô, gán trọng tài trận đã xếp): cùng khung giờ, khác sân, cùng trọng tài hiệu lực → `409 REFEREE_TAKEN`.
   - Ô chọn trọng tài ở Điều phối sân ghi *"đang chấm sân N"* / *"phụ trách sân N"*; ô trọng tài trận khoá người đang chấm sân khác.
@@ -368,7 +368,7 @@ Thua một trận vòng bảng không loại đội khỏi các trận còn lạ
 
 ### 7.6 Tính điểm
 - Luật gồm: điểm thắng game (21 / 15 / 11 hoặc tuỳ chỉnh 5–50), trần (30 / 21 / 15, tuỳ chỉnh tới 60; thắng cách 2 điểm cho tới trần), số game: 1 game, thắng 2/3 hoặc thắng 3/5.
-- **Luật mặc định** đặt khi tạo / sửa nội dung. **Luật theo vòng** (thẻ *Luật điểm theo vòng* ở Quản trị › Nội dung & VĐV) ghi đè cho từng giai đoạn/vòng, ví dụ vòng bảng 11 điểm 1 game cho nhanh, loại trực tiếp 15 điểm, hoặc bật **Tuỳ chỉnh từng vòng** (chỉ hiện các vòng Tứ kết, Bán kết, Tranh hạng Ba–Tư, Chung kết khi chọn chế độ này để tránh chồng chéo với dòng chung):
+- **Luật mặc định** đặt khi tạo / sửa nội dung. **Luật theo vòng** (thẻ *Luật điểm theo vòng* ở Quản trị › Nội dung & VĐV) ghi đè cho từng giai đoạn/vòng, ví dụ vòng bảng 11 điểm 1 game cho nhanh, loại trực tiếp 15 điểm, hoặc bật **Tuỳ chỉnh từng vòng** (chỉ hiện các vòng sẽ đánh — tính từ số bảng × số đội đi tiếp khi chưa có nhánh, vd 8 bảng × 2 đội → từ Vòng 1/8, 16 bảng × 2 đội → từ Vòng 1/16 — cùng Tranh hạng Ba–Tư nếu bật; ẩn dòng chung để tránh chồng chéo):
 
 | Hàng | Áp cho | Bỏ trống thì dùng |
 |---|---|---|

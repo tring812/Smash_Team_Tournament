@@ -300,14 +300,17 @@ async function callMatch(pool, viewer, matchId, input) {
     // Ra sân thì chốt trọng tài hiệu lực vào trận: đổi trọng tài sân / chuyển sân sau đó không đổi người chấm giữa trận.
     const refId = noRef ? null : (changeRef ? input.refereeUserId : m.referee_user_id) ?? await courtRefereeOf(c, m.tournament_id, input.court);
     const refName = changeRef && refId ? await requireStaffName(c, m.tournament_id, refId) : null;
+    // Người chấm chốt từ trọng tài sân (không gán riêng) → rút về thì trận lại "theo sân".
+    const fromCourt = noRef || changeRef ? false : m.referee_user_id ? m.referee_from_court : refId !== null;
     const refClash = await findRefereeClash(c, m, refId, { live: true });
     if (refClash) throw conflict(refClash.code, refClash.message);
     const now = input.now ?? new Date();
     const { rows } = await c.query(
       `UPDATE matches SET planned_court = CASE WHEN called_at IS NULL THEN court ELSE planned_court END,
-              court = $2, called_at = $3, referee_user_id = $4, no_referee = $5, ${CLEAR_NO_SHOW}, version = version + 1, updated_at = now()
+              court = $2, called_at = $3, referee_user_id = $4, no_referee = $5, referee_from_court = $6, ${CLEAR_NO_SHOW},
+              version = version + 1, updated_at = now()
         WHERE id = $1 RETURNING id`,
-      [m.id, input.court, now.toISOString(), refId, noRef],
+      [m.id, input.court, now.toISOString(), refId, noRef, fromCourt],
     );
     await logEvent(c, m.tournament_id, m.category_id, viewer.id, 'call_match', {
       matchId: m.id, court: input.court, fromCourt: m.court, plannedAt: m.scheduled_at,
@@ -348,11 +351,11 @@ async function uncallLocked(c, viewer, m) {
   // Trả về đúng giờ (không đổi) và SÂN DỰ KIẾN ban đầu → trận về lại vị trí cũ trong hàng chờ.
   await c.query(
     `UPDATE matches SET called_at = NULL, court = planned_court, planned_court = NULL, ${CLEAR_NO_SHOW},
-            referee_user_id = CASE WHEN referee_user_id = $2 THEN NULL ELSE referee_user_id END,
-            version = version + 1, updated_at = now()
+            -- Người chấm chốt từ trọng tài sân → trận lại "theo sân". Dữ liệu trước migration 028 (cờ false):
+            -- vẫn nhận ra khi người chấm đang là trọng tài sân.
+            referee_user_id = CASE WHEN referee_from_court OR referee_user_id = $2 THEN NULL ELSE referee_user_id END,
+            referee_from_court = false, version = version + 1, updated_at = now()
       WHERE id = $1`,
-    // shortcut: chỉ nhận ra người được chốt theo sân khi trọng tài sân chưa đổi; đổi rồi thì trận giữ người đó (vẫn có người chấm).
-    // Cần chính xác hơn thì lưu cờ "chốt tự động" (cột mới).
     [m.id, await courtRefereeOf(c, m.tournament_id, m.court)],
   );
   await logEvent(c, m.tournament_id, m.category_id, viewer.id, 'uncall_match', { matchId: m.id, court: m.court, toCourt: m.planned_court });
