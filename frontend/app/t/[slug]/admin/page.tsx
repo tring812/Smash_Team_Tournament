@@ -51,10 +51,10 @@ export default function AdminOverview() {
           </Link>
         </div>
         <div className="min-w-0 rounded-xl border border-white/15 bg-black/30 p-3.5 sm:p-5">
-          <h2 id="progress-h" className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-neutral-200"><Flag className="size-4 shrink-0 text-red-300" aria-hidden />Tiến độ giải đấu</h2>
-          <p className="athlonix-title mt-2 sm:mt-3 text-4xl tabular-nums sm:text-6xl">{matchList ? `${summary.progress}%` : "—"}</p>
+          <h2 id="progress-h" className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-neutral-200"><Flag className="size-4 shrink-0 text-primary" aria-hidden />Tiến độ giải đấu</h2>
+          <p className="headline mt-2 sm:mt-3 text-4xl tabular-nums sm:text-6xl">{matchList ? `${summary.progress}%` : "—"}</p>
           <div role="progressbar" aria-labelledby="progress-h" aria-valuemin={0} aria-valuemax={100} aria-valuenow={matchList ? summary.progress : undefined} className="mt-2.5 sm:mt-3 h-2 overflow-hidden rounded-full bg-white/15">
-            <div className="h-full rounded-full bg-red-500 transition-[width] motion-reduce:transition-none" style={{ width: `${summary.progress}%` }} />
+            <div className="h-full rounded-full bg-primary transition-[width] motion-reduce:transition-none" style={{ width: `${summary.progress}%` }} />
           </div>
           <p className="mt-2.5 sm:mt-3 text-xs leading-5 text-neutral-300">{!matchList ? "Đang tải tiến độ…" : summary.total ? `${summary.finished} / ${summary.total} trận đã kết thúc · ${live ? "Cập nhật trực tiếp" : "Cập nhật mỗi 15 giây"}` : "Chưa có trận đấu. Bắt đầu bằng việc thêm đội và bốc thăm."}</p>
         </div>
@@ -62,7 +62,7 @@ export default function AdminOverview() {
 
       <section aria-labelledby="stats-h">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 id="stats-h" className="athlonix-title text-xl sm:text-2xl">Thống kê điều hành</h2>
+          <h2 id="stats-h" className="headline text-xl sm:text-2xl">Thống kê điều hành</h2>
           <nav aria-label="Thao tác nhanh" className="flex w-full sm:w-auto flex-wrap gap-1.5">
             <Link href={`${base}/categories`} className="atlas-band-button grow justify-center whitespace-nowrap sm:grow-0"><Layers className="size-4 shrink-0" aria-hidden />Nội dung & VĐV</Link>
             <Link href={`${base}/schedule`} className="atlas-band-button grow justify-center whitespace-nowrap sm:grow-0"><CalendarClock className="size-4 shrink-0" aria-hidden />Xếp lịch</Link>
@@ -75,7 +75,7 @@ export default function AdminOverview() {
               <dt className="flex items-center gap-1.5 sm:gap-2 text-xs font-semibold text-slate-700 sm:text-sm">
                 <span className={`grid size-7 shrink-0 place-items-center rounded-md sm:size-8 ${tone}`}><Icon className="size-4" aria-hidden /></span>{label}
               </dt>
-              <dd className="athlonix-title mt-2.5 sm:mt-3 text-3xl tabular-nums sm:text-5xl">{value}</dd>
+              <dd className="headline mt-2.5 sm:mt-3 text-3xl tabular-nums sm:text-5xl">{value}</dd>
               <dd className="mt-1.5 sm:mt-2 text-xs leading-4 sm:leading-5 text-slate-600">{note}</dd>
             </div>
           ))}
