@@ -277,7 +277,7 @@ describe('HTTP API (PGlite)', { skip: hasPglite ? false : 'chưa cài @electric-
       out = await next(call(`/api/matches/${semi2.id}/start`, { method: 'POST', cookie, body: { version: (await matchSvc.getMatch(pool, semi2.id)).version } }));
       assert.deepEqual(out.scope, { kind: 'match', matchIds: [semi2.id] }, 'bắt đầu trận khi giải đã diễn ra = 1 trận');
       out = await next(call(`/api/matches/${semi1.id}/score`, { method: 'PUT', cookie, body: { action: 'save', version: (await matchSvc.getMatch(pool, semi1.id)).version, games: [[21, 3], [21, 4]] } }));
-      assert.deepEqual(out.scope, { kind: 'match', matchIds: [semi1.id] }, 'lưu điểm = 1 trận');
+      assert.deepEqual(out.scope, { kind: 'match', matchIds: [semi1.id], score: true }, 'lưu điểm trận đang đánh = 1 trận, chỉ tỉ số');
       out = await next(call(`/api/matches/${semi1.id}/score`, { method: 'PUT', cookie, body: { action: 'finish', version: out.body.version, games: [[21, 3], [21, 4]] } }));
       assert.equal(out.scope.kind, 'match');
       assert.equal(out.scope.categoryId, cat.id, 'xác nhận kết quả → nhánh / bảng xếp hạng của nội dung đổi');

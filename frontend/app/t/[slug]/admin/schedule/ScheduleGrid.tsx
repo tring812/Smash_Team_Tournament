@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState, type DragEvent, type FormEvent, type Reac
 import { CalendarDays, CalendarPlus, Coffee, Hourglass, Pencil, Plus, Search, Trash2, TriangleAlert, Undo2, X } from "lucide-react";
 import { api, isoToVnLocal, vnLocalToIso } from "../../../../lib/api";
 import { usePoll } from "../../../../lib/usePoll";
+import { useLive } from "../../../../lib/useLive";
+import { useMatchPatches } from "../../../../lib/useMatchPatches";
 import { makeMatcher, shortTeamName as brief } from "../../../../lib/playerSearch";
 import { LATE_MINUTES, isOnCourt, projectSchedule, type Projection } from "../../../../lib/projection";
 import type { Match, ScheduleSlot, Side } from "../../../../lib/types";
@@ -35,10 +37,13 @@ type AddForm = { count: string; minutes: string; kind: "play" | "break"; label: 
  */
 export function ScheduleGrid() {
   const { t, version, busy, act } = useAdmin();
-  const slotsPoll = usePoll((s) => api<ScheduleSlot[]>(`/tournaments/${t.id}/slots`, { signal: s }), [t.id, version], 60_000);
-  const matchesPoll = usePoll((s) => api<Match[]>(`/tournaments/${t.id}/matches`, { signal: s }), [t.id, version], 20_000);
+  // Trực tiếp qua SSE (máy BTC khác xếp lịch, gọi trận, có kết quả); poll chỉ dự phòng.
+  const { tick, matchEvent, live } = useLive(t.id);
+  const slotsPoll = usePoll((s) => api<ScheduleSlot[]>(`/tournaments/${t.id}/slots`, { signal: s }), [t.id, version, tick], 60_000);
+  const matchesPoll = usePoll((s) => api<Match[]>(`/tournaments/${t.id}/matches`, { signal: s }), [t.id, version, tick], live ? 60_000 : 20_000);
+  const patch = useMatchPatches(matchEvent);
   const slots = useMemo(() => slotsPoll.data ?? [], [slotsPoll.data]);
-  const matches = useMemo(() => (matchesPoll.data ?? []).filter((m) => m.status !== "cancelled" && m.status !== "bye"), [matchesPoll.data]);
+  const matches = useMemo(() => (matchesPoll.data ?? []).filter((m) => m.status !== "cancelled" && m.status !== "bye").map(patch), [matchesPoll.data, patch]);
 
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const i = setInterval(() => setNow(Date.now()), 15_000); return () => clearInterval(i); }, []);

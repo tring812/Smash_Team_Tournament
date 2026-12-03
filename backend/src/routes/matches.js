@@ -41,9 +41,9 @@ module.exports = function registerMatchesRoutes(api, { pool, id, me, touch }) {
     await withRallies(res, mid, !started.tournament_started);
   });
   // Mỗi điểm: service trả sẵn trận + biên bản đã cập nhật (đọc trong cùng giao dịch) → không đọc lại DB.
-  /** @param {{ tournament_started: boolean, view: any }} out */
+  /** @param {{ tournament_started: boolean, score_only: boolean, view: any }} out */
   const sendRallyView = (res, mid, out) => {
-    touch(res, out.view.tournamentId, out.tournament_started ? undefined : mid);
+    touch(res, out.view.tournamentId, out.tournament_started ? undefined : mid, undefined, out.score_only);
     res.json(out.view);
   };
   api.post('/matches/:id/rallies', auth.requireAuth, async (req, res) => {
@@ -63,7 +63,7 @@ module.exports = function registerMatchesRoutes(api, { pool, id, me, touch }) {
     // Lưu tạm: chỉ trận này. Xác nhận / bỏ cuộc: trận này + các trận được đưa đội thắng vào, và bảng xếp hạng / nhánh
     // của nội dung → màn hình tải riêng các phần đó thay vì cả lịch. Giải vừa chuyển "đang diễn ra" → toàn bộ.
     if (out.tournament_started) touch(res, m.tournamentId);
-    else if (body.action === 'save') touch(res, m.tournamentId, mid);
+    else if (body.action === 'save') touch(res, m.tournamentId, mid, undefined, out.score_only);
     else touch(res, m.tournamentId, out.changed_match_ids, m.category.id);
     res.json(m);
   });
