@@ -345,7 +345,7 @@ Thua một trận vòng bảng không loại đội khỏi các trận còn lạ
   - Sửa giờ bắt đầu khung K → K và mọi khung sau **trong cùng ngày** dời cùng khoảng; sửa độ dài K → các khung sau dời theo phần chênh; chèn khung → các khung sau lùi đủ chỗ; xoá khung trống → khung kế tiếp bắt đầu đúng giờ khung bị xoá, các khung sau kéo lên theo. Tất cả trong một giao dịch.
   - Trận **chờ** (chưa gọi, chưa có điểm) trong khung luôn có `scheduled_at` = giờ khung, `slot_minutes` = số phút khung. Trận đã gọi / đang đánh / đã xong vẫn thuộc khung nhưng giữ giờ đã ghi.
   - Đặt trận vào ô (khung, sân): chỉ trận chờ (`409 MATCH_NOT_WAITING`), không vào khung nghỉ (422); VĐV không được có trận khác trùng giờ (`409 PLAYER_TAKEN`, so theo hồ sơ VĐV — [7.10](#710-nhận-diện-vđv)); ô đã có trận chờ → đổi chỗ (trận kia về ô cũ của trận này, hoặc *Chưa xếp*); ô có trận đã gọi / đang đánh / đã xong → `409 CELL_TAKEN`. Trận đã gọi sang sân khác vẫn giữ ô cũ (`plannedCourt`).
-  - Trận loại trực tiếp (kể cả khi đổi chỗ): phải sau mọi trận dẫn vào — trận dẫn vào chưa xong thì cách ít nhất 1 khung giờ (theo phút/trận của giải) — và trước trận vòng sau cũng cách 1 khung (`409 BRACKET_ORDER`). Dời trận theo giờ (`PATCH /matches/:id`) dùng cùng quy tắc.
+  - Trận loại trực tiếp (kể cả khi đổi chỗ): phải sau mọi trận dẫn vào — trận dẫn vào chưa xong thì cách ít nhất 1 khung giờ (theo phút/trận của giải) — và trước trận vòng sau cũng cách 1 khung (`409 BRACKET_ORDER`). Đặt trận vào ô trên lưới (`PUT /matches/:id/placement`) dùng cùng quy tắc.
   - Khoá theo giải: hai BTC sửa lưới cùng lúc được xử lý lần lượt.
 - **Giờ dự kiến** (tính ở trình duyệt, `lib/projection.ts`, không ghi máy chủ; lưới, màn chiếu và lịch công khai dùng chung):
   1. Trận đang ở sân: bắt đầu lúc gọi; dự kiến xong = bắt đầu + số phút khung, đã quá giờ thì = bây giờ + 2′ (trận sau tiếp tục trượt khi trận này còn kéo dài).
@@ -521,7 +521,7 @@ Tiền tố `/api`. Request ghi phải có header `X-Requested-With: fetch`. L�
 | GET | `/tournaments/:id/courts` | BTC | Bảng điều phối: từng sân (trọng tài, trận đang chiếm, gợi ý) + hàng chờ |
 | PUT | `/tournaments/:id/courts/:court/referee` `{refereeUserId}` | BTC | Giao / bỏ trọng tài phụ trách sân |
 | POST | `/matches/:id/call` `{court, refereeUserId?}` · `/matches/:id/uncall` | BTC | Gọi trận vào sân (tuỳ chọn phân công trọng tài trận) · rút về hàng chờ |
-| PATCH | `/matches/:id` `{court?, scheduledAt?}` | BTC | Chuyển sân trận đang ở sân. Với trận chờ vẫn nhận (API cũ): giờ trùng một khung → vào khung đó, không thì ra khỏi lưới — giao diện dùng `placement` |
+| PATCH | `/matches/:id` `{court}` | BTC | Chỉ đổi sân (trận đang ở sân: sân mới phải trống). Đổi giờ dùng `PUT /matches/:id/placement`; gửi `scheduledAt` → `422` |
 | GET | `/users?q=` | BTC | Tìm tài khoản (tên / tên đăng nhập) để thêm vào giải — BTC không thấy tài khoản quản trị viên |
 
 <sub>[↑ Back to contents](#contents)</sub>

@@ -263,6 +263,10 @@ describe('HTTP API (PGlite)', { skip: hasPglite ? false : 'chưa cài @electric-
       await new Promise((ok) => { setTimeout(ok, 20); });
       return { body: await r.json(), scope: seen.pop() };
     };
+    // PATCH chỉ đổi sân: gửi giờ (kể cả kèm sân) bị từ chối, trận không bị đặt giờ ngoài lưới.
+    const timed = await call(`/api/matches/${semi1.id}`, { method: 'PATCH', cookie, body: { court: 1, scheduledAt: new Date().toISOString() } });
+    assert.equal(timed.status, 422);
+    assert.equal((await matchSvc.getMatch(pool, semi1.id)).scheduledAt, null);
     try {
       let out = await next(call(`/api/matches/${semi1.id}`, { method: 'PATCH', cookie, body: { court: 1 } }));
       assert.deepEqual(out.scope, { kind: 'match', matchIds: [semi1.id] }, 'dời trận = 1 trận');
