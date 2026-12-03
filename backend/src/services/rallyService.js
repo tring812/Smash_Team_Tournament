@@ -6,7 +6,7 @@
  *  - Nhật ký BTC chỉ ghi sửa người giao và hoàn tác — không ghi từng điểm.
  */
 const { conflict, unprocessable } = require('../errors');
-const { withTx, logEvent } = require('./tournamentService');
+const { withTx, logEvent, logAutoOngoing } = require('./tournamentService');
 const { lockScorable, matchSelectFrom, presentMatch } = require('./matchService');
 const { CLEAR_NO_SHOW } = require('./shared');
 const store = require('./rallyStore');
@@ -60,6 +60,7 @@ async function saveGames(c, m, games, role, viewer, change) {
   const row = rows[0];
   // Câu SELECT chính đọc tournaments theo ảnh chụp TRƯỚC câu lệnh → tự phản ánh việc vừa chuyển "đang diễn ra".
   if (m.tournament_status === 'published') row.tournament_status = 'ongoing';
+  await logAutoOngoing(c, m, viewer.id);
   return row;
 }
 

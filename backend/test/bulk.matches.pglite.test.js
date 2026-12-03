@@ -74,6 +74,15 @@ describe('Thao tác hàng loạt trên lưới (PGlite)', { skip: hasPglite ? fa
     await rejectsWith(slots.bulkMatches(pool, ADMIN, t.id, { action: 'uncall', matchIds: [x.id] }), 409, 'NOT_CALLED');
   });
 
+  test('giải đã kết thúc: xếp lịch, chuyển sân, phân công trọng tài, thao tác hàng loạt đều bị chặn (TOURNAMENT_CLOSED)', async () => {
+    const { t, x } = await fixture();
+    await svc.updateTournament(pool, ADMIN, t.id, { status: 'completed' });
+    await rejectsWith(slots.bulkMatches(pool, ADMIN, t.id, { action: 'unplace', matchIds: [x.id] }), 409, 'TOURNAMENT_CLOSED');
+    await rejectsWith(courts.moveMatch(pool, ADMIN, x.id, { court: 2 }), 409, 'TOURNAMENT_CLOSED');
+    await rejectsWith(matchSvc.assignReferee(pool, ADMIN, x.id, null), 409, 'TOURNAMENT_CLOSED');
+    await rejectsWith(slots.createSlots(pool, ADMIN, t.id, { startAt: new Date().toISOString(), count: 1, minutes: 20, kind: 'play' }), 409, 'TOURNAMENT_CLOSED');
+  });
+
   test('BTC giải khác bị chặn; trận của giải khác bị từ chối', async () => {
     const { t, x } = await fixture();
     const other = await fixture();
