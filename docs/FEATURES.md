@@ -285,6 +285,10 @@ Trang **Quản trị › Vận động viên** (chỉ BTC): mỗi người một
 - Tìm theo tên (không dấu cũng được), MSSV, SĐT (gõ có dấu cách cũng được), CLB.
 - Nhãn **trùng tên** khi có ≥ 2 hồ sơ cùng tên; cảnh báo số VĐV chưa có MSSV/SĐT.
 - **Sửa hồ sơ**: đổi họ tên (cập nhật tên ở mọi đội của người đó), MSSV, SĐT, email, CLB. MSSV/SĐT trùng với người khác → báo lỗi ngay trong hộp thoại.
+- **Người kiêm trọng tài** (migration 024): ô *Cũng là trọng tài* gắn hồ sơ VĐV với một tài khoản trọng tài / BTC **của giải** (tài khoản trùng tên được đưa lên đầu, BTC tự chọn; mỗi tài khoản gắn một VĐV — trùng → `409 ATHLETE_DUPLICATE`; nhật ký chỉ ghi trường `userId` đã đổi). Từ đó "người bận" xét cả hai vai:
+  - gọi trận khi VĐV đang cầm còi trận đang ở sân → `409 PLAYER_BUSY`; gán trọng tài đang thi đấu, hoặc là VĐV của chính trận → `409 REFEREE_BUSY`;
+  - xếp lịch: VĐV thi đấu cùng khung với trận mình cầm còi → `409 PLAYER_TAKEN` / `REFEREE_TAKEN`;
+  - Điều phối sân: VĐV đang cầm còi hiện *đang ở sân N*, và sân không gợi ý trận của chính trọng tài sân đó.
 - **Truất quyền**: chọn VĐV, một nội dung hoặc toàn giải (các nội dung VĐV đã đăng ký và còn đủ điều kiện thi đấu). Hộp thoại hiện đội bị ảnh hưởng, gồm cả cặp đôi, và yêu cầu lý do. Lý do chỉ hiện trong nhật ký BTC.
 - Hồ sơ được tạo / dùng lại tự động khi nhập đội; xoá đội / nội dung thì hồ sơ không còn ở đội nào bị xoá theo.
 
@@ -508,7 +512,7 @@ Tiền tố `/api`. Request ghi phải có header `X-Requested-With: fetch`. L�
 | GET | `/tournaments/:id/standings` | công khai (Nháp: BTC) | Bảng xếp hạng mọi nội dung đã bốc thăm trong một request: `[{categoryId, groups}]` (mỗi phần tử giống `/categories/:id/standings`) — trang giải dùng cho tab Bảng đấu / tìm VĐV |
 | POST | `/categories/:id/entries` `{entries: [{player1Name, player1StudentId?, player1Phone?, player1Email?, player2…, club}]}` | BTC | Thêm đội (≤ 256 / lần, cả lô một giao dịch); gắn hồ sơ VĐV theo [7.10](#710-nhận-diện-vđv) |
 | GET | `/tournaments/:id/athletes` | BTC | Hồ sơ VĐV (MSSV, SĐT, email, nội dung đăng ký, `categoryId` và `canDisqualify` cho từng đăng ký) |
-| PATCH | `/athletes/:id` `{fullName?, studentId?, phone?, email?, club?}` | BTC | Sửa hồ sơ VĐV |
+| PATCH | `/athletes/:id` `{fullName?, studentId?, phone?, email?, club?, userId?}` | BTC | Sửa hồ sơ VĐV; `userId` = tài khoản trọng tài / BTC của giải mà VĐV cũng là (null = bỏ gắn) |
 | POST | `/athletes/:id/disqualify` `{scope, categoryId?, reason}` | BTC | Truất quyền VĐV ở một nội dung (`scope: category`, bắt buộc `categoryId`) hoặc `scope: tournament`; trả danh sách đội bị ảnh hưởng |
 | GET | `/tournaments/:id/stream` | công khai (Nháp: BTC) | Server-Sent Events: `event: changed` mỗi khi giải đổi; `data`: `{"kind":"match","matchIds":[…],"categoryIds"?:[…]}` hoặc `{"kind":"structure"}` |
 | POST | `/categories/:id/draw` `{groups?: [{name, entryIds}]}` | BTC | Bốc thăm ngẫu nhiên / bốc lại; có `groups` = chia bảng có sẵn. Nội dung `format: knockout` → bốc thẳng vào nhánh (7.1a) |

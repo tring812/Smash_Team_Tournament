@@ -44,6 +44,21 @@ const isOccupying = (r) => r.status === 'live' || (r.called_at && ['pending', 's
 const EFFECTIVE_REF = `COALESCE(m.referee_user_id,
   (SELECT cr.user_id FROM court_referees cr WHERE cr.tournament_id = m.tournament_id AND cr.court = m.court))`;
 
+/** VĐV `athleteId` là một người chơi của trận (SQL, alias m). */
+const PLAYS_IN = (param) => `EXISTS (SELECT 1 FROM entries e WHERE e.id IN (m.entry_a_id, m.entry_b_id)
+  AND ${param} IN (e.player1_athlete_id, e.player2_athlete_id))`;
+
+/**
+ * Người kiêm trọng tài: VĐV của trận `r` (cột từ PLAYER_COLS) có gắn tài khoản → Map user_id → tên VĐV.
+ * @param {Queryable} c @param {any} r @returns {Promise<Map<string, string>>}
+ */
+async function linkedPlayerUsers(c, r) {
+  const ids = [r.a1a, r.a2a, r.b1a, r.b2a].filter(Boolean);
+  if (!ids.length) return new Map();
+  const { rows } = await c.query('SELECT user_id, full_name FROM athletes WHERE id = ANY($1::uuid[]) AND user_id IS NOT NULL', [ids]);
+  return new Map(rows.map((x) => [x.user_id, x.full_name]));
+}
+
 /** @param {Queryable} c @param {string} tid @param {number|null} court @returns {Promise<string|null>} */
 async function courtRefereeOf(c, tid, court) {
   if (court === null || court === undefined) return null;
@@ -60,6 +75,27 @@ async function courtRefereeOf(c, tid, court) {
  */
 async function findRefereeClash(c, m, userId, opts) {
   if (!userId) return null;
+  // Người kiêm VĐV: không cầm còi khi đang thi đấu (kể cả chính trận này) / có trận thi đấu cùng khung giờ.
+  const athleteId = (await c.query('SELECT id FROM athletes WHERE tournament_id = $1 AND user_id = $2', [m.tournament_id, userId])).rows[0]?.id;
+  if (athleteId) {
+    const at = opts.live ? null : (opts.at === undefined ? m.scheduled_at : opts.at);
+    const p = (await c.query(
+      `SELECT m.id, m.court FROM matches m JOIN tournaments t ON t.id = m.tournament_id
+        WHERE m.tournament_id = $1 AND ${PLAYS_IN('$2::uuid')} AND (m.id = $3 OR (${opts.live ? OCCUPYING : `m.status IN ('pending', 'scheduled', 'live')
+          AND $4::timestamptz IS NOT NULL AND m.scheduled_at IS NOT NULL
+          AND m.scheduled_at < $4::timestamptz + make_interval(mins => COALESCE($5::int, t.slot_minutes))
+          AND m.scheduled_at + make_interval(mins => COALESCE(m.slot_minutes, t.slot_minutes)) > $4::timestamptz`}))
+        LIMIT 1`,
+      opts.live ? [m.tournament_id, athleteId, m.id] : [m.tournament_id, athleteId, m.id, at ? new Date(at).toISOString() : null, m.slot_minutes ?? null],
+    )).rows[0];
+    if (p) {
+      return p.id === m.id
+        ? { code: opts.live ? 'REFEREE_BUSY' : 'REFEREE_TAKEN', message: 'Trọng tài này là VĐV của chính trận này' }
+        : opts.live
+          ? { code: 'REFEREE_BUSY', message: `Trọng tài này đang thi đấu ở sân ${p.court ?? '?'}` }
+          : { code: 'REFEREE_TAKEN', message: `Trọng tài này có trận thi đấu ở sân ${p.court ?? '?'} cùng khung giờ` };
+    }
+  }
   if (opts.live) {
     const r = (await c.query(
       `SELECT m.court FROM matches m WHERE m.tournament_id = $1 AND m.id <> $2 AND ${OCCUPYING} AND ${EFFECTIVE_REF} = $3 LIMIT 1`,
@@ -90,7 +126,7 @@ async function findRefereeClash(c, m, userId, opts) {
 async function courtBoard(db, viewer, tid, opts = {}) {
   await requireOrganizer(db, tid, viewer);
   const now = opts.now ?? new Date();
-  const [tRes, openRes, doneRes, refsRes] = await runQueries(db, [
+  const [tRes, openRes, doneRes, refsRes, linkRes] = await runQueries(db, [
     ['SELECT courts FROM tournaments WHERE id = $1', [tid]],
     [`SELECT sel.*, ${PLAYER_COLS}
         FROM (${MATCH_SELECT} WHERE m.tournament_id = $1 AND m.status IN ('pending', 'scheduled', 'live')) sel
@@ -101,6 +137,7 @@ async function courtBoard(db, viewer, tid, opts = {}) {
        WHERE m.tournament_id = $1 AND m.status IN ('finished', 'walkover') AND m.finished_at > now() - make_interval(mins => $2)`,
       [tid, REST_MINUTES]],
     [`SELECT cr.court, cr.user_id, u.full_name FROM court_referees cr JOIN users u ON u.id = cr.user_id WHERE cr.tournament_id = $1`, [tid]],
+    ['SELECT id, user_id, full_name FROM athletes WHERE tournament_id = $1 AND user_id IS NOT NULL', [tid]],
   ]);
   const t = tRes.rows[0];
   if (!t) throw notFound('Không tìm thấy giải');
@@ -117,8 +154,12 @@ async function courtBoard(db, viewer, tid, opts = {}) {
 
   /** @type {Map<string, { court: number|null, label: string }>} người chơi → trận đang chiếm */
   const busy = new Map();
+  /** Người kiêm trọng tài: tài khoản → khoá VĐV. */
+  const athleteKeyOf = new Map(linkRes.rows.map((a) => [a.user_id, { key: `a:${a.id}`, name: a.full_name }]));
   for (const r of rows.filter(isOccupying)) {
     for (const p of playersOf(r)) busy.set(p.key, { court: r.court, label: p.name });
+    const scorer = athleteKeyOf.get(r.referee_user_id ?? r.court_referee_id);
+    if (scorer) busy.set(scorer.key, { court: r.court, label: scorer.name });
   }
 
   const ready = rows
@@ -148,7 +189,8 @@ async function courtBoard(db, viewer, tid, opts = {}) {
     let suggestion = null;
     if (!current) {
       // Ưu tiên: không bận → không đang nghỉ → lịch dự kiến ở chính sân này → giờ sớm nhất.
-      const candidates = ready.filter((c) => !taken.has(c.r.id) && !c.busyWith.length && !c.players.some((p) => takenPlayers.has(p.key)));
+      const refKey = ref ? athleteKeyOf.get(ref.user_id)?.key : undefined;
+      const candidates = ready.filter((c) => !taken.has(c.r.id) && !c.busyWith.length && !c.players.some((p) => takenPlayers.has(p.key) || p.key === refKey));
       const pick = candidates.find((c) => !c.restingMinutes && c.r.court === n)
         ?? candidates.find((c) => !c.restingMinutes)
         ?? candidates[0];
@@ -221,6 +263,14 @@ async function assertPlayersFree(c, m) {
     const clash = playersOf(r).find((p) => mine.has(p.key));
     if (clash) throw conflict('PLAYER_BUSY', `${clash.name} đang ở sân ${r.court ?? '?'} — chờ trận đó xong rồi gọi`);
   }
+  const linked = await linkedPlayerUsers(c, m);
+  if (!linked.size) return;
+  const ref = (await c.query(
+    `SELECT m.court, ${EFFECTIVE_REF} AS ref FROM matches m
+      WHERE m.tournament_id = $1 AND m.id <> $2 AND ${OCCUPYING} AND ${EFFECTIVE_REF} = ANY($3::uuid[]) LIMIT 1`,
+    [m.tournament_id, m.id, [...linked.keys()]],
+  )).rows[0];
+  if (ref) throw conflict('PLAYER_BUSY', `${linked.get(ref.ref)} đang cầm còi sân ${ref.court ?? '?'} — chờ trận đó xong rồi gọi`);
 }
 
 /**
@@ -309,7 +359,7 @@ async function findScheduleConflict(c, m, court, at) {
   const durMs = (m.slot_minutes ?? m.t_slot_minutes) * 60_000;
   const maxSpanSec = 240 * 60;
   const { rows: near } = await c.query(
-    `SELECT m.id, m.court, m.scheduled_at, COALESCE(m.slot_minutes, $5) AS eff_slot_minutes, ${PLAYER_COLS}
+    `SELECT m.id, m.court, m.scheduled_at, COALESCE(m.slot_minutes, $5) AS eff_slot_minutes, ${EFFECTIVE_REF} AS eff_ref, ${PLAYER_COLS}
        FROM matches m
        LEFT JOIN entries ea ON ea.id = m.entry_a_id LEFT JOIN entries eb ON eb.id = m.entry_b_id
       WHERE m.tournament_id = $1 AND m.id <> $2 AND m.status IN ('pending', 'scheduled', 'live')
@@ -319,6 +369,7 @@ async function findScheduleConflict(c, m, court, at) {
     [m.tournament_id, m.id, new Date(at).toISOString(), maxSpanSec, m.t_slot_minutes, durMs / 1000],
   );
   const mine = new Map(playersOf(m).map((p) => [p.key, p.name]));
+  const linked = await linkedPlayerUsers(c, m);
   for (const r of near) {
     const rStart = new Date(r.scheduled_at).getTime();
     const rEnd = rStart + r.eff_slot_minutes * 60_000;
@@ -329,6 +380,9 @@ async function findScheduleConflict(c, m, court, at) {
     const clash = playersOf(r).find((p) => mine.has(p.key));
     if (clash) {
       return { code: 'PLAYER_TAKEN', message: `${clash.name} đã có trận khác trong khung giờ này (sân ${r.court ?? '?'})` };
+    }
+    if (r.eff_ref && linked.has(r.eff_ref)) {
+      return { code: 'PLAYER_TAKEN', message: `${linked.get(r.eff_ref)} cầm còi sân ${r.court ?? '?'} trong khung giờ này` };
     }
   }
   return findRefereeClash(c, m, m.referee_user_id ?? await courtRefereeOf(c, m.tournament_id, court), { live: false, at, court });

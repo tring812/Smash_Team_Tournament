@@ -245,6 +245,9 @@ export interface Athlete {
   email: string | null;
   club: string;
   created_at: string;
+  /** Tài khoản trọng tài / BTC của giải mà VĐV này cũng là (người kiêm trọng tài). */
+  user_id: string | null;
+  user_name: string | null;
   entries: { entryId: string; categoryId: string; categoryCode: string; entryName: string; disqualified: boolean; canDisqualify: boolean }[];
 }
 
