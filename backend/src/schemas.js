@@ -192,6 +192,8 @@ const schemas = {
     phone: z.string().trim().max(30).nullable().optional(),
     email: z.email().max(254).nullable().optional().or(z.literal('')),
     club: z.string().trim().max(120).optional(),
+    /** Tài khoản trọng tài / BTC của giải mà VĐV này cũng là (null = bỏ gắn). */
+    userId: z.uuid().nullable().optional(),
   }).refine((o) => Object.values(o).some((v) => v !== undefined), { message: 'Không có gì để cập nhật' }),
   // Chỉ đổi sân. Đổi giờ đi qua lưới ô (PUT /matches/:id/placement) để trận không "lơ lửng" ngoài lưới.
   moveMatch: z.strictObject({
