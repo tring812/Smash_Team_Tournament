@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Check, FileText, GitBranch, MapPin, Medal, Pencil, PenLine, Table2, Trophy } from "lucide-react";
 import { fmtTime } from "../lib/api";
 import type { Bracket, Match, Side } from "../lib/types";
+import { scoreLine } from "../lib/match";
 import { StatusBadge } from "./MatchViews";
 import { DqBadge, EmptyState } from "./ui";
 
@@ -30,7 +31,6 @@ function numbering(b: Bracket) {
   return { no, feeder };
 }
 
-const scoreLine = (m: Match) => m.games.map((g) => `${g[0]}-${g[1]}`).join(", ");
 const sideName = (s: Side | null, fallback: string) => s?.name ?? fallback;
 
 /** Chọn chế độ xem: cây ↔ bảng (nút bật/tắt dạng viên thuốc giống web CLB). */

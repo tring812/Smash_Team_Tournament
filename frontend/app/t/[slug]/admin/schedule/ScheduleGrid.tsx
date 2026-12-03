@@ -9,6 +9,7 @@ import { useMatchPatches } from "../../../../lib/useMatchPatches";
 import { makeMatcher, shortTeamName as brief } from "../../../../lib/playerSearch";
 import { LATE_MINUTES, isOnCourt, projectSchedule, type Projection } from "../../../../lib/projection";
 import type { Match, ScheduleSlot, Side } from "../../../../lib/types";
+import { isDone } from "../../../../lib/match";
 import { Button, Card, EmptyState, Field, Modal, Select, textInputClass } from "../../../../components/ui";
 import { useAdmin } from "../AdminContext";
 import { CourtFocusBar, focusCourts, useCourtFocus } from "../CourtFocus";
@@ -23,7 +24,6 @@ const short = (s: Side | null) => s?.code ?? s?.name ?? "Chưa rõ";
 const where = (m: Match) => (m.stage === "group" ? `Bảng ${m.groupName} · ${m.roundLabel}` : m.roundLabel);
 const cellCourt = (m: Match) => m.plannedCourt ?? m.court;
 const isWaiting = (m: Match) => (m.status === "pending" || m.status === "scheduled") && !m.calledAt;
-const isDone = (m: Match) => m.status === "finished" || m.status === "walkover";
 const peopleOf = (m: Match) => [m.a, m.b].flatMap((s) => s?.players?.map((p) => p.name) ?? (s ? [s.name] : []));
 const searchText = (m: Match) => `${m.category.code} ${m.a?.code ?? ""} ${m.b?.code ?? ""} ${m.a?.name ?? ""} ${m.b?.name ?? ""} ${where(m)}`;
 

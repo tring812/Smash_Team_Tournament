@@ -10,6 +10,7 @@ import { useMatchPatches } from "../../../../lib/useMatchPatches";
 import { makeMatcher, shortTeamName } from "../../../../lib/playerSearch";
 import { LATE_MINUTES, isOnCourt, projectSchedule, since, type Projection } from "../../../../lib/projection";
 import type { CourtBoard, Match, ScheduleSlot, Side, Staff } from "../../../../lib/types";
+import { isDone, scoreLine } from "../../../../lib/match";
 import { Button, Card, CardSkeleton, Modal, PageHeader, textInputClass } from "../../../../components/ui";
 import { matchTitle } from "../../../../components/MatchViews";
 import { useAdmin } from "../AdminContext";
@@ -36,8 +37,6 @@ const pairNames = (m: Match) => `${shortTeamName(m.a)} vs ${shortTeamName(m.b)}`
 const where = (m: Match) => (m.stage === "group" ? `Bảng ${m.groupName} · ${m.roundLabel}` : m.roundLabel);
 const searchText = (m: Match) => `${m.category.code} ${m.a?.code ?? ""} ${m.b?.code ?? ""} ${m.a?.name ?? ""} ${m.b?.name ?? ""} ${where(m)}`;
 const isWaiting = (m: Match) => (m.status === "pending" || m.status === "scheduled") && !m.calledAt;
-const isDone = (m: Match) => m.status === "finished" || m.status === "walkover";
-const scoreLine = (m: Match) => m.games.map((g) => `${g[0]}-${g[1]}`).join(", ");
 const hasPoints = (m: Match) => m.games.some((g) => g[0] + g[1] > 0);
 
 type Tone = "wait" | "late" | "called" | "live" | "done";
