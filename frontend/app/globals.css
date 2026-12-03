@@ -2,8 +2,8 @@
 
 /* Bảng màu Atlas cố định. Các mức slate thấp dùng cho bề mặt và viền, mức cao dùng cho chữ. */
 @theme {
-  --color-primary: #ff4210;
-  --color-primary-hover: #ff6a40;
+  --color-primary: #ff484e;
+  --color-primary-hover: #ff7a80;
   --color-secondary: #0c0d10;
   --color-background: #0c0d10;
   --color-foreground: #faf9f7;
@@ -16,8 +16,8 @@
   --color-line: #443941;
   --color-line-soft: #302b33;
   --color-on-primary: #180507;
-  --color-accent: #ff4210;
-  --color-live: #ff4210;
+  --color-accent: #ff484e;
+  --color-live: #ff484e;
   --color-success: #79e2b1;
   --color-warn: #ffd18b;
 

@@ -22,8 +22,8 @@
 }
 
 .atlas-canvas {
-  background: radial-gradient(ellipse min(60rem, 120vw) 30rem at 100% 0, #3d1608, transparent),
-    radial-gradient(ellipse min(44rem, 100vw) 24rem at 0 15rem, #24140f, transparent), var(--atlas-bg);
+  background: radial-gradient(ellipse min(60rem, 120vw) 30rem at 100% 0, #461522, transparent),
+    radial-gradient(ellipse min(44rem, 100vw) 24rem at 0 15rem, #29151d, transparent), var(--atlas-bg);
   color: var(--atlas-on-dark);
 }
 
@@ -38,7 +38,7 @@
 
 .atlas-band {
   background: linear-gradient(105deg, #121317 35%, #12131765 100%),
-    linear-gradient(118deg, #16171a 46%, #5a1a08 72%, #ff4210 78%, #7a1000 86%, #1a0c08 98%);
+    linear-gradient(118deg, #16171a 46%, #5d1120 72%, #da3549 78%, #671225 86%, #22141d 98%);
   color: var(--atlas-on-dark);
 }
 
@@ -48,7 +48,7 @@
   padding: clamp(1.125rem, 3.5vw, 2.5rem);
 }
 
-.atlas-band .atlas-tag { color: #ffb59c; }
+.atlas-band .atlas-tag { color: #ffadb5; }
 .atlas-band-note { color: var(--atlas-on-dark-muted); }
 .atlas-display-title {
   font-family: var(--font-sans);
@@ -73,7 +73,7 @@
   font-weight: 650;
 }
 
-.atlas-band-button:hover { background: #30251f; }
+.atlas-band-button:hover { background: #30242d; }
 .atlas-band-button[data-primary="true"] { border-color: var(--atlas-accent); background: var(--atlas-accent); color: var(--atlas-ink); }
 .atlas-band-button[data-primary="true"]:hover { background: var(--color-primary-hover); }
 .atlas-tabs,
@@ -89,7 +89,7 @@
   border: 1px solid transparent;
   color: var(--atlas-on-dark-muted);
 }
-.atlas-choice:hover { background: #2e2220; color: var(--atlas-on-dark); }
+.atlas-choice:hover { background: #2e2029; color: var(--atlas-on-dark); }
 .atlas-filter {
   border-color: var(--atlas-control-line);
   background: var(--atlas-card);
@@ -113,7 +113,7 @@
 select.atlas-field:not([multiple], [size]:not([size="1"])) {
   appearance: none;
   padding-inline-end: 2.5rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ff4210' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ff484e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right .75rem center;
   background-size: 1rem;
@@ -176,7 +176,7 @@ select.atlas-field :is(option, optgroup) {
 .atlas-login-panel { border: 1px solid var(--atlas-control-line); border-radius: var(--atlas-panel-radius); background: var(--atlas-card); }
 
 .atlas-sidebar { border-start-end-radius: var(--atlas-panel-radius); border-end-end-radius: var(--atlas-panel-radius); background: radial-gradient(ellipse at 70% 0%, #351720, transparent 48%), var(--atlas-bg); }
-.atlas-sidebar [aria-current="page"] { background: #3a1a10; border-inline-start-color: var(--atlas-accent); }
+.atlas-sidebar [aria-current="page"] { background: #351820; border-inline-start-color: var(--atlas-accent); }
 .atlas-screen { background: var(--atlas-bg); color: var(--atlas-on-dark); }
 
 /* Màn hình chiếu trên điện thoại: lướt dọc dừng ở đầu từng tab (Sân 1–4, Sân 5–8…, Trận tiếp theo), chừa chỗ thanh tab dính. */
@@ -249,7 +249,7 @@ body:has([data-ref-scoring]) .atlas-content {
 .atlas-nav .site-nav-indicator { border-radius: var(--atlas-button-radius); }
 .atlas-account-trigger { color: var(--atlas-on-dark); }
 .atlas-account-trigger:is(:hover, [aria-expanded="true"]) { background: #28292e; }
-.atlas-account-avatar { background: #3a1a10; color: #ffe2d6; }
+.atlas-account-avatar { background: #351820; color: #ffe0e3; }
 
 .atlas-login, .atlas-action {
   display: inline-flex;
@@ -274,7 +274,7 @@ body:has([data-ref-scoring]) .atlas-content {
 .atlas-tabbar { border-color: var(--atlas-line); border-radius: var(--atlas-panel-radius) var(--atlas-panel-radius) 0 0; background: rgb(12 13 16 / 96%); }
 .atlas-tabbar :is(a, button) { color: var(--atlas-muted); }
 .atlas-tabbar :is([aria-current="page"], [aria-expanded="true"]) { color: var(--atlas-accent); }
-.atlas-tabbar :is([aria-current="page"], [aria-expanded="true"]) > span { background: #361c12; }
+.atlas-tabbar :is([aria-current="page"], [aria-expanded="true"]) > span { background: #33191c; }
 
 .atlas-glow { position: relative; isolation: isolate; overflow: hidden; overflow: clip; border-radius: var(--atlas-panel-radius); background: #070709; }
 .atlas-glow::before {
@@ -283,7 +283,7 @@ body:has([data-ref-scoring]) .atlas-content {
   z-index: -1;
   pointer-events: none;
   inset: -60% 38% 6% -22%;
-  background: linear-gradient(116deg, transparent 34%, #4a1204 41%, #ff2a0a 46%, #ff7a1a 49%, #1a0000 53%, transparent 62%);
+  background: linear-gradient(116deg, transparent 34%, #450c16 41%, #e9202f 46%, #ff575f 49%, #6b0c20 53%, transparent 62%);
   filter: blur(36px);
   opacity: .79;
   transform: rotate(-8deg);
@@ -291,7 +291,7 @@ body:has([data-ref-scoring]) .atlas-content {
 
 .atlas-hero { padding-top: calc(var(--atlas-nav-height) + clamp(2.5rem, 6vw, 5rem)); }
 .atlas-intro { width: min(100%, 34rem); min-width: 0; }
-.atlas-intro .atlas-tag { color: #ffe6dc; }
+.atlas-intro .atlas-tag { color: #ffe4e7; }
 .atlas-tournament-name {
   margin-block: .75rem 1rem;
   padding-bottom: 1rem;
@@ -343,12 +343,12 @@ body:has([data-ref-scoring]) .atlas-content {
   padding: clamp(1rem, 2.5vw, 1.75rem);
   border: 1px solid var(--atlas-line);
   border-radius: var(--atlas-panel-radius);
-  background: radial-gradient(ellipse at 90% 0%, #33190f, transparent 62%), linear-gradient(145deg, #191a1e, #101115);
+  background: radial-gradient(ellipse at 90% 0%, #331a20, transparent 62%), linear-gradient(145deg, #191a1e, #101115);
   transition: border-color .2s;
 }
 .atlas-work:hover { border-color: var(--atlas-accent); }
 .atlas-badge { display: inline-flex; gap: .4rem; align-items: center; padding: .3rem .55rem; border: 1px solid #44434a; border-radius: var(--atlas-button-radius); background: #101014; color: #eeebeb; font-size: .6875rem; font-weight: 600; }
-.atlas-badge[data-status="ongoing"] { color: #ffb59c; border-color: #8c3a1f; }
+.atlas-badge[data-status="ongoing"] { color: #ffadb2; border-color: #8c3547; }
 .atlas-badge[data-status="ongoing"]::before { content: ""; width: .375rem; height: .375rem; border-radius: 50%; background: var(--atlas-accent); }
 .atlas-badge[data-status="draft"] { color: #fbd695; border-color: #755331; }
 
