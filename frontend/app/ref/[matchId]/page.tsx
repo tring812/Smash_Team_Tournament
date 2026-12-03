@@ -61,7 +61,7 @@ function ReminderBanner({ r, onClose }: { r: Reminder; onClose: () => void }) {
         {r.changeEnds && <p className="text-sm text-slate-700">Màn hình đã tự đổi bên cho khớp vị trí mới.</p>}
       </div>
       <span className="tabular text-4xl font-black text-slate-900" aria-label={`Còn ${left} giây`}>{left > 0 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : "Hết giờ"}</span>
-      <button type="button" onClick={onClose} className="min-h-11 rounded-full bg-black px-4 text-sm font-bold text-white">Tiếp tục</button>
+      <button type="button" onClick={onClose} className="min-h-11 rounded-full bg-primary text-on-primary hover:bg-primary-hover px-4 text-sm font-bold">Tiếp tục</button>
     </div>
   );
 }
@@ -439,7 +439,8 @@ export default function ScoringPage() {
             {(doubles ? (["a1", "a2", "b1", "b2"] as Slot[]) : (["a1", "b1"] as Slot[])).map((s) => (
               <button key={s} type="button" disabled={s === state.server}
                 onClick={() => { setFixing(false); enqueue([{ type: "fix_server", server: s }]); }}
-                className="min-h-11 rounded-full bg-black px-4 text-xs sm:text-sm font-bold text-white touch-manipulation disabled:bg-slate-300 disabled:text-slate-600">
+                // Người đang giao: viền + chữ màu nhấn (không bấm được), nổi bật mà không giống nút bấm được.
+                className="min-h-11 rounded-full border border-line bg-surface-2 px-4 text-xs sm:text-sm font-bold text-fg touch-manipulation hover:border-primary disabled:border-2 disabled:border-primary disabled:bg-transparent disabled:text-primary">
                 {name(s)}{s === state.server ? " (đang giao)" : ""}
               </button>
             ))}
@@ -531,7 +532,7 @@ function ServePicker({ match, doubles, defaultSide, gameNo, onPick }: {
         <p className="text-sm sm:text-base font-bold text-slate-900">Bên nào giao cầu trước? (bốc thăm / tung cầu)</p>
         <div className="mt-2 flex flex-wrap justify-center gap-2">
           {(["a", "b"] as const).map((s) => (
-            <button key={s} type="button" onClick={() => onPick(`${s}1` as Slot, null)} className={`${btn} bg-black text-white touch-manipulation`}>{match[s]?.name ?? s} giao</button>
+            <button key={s} type="button" onClick={() => onPick(`${s}1` as Slot, null)} className={`${btn} bg-primary text-on-primary hover:bg-primary-hover touch-manipulation`}>{match[s]?.name ?? s} giao</button>
           ))}
         </div>
       </div>
@@ -565,7 +566,7 @@ function ServePicker({ match, doubles, defaultSide, gameNo, onPick }: {
           <p className="text-sm font-semibold text-slate-700">Ai nhận?</p>
           <div className="mt-1 flex flex-wrap justify-center gap-2">
             {([`${otherSide(side)}1`, `${otherSide(side)}2`] as Slot[]).map((s) => (
-              <button key={s} type="button" onClick={() => onPick(server, s)} className={`${btn} bg-black text-white`}>{label(s)} nhận</button>
+              <button key={s} type="button" onClick={() => onPick(server, s)} className={`${btn} bg-primary text-on-primary hover:bg-primary-hover`}>{label(s)} nhận</button>
             ))}
           </div>
         </div>

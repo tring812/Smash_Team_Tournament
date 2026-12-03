@@ -212,7 +212,7 @@ export default function MatchesPage() {
                         <Button variant="ghost" className="px-3" disabled={busy} onClick={() => setMoving(m)} aria-label={`Dời trận ${m.a?.name} gặp ${m.b?.name}`}>
                           <Clock className="w-4 h-4" aria-hidden />Dời
                         </Button>
-                        <Link href={`/ref/${m.id}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-black px-4 text-sm font-bold text-white hover:bg-black/85">
+                        <Link href={`/ref/${m.id}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-bold text-on-primary hover:bg-primary-hover">
                           <PenLine className="w-4 h-4" aria-hidden />Nhập điểm
                         </Link>
                         </span>

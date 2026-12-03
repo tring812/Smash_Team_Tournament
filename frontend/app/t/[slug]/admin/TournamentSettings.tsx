@@ -68,7 +68,7 @@ export function TournamentInfoCard({ matches }: { matches: Match[] | null }) {
           <p className="flex items-center gap-2 font-bold"><CalendarClock className="h-4 w-4" aria-hidden />Xếp lại lịch {askReschedule} trận chưa đánh?</p>
           <p className="mt-1">Lịch hiện tại được xếp theo số sân / phút mỗi trận cũ. Trận đã gọi vào sân hoặc đang đánh giữ nguyên.</p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Link href={`/t/${form.slug}/admin/schedule`} className="inline-flex min-h-11 items-center rounded-full bg-black px-4 text-sm font-bold text-white">Xếp lại lịch</Link>
+            <Link href={`/t/${form.slug}/admin/schedule`} className="inline-flex min-h-11 items-center rounded-full bg-primary text-on-primary hover:bg-primary-hover px-4 text-sm font-bold">Xếp lại lịch</Link>
             <Button variant="ghost" onClick={() => setAskReschedule(null)}>Để sau</Button>
           </div>
         </div>
