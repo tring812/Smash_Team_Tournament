@@ -48,7 +48,7 @@ export const ACTION_LABEL: Record<TournamentEvent["action"], string> = {
 
 const STAFF_ROLE: Record<string, string> = { organizer: "BTC", referee: "trọng tài" };
 const TOURNAMENT_FIELD: Record<string, string> = {
-  name: "tên", slug: "đường dẫn", venue: "địa điểm", startsAt: "giờ khai mạc", courts: "số sân", slotMinutes: "phút/trận",
+  name: "tên", slug: "đường dẫn", venue: "địa điểm", startsAt: "giờ khai mạc", courts: "số sân", slotMinutes: "phút/trận", restMinutes: "phút nghỉ",
   maxCategoriesPerAthlete: "số nội dung tối đa", status: "trạng thái",
 };
 const TOURNAMENT_STATUS: Record<string, string> = { draft: "nháp", published: "công bố", ongoing: "đang diễn ra", completed: "kết thúc" };

@@ -10,7 +10,7 @@ import { Button, Card, Field, Modal, Notice } from "../../../components/ui";
 import { useAdmin } from "./AdminContext";
 
 /**
- * Sửa thông tin giải: tên, đường dẫn, địa điểm, giờ bắt đầu, số sân, phút/trận, giới hạn nội dung/VĐV.
+ * Sửa thông tin giải: tên, đường dẫn, địa điểm, giờ bắt đầu, số sân, phút/trận, phút nghỉ, giới hạn nội dung/VĐV.
  * Đổi số sân hoặc phút/trận mà còn trận đã xếp lịch chưa đánh → hỏi có xếp lại lịch không (sang trang Xếp lịch).
  */
 export function TournamentInfoCard({ matches }: { matches: Match[] | null }) {
@@ -18,13 +18,13 @@ export function TournamentInfoCard({ matches }: { matches: Match[] | null }) {
   const router = useRouter();
   const initial = {
     name: t.name, slug: t.slug, venue: t.venue ?? "", startsAt: isoToVnLocal(t.starts_at),
-    courts: t.courts, slotMinutes: t.slot_minutes,
+    courts: t.courts, slotMinutes: t.slot_minutes, restMinutes: t.rest_minutes ?? 10,
     maxCategoriesPerAthlete: t.max_categories_per_athlete ? String(t.max_categories_per_athlete) : "",
   };
   const [form, setForm] = useState(initial);
   const [askReschedule, setAskReschedule] = useState<number | null>(null);
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => {
-    const numeric = k === "courts" || k === "slotMinutes";
+    const numeric = k === "courts" || k === "slotMinutes" || k === "restMinutes";
     setForm((f) => ({ ...f, [k]: numeric ? Number(e.target.value) : e.target.value }));
   };
   const dirty = JSON.stringify(form) !== JSON.stringify(initial);
@@ -35,7 +35,7 @@ export function TournamentInfoCard({ matches }: { matches: Match[] | null }) {
     const maxCategoriesPerAthlete = form.maxCategoriesPerAthlete.trim() ? Number(form.maxCategoriesPerAthlete) : null;
     const ok = await act(() => api<Tournament>(`/tournaments/${t.id}`, {
       method: "PATCH",
-      body: { name: form.name, slug: form.slug, venue: form.venue, startsAt: vnLocalToIso(form.startsAt), courts: form.courts, slotMinutes: form.slotMinutes, maxCategoriesPerAthlete },
+      body: { name: form.name, slug: form.slug, venue: form.venue, startsAt: vnLocalToIso(form.startsAt), courts: form.courts, slotMinutes: form.slotMinutes, restMinutes: form.restMinutes, maxCategoriesPerAthlete },
     }), (r) => (r.unplacedMatches
       ? `Đã lưu thông tin giải — ${r.unplacedMatches} trận xếp ở sân bị bỏ đã về "Chưa xếp", hãy xếp lại trên lưới`
       : "Đã lưu thông tin giải"));
@@ -56,6 +56,7 @@ export function TournamentInfoCard({ matches }: { matches: Match[] | null }) {
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
           <Field label="Số sân" type="number" min={1} max={50} required value={form.courts} onChange={set("courts")} />
           <Field label="Phút / trận" type="number" min={5} max={240} required value={form.slotMinutes} onChange={set("slotMinutes")} />
+          <Field label="Phút nghỉ giữa 2 trận" type="number" min={0} max={60} required value={form.restMinutes} onChange={set("restMinutes")} hint="VĐV vừa đánh xong được ưu tiên nghỉ; 0 = không cần" />
           <Field label="Nội dung tối đa / VĐV" type="number" min={1} max={20} placeholder="Không giới hạn" value={form.maxCategoriesPerAthlete} onChange={set("maxCategoriesPerAthlete")} hint="Bỏ trống = không giới hạn" />
         </div>
         <div className="flex flex-wrap gap-2">
