@@ -123,6 +123,8 @@ const schemas = {
     kind: z.enum(['play', 'break']).optional(),
     label: z.string().trim().max(60).nullable().optional(),
   }).refine((o) => Object.values(o).some((v) => v !== undefined), { message: 'Không có gì để cập nhật' }),
+  // Chọn nhiều trận trên lưới: gỡ khỏi lịch / rút về hàng chờ, cả lô một giao dịch.
+  bulkMatches: z.object({ action: z.enum(['unplace', 'uncall']), matchIds: z.array(z.uuid()).min(1).max(100) }),
   placeMatch: z.object({
     slotId: z.uuid().nullable(),
     court: z.number().int().min(1).max(50).optional(),
