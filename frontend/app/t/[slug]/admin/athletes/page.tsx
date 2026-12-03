@@ -4,7 +4,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { IdCard, Pencil, Phone, Search, UserRound, UserX } from "lucide-react";
 import { api } from "../../../../lib/api";
 import { usePoll } from "../../../../lib/usePoll";
-import type { Athlete, AthleteDisqualification } from "../../../../lib/types";
+import type { Athlete, AthleteDisqualification, Staff } from "../../../../lib/types";
 import { Button, Card, CardSkeleton, DqBadge, EmptyState, Field, Modal, Notice, PageHeader, Select } from "../../../../components/ui";
 import { useAdmin } from "../AdminContext";
 
@@ -19,6 +19,7 @@ export default function AthletesPage() {
   const list = usePoll((s) => api<Athlete[]>(`/tournaments/${t.id}/athletes`, { signal: s }), [t.id, version], 60_000);
   const [q, setQ] = useState("");
   const [editing, setEditing] = useState<Athlete | null>(null);
+  const staff = usePoll((s) => api<Staff[]>(`/tournaments/${t.id}/staff`, { signal: s }), [t.id, version], 120_000);
   const [disqualifying, setDisqualifying] = useState<Athlete | null>(null);
 
   const rows = useMemo(() => {
@@ -89,6 +90,7 @@ export default function AthletesPage() {
                       <td className="px-5 py-3 font-semibold text-slate-900 sm:px-6">
                         {a.full_name}
                         {(homonyms.get(fold(a.full_name)) ?? 0) > 1 && <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-800">trùng tên</span>}
+                        {a.user_name && <span className="ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-bold text-sky-800">cầm còi: {a.user_name}</span>}
                       </td>
                       <td className="tabular py-3 pr-3">{a.student_id ?? <span className="text-slate-400">—</span>}</td>
                       <td className="tabular py-3 pr-3">{a.phone ? <a href={`tel:${a.phone}`} className="underline-offset-2 hover:underline">{a.phone}</a> : <span className="text-slate-400">—</span>}</td>
@@ -112,7 +114,7 @@ export default function AthletesPage() {
               {rows.map((a) => (
                 <li key={a.id} className="flex flex-wrap items-start gap-3 rounded-2xl border border-slate-100 p-3 text-sm">
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-slate-900">{a.full_name}</p>
+                    <p className="font-semibold text-slate-900">{a.full_name}{a.user_name && <span className="ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-bold text-sky-800">cầm còi: {a.user_name}</span>}</p>
                     <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-slate-600">
                       <span className="inline-flex items-center gap-1"><IdCard className="h-3.5 w-3.5" aria-hidden />{a.student_id ?? "—"}</span>
                       <span className="inline-flex items-center gap-1"><Phone className="h-3.5 w-3.5" aria-hidden />{a.phone ? <a href={`tel:${a.phone}`}>{a.phone}</a> : "—"}</span>
@@ -129,7 +131,7 @@ export default function AthletesPage() {
         )}
       </Card>
 
-      <EditAthlete key={editing?.id ?? "none"} athlete={editing} onClose={() => setEditing(null)}
+      <EditAthlete key={editing?.id ?? "none"} athlete={editing} staff={staff.data ?? []} onClose={() => setEditing(null)}
         onSaved={(name) => act(async () => undefined, `Đã cập nhật hồ sơ ${name}`)} />
       {disqualifying && <DisqualifyAthlete key={disqualifying.id} athlete={disqualifying} onClose={() => setDisqualifying(null)} />}
     </div>
@@ -192,11 +194,13 @@ function DisqualifyAthlete({ athlete, onClose }: { athlete: Athlete; onClose: ()
   );
 }
 
-function EditAthlete({ athlete, onClose, onSaved }: { athlete: Athlete | null; onClose: () => void; onSaved: (name: string) => unknown }) {
+function EditAthlete({ athlete, staff, onClose, onSaved }: { athlete: Athlete | null; staff: Staff[]; onClose: () => void; onSaved: (name: string) => unknown }) {
   const [f, setF] = useState({
     fullName: athlete?.full_name ?? "", studentId: athlete?.student_id ?? "", phone: athlete?.phone ?? "",
-    email: athlete?.email ?? "", club: athlete?.club ?? "",
+    email: athlete?.email ?? "", club: athlete?.club ?? "", userId: athlete?.user_id ?? "",
   });
+  // Gợi ý theo tên trùng (BTC vẫn tự chọn): người kiêm trọng tài thường có tài khoản cùng họ tên.
+  const sameName = (s: Staff) => Boolean(athlete) && fold(s.full_name) === fold(athlete?.full_name ?? "");
   const [err, setErr] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -208,7 +212,10 @@ function EditAthlete({ athlete, onClose, onSaved }: { athlete: Athlete | null; o
     try {
       await api(`/athletes/${athlete.id}`, {
         method: "PATCH",
-        body: { fullName: f.fullName, studentId: f.studentId || null, phone: f.phone || null, email: f.email || null, club: f.club },
+        body: {
+          fullName: f.fullName, studentId: f.studentId || null, phone: f.phone || null, email: f.email || null, club: f.club,
+          ...(f.userId !== (athlete.user_id ?? "") ? { userId: f.userId || null } : {}),
+        },
       });
       await onSaved(f.fullName);
       onClose();
@@ -232,6 +239,13 @@ function EditAthlete({ athlete, onClose, onSaved }: { athlete: Athlete | null; o
           </div>
           <Field label="Email" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} maxLength={254} autoComplete="off" />
           <Field label="CLB / Khoa" value={f.club} onChange={(e) => setF({ ...f, club: e.target.value })} maxLength={120} />
+          <Select label="Cũng là trọng tài (tài khoản)" value={f.userId} onChange={(e) => setF({ ...f, userId: e.target.value })}>
+            <option value="">— Không cầm còi —</option>
+            {[...staff].sort((x, y) => Number(sameName(y)) - Number(sameName(x))).map((s) => (
+              <option key={s.user_id} value={s.user_id}>{s.full_name}{s.role === "organizer" ? " (BTC)" : ""}{sameName(s) ? " · trùng tên" : ""}</option>
+            ))}
+          </Select>
+          <p className="-mt-2 text-xs text-slate-500">Gắn để hệ thống không gọi người này thi đấu khi đang cầm còi, và ngược lại.</p>
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={onClose}>Huỷ</Button>
             <Button type="submit" variant="primary" loading={saving}>Lưu</Button>

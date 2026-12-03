@@ -16,7 +16,7 @@
  */
 const { notFound, conflict, unprocessable } = require('../errors');
 const { withTx, requireOrganizer, logEvent } = require('./tournamentService');
-const { DISQUALIFIABLE_ENTRY_SQL } = require('./shared');
+const { DISQUALIFIABLE_ENTRY_SQL, requireStaffName } = require('./shared');
 
 /** @typedef {import('./tournamentService').Pool} Pool */
 /** @typedef {import('./tournamentService').Queryable} Queryable */
@@ -120,7 +120,8 @@ async function resolveAthlete(c, tid, p) {
 async function listAthletes(db, viewer, tid) {
   await requireOrganizer(db, tid, viewer);
   const { rows } = await db.query(
-    `SELECT a.id, a.full_name, a.student_id, a.phone, a.email, a.club, a.created_at,
+    `SELECT a.id, a.full_name, a.student_id, a.phone, a.email, a.club, a.created_at, a.user_id,
+            (SELECT u.full_name FROM users u WHERE u.id = a.user_id) AS user_name,
             COALESCE(json_agg(json_build_object('entryId', e.id, 'categoryId', c.id, 'categoryCode', c.code, 'entryName',
                        CASE WHEN e.player2_name IS NULL THEN e.player1_name ELSE e.player1_name || ' / ' || e.player2_name END,
                         'disqualified', e.disqualified_at IS NOT NULL,
@@ -139,7 +140,7 @@ async function listAthletes(db, viewer, tid) {
 /**
  * Sửa hồ sơ VĐV; đổi tên thì cập nhật tên hiển thị ở mọi đội có VĐV này.
  * @param {Pool} pool @param {Viewer} viewer @param {string} athleteId
- * @param {{ fullName?: string, studentId?: string|null, phone?: string|null, email?: string|null, club?: string }} patch
+ * @param {{ fullName?: string, studentId?: string|null, phone?: string|null, email?: string|null, club?: string, userId?: string|null }} patch
  */
 async function updateAthlete(pool, viewer, athleteId, patch) {
   return withTx(pool, async (c) => {
@@ -161,15 +162,21 @@ async function updateAthlete(pool, viewer, athleteId, patch) {
     }
     if (patch.email !== undefined) next.email = patch.email ? patch.email.trim().toLowerCase() : null;
     if (patch.club !== undefined) next.club = patch.club.trim();
+    // Người kiêm trọng tài: chỉ gắn được tài khoản đang là trọng tài / BTC của CHÍNH giải này.
+    if (patch.userId !== undefined) {
+      if (patch.userId) await requireStaffName(c, a.tournament_id, patch.userId);
+      next.user_id = patch.userId;
+    }
     try {
       await c.query(
-        `UPDATE athletes SET full_name = $2, name_key = $3, student_id = $4, phone = $5, email = $6, club = $7 WHERE id = $1`,
-        [a.id, next.full_name, next.name_key, next.student_id, next.phone, next.email, next.club],
+        `UPDATE athletes SET full_name = $2, name_key = $3, student_id = $4, phone = $5, email = $6, club = $7, user_id = $8 WHERE id = $1`,
+        [a.id, next.full_name, next.name_key, next.student_id, next.phone, next.email, next.club, next.user_id],
       );
     } catch (err) {
       if (/** @type {any} */ (err).code === '23505') {
-        throw conflict('ATHLETE_DUPLICATE', /phone/.test(/** @type {any} */ (err).constraint ?? /** @type {any} */ (err).message)
-          ? 'SĐT này đã thuộc VĐV khác trong giải' : 'MSSV này đã thuộc VĐV khác trong giải');
+        const which = /** @type {any} */ (err).constraint ?? /** @type {any} */ (err).message;
+        throw conflict('ATHLETE_DUPLICATE', /user/.test(which) ? 'Tài khoản này đã gắn với VĐV khác trong giải'
+          : /phone/.test(which) ? 'SĐT này đã thuộc VĐV khác trong giải' : 'MSSV này đã thuộc VĐV khác trong giải');
       }
       throw err;
     }
@@ -179,7 +186,7 @@ async function updateAthlete(pool, viewer, athleteId, patch) {
     }
     const fields = Object.keys(patch).filter((k) => patch[k] !== undefined);
     await logEvent(c, a.tournament_id, null, viewer.id, 'athlete_update', { name: next.full_name, before: a.full_name, fields });
-    return { id: a.id, full_name: next.full_name, student_id: next.student_id, phone: next.phone, email: next.email, club: next.club };
+    return { id: a.id, full_name: next.full_name, student_id: next.student_id, phone: next.phone, email: next.email, club: next.club, user_id: next.user_id };
   });
 }
 
