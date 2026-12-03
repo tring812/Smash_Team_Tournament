@@ -195,11 +195,11 @@ export function PlayerProfile({ p, standings, highlight, onClear }: {
             {doneMatches.length > 0 && (
               <div role="group" aria-label="Lọc lịch sử đấu" className="atlas-filter-bar flex gap-1 bg-slate-100 p-0.5 text-xs">
                 <button type="button" aria-pressed={filter === "all"} onClick={() => setFilter("all")}
-                  className="atlas-choice min-h-8 cursor-pointer rounded-full px-2.5 font-semibold transition-colors">
+                  className="atlas-choice min-h-11 cursor-pointer rounded-full px-2.5 font-semibold transition-colors">
                   Tất cả ({total})
                 </button>
                 <button type="button" aria-pressed={filter === "done"} onClick={() => setFilter("done")}
-                  className="atlas-choice min-h-8 cursor-pointer rounded-full px-2.5 font-semibold transition-colors">
+                  className="atlas-choice min-h-11 cursor-pointer rounded-full px-2.5 font-semibold transition-colors">
                   Lịch sử ({doneMatches.length})
                 </button>
               </div>

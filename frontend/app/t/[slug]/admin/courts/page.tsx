@@ -15,6 +15,7 @@ import { matchTitle } from "../../../../components/MatchViews";
 import { useAdmin } from "../AdminContext";
 import { CorrectResultModal } from "../CorrectResultModal";
 import { MoveMatchModal } from "../MoveMatchModal";
+import { CourtFocusBar, focusCourts, useCourtFocus } from "../CourtFocus";
 import { MatchRefBaseOptions, NO_REFEREE, NoRefereeHint, RefereeOptions, matchRefBody, matchRefValue, refereeNotes, type RefNote } from "../RefereeOptions";
 
 type QueueItem = CourtBoard["queue"][number];
@@ -187,6 +188,8 @@ export default function CourtsPage() {
   });
 
   const courts = b?.courts ?? [];
+  const [focus, setFocus] = useCourtFocus();
+  const shown = focusCourts(courts, (c) => c.court, focus);
   const busyCourts = courts.filter((c) => c.current).map((c) => c.court);
   const count = {
     free: courts.filter((c) => !c.current).length,
@@ -228,7 +231,7 @@ export default function CourtsPage() {
                 <div role="tablist" aria-label="Ngày thi đấu" className="atlas-filter-bar flex gap-1 overflow-x-auto bg-slate-100 p-1">
                   {days.map((d, i) => (
                     <button key={d} type="button" role="tab" aria-selected={d === day} onClick={() => setPickedDay(d)}
-                      className="atlas-choice min-h-9 shrink-0 cursor-pointer rounded-full px-3.5 text-xs font-bold transition-colors">
+                      className="atlas-choice min-h-11 shrink-0 cursor-pointer rounded-full px-3.5 text-xs font-bold transition-colors">
                       N{i + 1} · {fmtDay(d)}{d === today && " · hôm nay"}
                     </button>
                   ))}
@@ -243,26 +246,27 @@ export default function CourtsPage() {
             </div>
             <div className="flex items-center gap-3 text-xs text-slate-500">
               <span className="flex items-center gap-1.5"><span aria-hidden className={`h-1.5 w-1.5 rounded-full ${live ? "bg-emerald-600" : "bg-slate-400"}`} />{live ? "Trực tiếp" : "Tự cập nhật 5 giây"}</span>
-              <Link href={`/t/${t.slug}/admin/schedule`} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-slate-200 bg-surface px-3.5 font-bold text-slate-700 hover:border-slate-400">
+              <Link href={`/t/${t.slug}/admin/schedule`} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-slate-200 bg-surface px-3.5 font-bold text-slate-700 hover:border-slate-400">
                 <CalendarClock className="h-3.5 w-3.5" aria-hidden />Xếp lịch
               </Link>
             </div>
           </div>
 
+          <CourtFocusBar courts={courts.map((c) => c.court)} focus={focus} onFocus={setFocus} />
           <Card className="overflow-hidden">
             <div ref={gridRef} className="max-h-[calc(100dvh-13rem)] overflow-auto overscroll-x-contain">
-              <table className="w-full table-fixed border-separate border-spacing-0 text-sm" style={{ minWidth: `${6 + courts.length * 13.5}rem` }}>
+              <table className="w-full table-fixed border-separate border-spacing-0 text-sm" style={{ minWidth: `${6 + shown.length * 13.5}rem` }}>
                 <colgroup>
                   <col className="w-24 sm:w-28" />
-                  {courts.map((c) => <col key={c.court} />)}
+                  {shown.map((c) => <col key={c.court} />)}
                 </colgroup>
                 <thead className="sticky top-0 z-20 bg-slate-50 text-left text-xs font-bold uppercase tracking-wide text-slate-500">
                   <tr>
                     <th scope="col" className="sticky left-0 z-30 border-b border-slate-100 bg-slate-50 px-4 py-3">Giờ</th>
-                    {courts.map((c) => (
+                    {shown.map((c) => (
                       <th key={c.court} scope="col" className="border-b border-l border-slate-100 p-0">
                         <button type="button" onClick={() => openSheet(c.court, nowSlot?.id ?? null)} aria-label={`Mở sân ${c.court}`}
-                          className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-none! px-4 py-2.5 text-left text-xs font-bold uppercase tracking-wide text-slate-500 transition-colors hover:bg-surface-2 hover:text-slate-800">
+                          className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-none! px-4 py-2.5 text-left text-xs font-bold uppercase tracking-wide text-slate-500 transition-colors hover:bg-surface-2 hover:text-slate-800">
                           <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${!c.current ? "bg-emerald-600" : c.current.status === "live" ? "bg-red-600" : "bg-amber-500"}`} />
                           Sân {c.court}
                         </button>
@@ -274,7 +278,7 @@ export default function CourtsPage() {
                       <span className="block text-sm font-semibold text-primary">Trên sân</span>
                       <span className="mt-0.5 block text-xs font-normal text-slate-500">Hiện tại</span>
                     </th>
-                    {courts.map((c) => (
+                    {shown.map((c) => (
                       <td key={c.court} className="border-b border-l border-slate-200 p-0 align-top">
                         <NowCell c={c} sug={c.suggestionId ? queueById.get(c.suggestionId)?.match : undefined} now={now}
                           onOpen={() => openSheet(c.court, nowSlot?.id ?? null)} />
@@ -285,7 +289,7 @@ export default function CourtsPage() {
                 <tbody>
                   {!daySlots.length && (
                     <tr>
-                      <td colSpan={courts.length + 1} className="px-4 py-8 text-center text-sm text-slate-500">
+                      <td colSpan={shown.length + 1} className="px-4 py-8 text-center text-sm text-slate-500">
                         {slotsPoll.data ? <>Chưa có lưới giờ. Tạo khung giờ và xếp trận ở <Link href={`/t/${t.slug}/admin/schedule`} className="font-bold text-primary underline">Xếp lịch sân</Link>; vẫn gọi trận được bằng cách nhấn tên sân.</> : "Đang tải lưới giờ…"}
                       </td>
                     </tr>
@@ -297,7 +301,7 @@ export default function CourtsPage() {
                       return (
                         <tr key={s.id} className="border-t border-slate-100">
                           <th scope="row" className="tabular sticky left-0 z-10 border-t border-slate-100 bg-slate-50 px-4 py-2.5 text-left text-sm font-semibold text-slate-500">{time}</th>
-                          <td colSpan={courts.length} className="border-t border-l border-slate-100 bg-[repeating-linear-gradient(135deg,var(--color-slate-100)_0_6px,var(--color-surface)_6px_12px)] px-4 py-2.5 text-center text-xs font-semibold text-slate-500">
+                          <td colSpan={shown.length} className="border-t border-l border-slate-100 bg-[repeating-linear-gradient(135deg,var(--color-slate-100)_0_6px,var(--color-surface)_6px_12px)] px-4 py-2.5 text-center text-xs font-semibold text-slate-500">
                             <span className="inline-flex items-center gap-1.5"><Coffee className="h-3.5 w-3.5" aria-hidden />{s.label ?? "Nghỉ"}</span>
                           </td>
                         </tr>
@@ -309,7 +313,7 @@ export default function CourtsPage() {
                           <span className={`block text-sm font-semibold leading-snug ${isNow ? "text-primary" : "text-slate-900"}`}>{time}</span>
                           <span className="mt-0.5 block text-xs font-normal text-slate-500">{isNow ? "Bây giờ" : `${s.minutes}′`}</span>
                         </th>
-                        {courts.map((c) => {
+                        {shown.map((c) => {
                           const here = byCell.get(`${s.id}:${c.court}`) ?? [];
                           const first = here.find((m) => !isDone(m)) ?? here[0];
                           const st = first ? statusOf(first, proj.get(first.id), c.court) : null;
@@ -355,7 +359,7 @@ export default function CourtsPage() {
                   <UserCheck className="h-4 w-4 shrink-0" aria-hidden /><span className="sr-only">Trọng tài sân {sc.court}</span>
                   <select value={sc.referee?.id ?? ""} disabled={savingCourt === sc.court} aria-busy={savingCourt === sc.court}
                     onChange={(e) => void setCourtReferee(sc.court, e.target.value)}
-                    className={`${textInputClass} min-h-10 cursor-pointer py-1.5 text-xs sm:text-xs`}>
+                    className={`${textInputClass} min-h-11 cursor-pointer py-1.5 text-xs sm:text-xs`}>
                     <option value="">— Chưa có trọng tài sân —</option>
                     <RefereeOptions staff={staff.data ?? []} notes={refereeNotes(b?.courts ?? [], sc.court)} />
                   </select>
@@ -562,7 +566,7 @@ function MatchRefSelect({ m, courtRef, staff, saving, onAssign, notes }: {
       <select value={matchRefValue(m, Boolean(courtRef))} disabled={saving} aria-busy={saving}
         aria-label={`Trọng tài trận ${m.a?.name ?? "?"} gặp ${m.b?.name ?? "?"}`}
         onChange={(e) => void onAssign(m, e.target.value)}
-        className={`${textInputClass} min-h-10 cursor-pointer py-1.5 text-xs sm:text-xs`}>
+        className={`${textInputClass} min-h-11 cursor-pointer py-1.5 text-xs sm:text-xs`}>
         <MatchRefBaseOptions courtLabel={courtRef ? `TT sân (${courtRef.name})` : null} />
         <RefereeOptions staff={staff} notes={notes} disableBusy />
       </select>
@@ -585,11 +589,11 @@ function SheetRow({ m, q, suggested = false, withRef = false, court, courtBusy, 
   const planned = m.plannedCourt ?? m.court;
   const actions = waiting && q && (
     <div className="flex shrink-0 items-center gap-1.5">
-      <Button variant="primary" className="min-h-10 px-3 text-xs sm:px-3" disabled={busy || courtBusy || blocked} onClick={() => onCall(m, court)}
+      <Button variant="primary" className="min-h-11 px-3 text-xs sm:px-3" disabled={busy || courtBusy || blocked} onClick={() => onCall(m, court)}
         aria-label={`Gọi ${m.a?.name ?? "?"} gặp ${m.b?.name ?? "?"} vào sân ${court}`}>
         <Megaphone className="h-4 w-4" aria-hidden />Gọi
       </Button>
-      <Button variant="ghost" className="min-h-10 px-2.5 sm:px-2.5" disabled={busy} onClick={() => onMove(m)} aria-label={`Dời trận ${m.a?.name} gặp ${m.b?.name}`}>
+      <Button variant="ghost" className="min-h-11 px-2.5 sm:px-2.5" disabled={busy} onClick={() => onMove(m)} aria-label={`Dời trận ${m.a?.name} gặp ${m.b?.name}`}>
         <Clock className="h-4 w-4" aria-hidden />
       </Button>
     </div>
@@ -621,11 +625,11 @@ function SheetRow({ m, q, suggested = false, withRef = false, court, courtBusy, 
           {isDone(m) && (
             <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
               {m.games.length > 0 && <span className="tabular font-bold text-slate-600">{scoreLine(m)}</span>}
-              <Link href={`/bien-ban/${m.id}`} className="inline-flex min-h-9 items-center gap-1 font-semibold text-slate-600 underline decoration-slate-400/60 underline-offset-2 hover:text-primary">
+              <Link href={`/bien-ban/${m.id}`} className="inline-flex min-h-11 items-center gap-1 font-semibold text-slate-600 underline decoration-slate-400/60 underline-offset-2 hover:text-primary">
                 <FileText className="h-3.5 w-3.5" aria-hidden />Biên bản
               </Link>
               {m.a && m.b && (
-                <button type="button" onClick={() => onCorrect(m)} className="inline-flex min-h-9 cursor-pointer items-center gap-1 font-semibold text-primary">
+                <button type="button" onClick={() => onCorrect(m)} className="inline-flex min-h-11 cursor-pointer items-center gap-1 font-semibold text-primary">
                   <Pencil className="h-3.5 w-3.5" aria-hidden />Sửa kết quả
                 </button>
               )}
@@ -633,7 +637,7 @@ function SheetRow({ m, q, suggested = false, withRef = false, court, courtBusy, 
           )}
           {waiting && !q && <p className="mt-1 text-xs text-slate-500">Chưa đủ 2 đội — chưa gọi được.</p>}
           {isOnCourt(m) && m.court !== null && m.court !== court && (
-            <Button variant="ghost" className="mt-1 min-h-9 px-2 text-xs" onClick={() => onOpenCourt(m.court!)}>Mở sân {m.court}</Button>
+            <Button variant="ghost" className="mt-1 min-h-11 px-2 text-xs" onClick={() => onOpenCourt(m.court!)}>Mở sân {m.court}</Button>
           )}
         </div>
         {actions}

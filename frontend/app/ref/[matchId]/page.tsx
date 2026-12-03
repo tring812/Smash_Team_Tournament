@@ -334,7 +334,7 @@ export default function ScoringPage() {
     <div data-ref-scoring className="mx-auto max-w-2xl space-y-2.5 sm:space-y-3">
       <div className="atlas-band theme-fixed rounded-2xl border-t-4 border-primary p-3 sm:p-4 text-sm shadow-sm">
         <div className="flex items-center justify-between gap-2">
-          <Link href="/ref" className="inline-flex min-h-10 items-center gap-1 rounded-full bg-white/10 px-3 text-xs font-bold text-white transition-colors hover:bg-white/20">
+          <Link href="/ref" className="inline-flex min-h-11 items-center gap-1 rounded-full bg-white/10 px-3 text-xs font-bold text-white transition-colors hover:bg-white/20">
             ← Hàng đợi
           </Link>
           <div className="flex items-center gap-1.5" aria-live="polite">
@@ -370,11 +370,11 @@ export default function ScoringPage() {
           <p className="font-bold">{access.reason}</p>
           <div className="flex flex-wrap justify-center gap-2">
             {access.code === "UNAUTHENTICATED" ? (
-              <Link href={loginUrl(`/ref/${matchId}`)} className="inline-flex min-h-10 items-center rounded-full bg-primary px-4 text-xs font-bold text-on-primary">
+              <Link href={loginUrl(`/ref/${matchId}`)} className="inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-xs font-bold text-on-primary">
                 Đăng nhập trọng tài
               </Link>
             ) : (
-              <Link href="/ref" className="inline-flex min-h-10 items-center rounded-full bg-primary px-4 text-xs font-bold text-on-primary">
+              <Link href="/ref" className="inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-xs font-bold text-on-primary">
                 ← Chọn trận của bạn
               </Link>
             )}

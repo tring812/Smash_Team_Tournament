@@ -134,7 +134,7 @@ export default function AccountsPage() {
                 <thead className="text-left text-xs font-bold uppercase tracking-wide text-slate-500">
                   <tr>
                     <th scope="col" className="py-2 pr-3">Họ tên</th>
-                    <th scope="col" className="py-2 pr-3">Tên đăng nhập</th>
+                    <th scope="col" className="hidden py-2 pr-3 sm:table-cell">Tên đăng nhập</th>
                     <th scope="col" className="py-2 pr-3">Vai trò</th>
                     <th scope="col" className="hidden py-2 pr-3 md:table-cell">Đăng nhập cuối</th>
                     <th scope="col" className="py-2 text-right">Thao tác</th>
@@ -147,8 +147,9 @@ export default function AccountsPage() {
                         {u.full_name}{u.id === viewer.id && <span className="ml-2 text-xs font-normal text-slate-500">(bạn)</span>}
                         {u.disabled_at && <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">Đã khoá</span>}
                         {!u.has_password && !u.disabled_at && <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-800">Chưa có mật khẩu</span>}
+                        {u.username && <span className="block text-xs font-normal text-slate-500 sm:hidden">@{u.username}</span>}
                       </td>
-                      <td className="py-3 pr-3 text-slate-600">{u.username ? `@${u.username}` : "—"}</td>
+                      <td className="hidden py-3 pr-3 text-slate-600 sm:table-cell">{u.username ? `@${u.username}` : "—"}</td>
                       <td className="py-3 pr-3">
                         {u.role === "admin" ? (
                           <span className="inline-flex items-center gap-1 font-bold text-primary"><ShieldCheck className="h-4 w-4" aria-hidden />Quản trị</span>
