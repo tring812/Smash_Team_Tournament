@@ -26,7 +26,7 @@ export default function SiteShell({ children }: { children: ReactNode }) {
         <div className="atlas-wrap">
           <div className="atlas-footer-top">
             <div>
-              <Link href="/" aria-label="Smash Team — Trang chủ"><AtlasBrand /></Link>
+              <Link href="/" aria-label="Smash Team — Trang chủ" className="inline-flex min-h-11 items-center"><AtlasBrand /></Link>
               <p className="atlas-meta mt-2 max-w-xs text-sm leading-6">Theo dõi giải cầu lông Smash Team từ vòng bảng đến chung kết.</p>
             </div>
             <nav aria-label="Liên kết chân trang" className="atlas-footer-links">

@@ -59,7 +59,7 @@ function MatchRow({ m, personKey }: { m: Match; personKey: string }) {
             </span>
           )}
           {(done || m.status === "live") && (
-            <Link href={`/bien-ban/${m.id}`} className="font-semibold text-slate-700 underline underline-offset-2 hover:text-primary">Biên bản</Link>
+            <Link href={`/bien-ban/${m.id}`} className="tap-area font-semibold text-slate-700 underline underline-offset-2 hover:text-primary">Biên bản</Link>
           )}
         </span>
       </span>
@@ -168,7 +168,7 @@ export function PlayerProfile({ p, standings, highlight, onClear }: {
     <section aria-label={`Hồ sơ VĐV ${p.name}`} className="overflow-hidden rounded-2xl bg-surface shadow-md ring-2 ring-amber-500">
       <header className="flex flex-wrap items-center gap-3 border-b border-slate-100 p-3 sm:p-4">
         <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-amber-500 text-sm font-bold text-black">{initials(p.name)}</span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-[1_1_12rem]">
           <h2 className="text-base sm:text-lg font-bold leading-snug break-words text-slate-900">{p.name}</h2>
           <p className="text-xs leading-snug break-words text-slate-500">
             {p.club || "Chưa có CLB"} · {p.appearances.length} nội dung · {total} trận

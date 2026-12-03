@@ -122,7 +122,7 @@ export default function StaffPage() {
                   <span aria-hidden className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-xs font-bold ${locked ? "bg-slate-200 text-slate-500" : "bg-black text-white"}`}>
                     {initials(r.full_name)}
                   </span>
-                  <span className="mr-auto min-w-0 flex-1">
+                  <span className="mr-auto min-w-0 flex-[1_1_12rem]">
                     <span className="flex flex-wrap items-center gap-2">
                       <span className={`truncate font-semibold ${locked ? "text-slate-500 line-through" : "text-slate-900"}`}>{r.full_name}</span>
                       {locked && <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-700">Đã khoá</span>}

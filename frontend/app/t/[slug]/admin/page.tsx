@@ -64,9 +64,9 @@ export default function AdminOverview() {
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 id="stats-h" className="athlonix-title text-xl sm:text-2xl">Thống kê điều hành</h2>
           <nav aria-label="Thao tác nhanh" className="flex w-full sm:w-auto flex-wrap gap-1.5">
-            <Link href={`${base}/categories`} className="atlas-band-button flex-1 justify-center sm:flex-initial"><Layers className="size-4 shrink-0" aria-hidden />Nội dung & VĐV</Link>
-            <Link href={`${base}/schedule`} className="atlas-band-button flex-1 justify-center sm:flex-initial"><CalendarClock className="size-4 shrink-0" aria-hidden />Xếp lịch</Link>
-            <Link href={`/t/${slug}/tv`} target="_blank" rel="noopener" className="atlas-band-button flex-1 justify-center sm:flex-initial"><MonitorPlay className="size-4 shrink-0" aria-hidden />Màn hình TV<ArrowUpRight className="size-3 shrink-0" aria-hidden /></Link>
+            <Link href={`${base}/categories`} className="atlas-band-button grow justify-center whitespace-nowrap sm:grow-0"><Layers className="size-4 shrink-0" aria-hidden />Nội dung & VĐV</Link>
+            <Link href={`${base}/schedule`} className="atlas-band-button grow justify-center whitespace-nowrap sm:grow-0"><CalendarClock className="size-4 shrink-0" aria-hidden />Xếp lịch</Link>
+            <Link href={`/t/${slug}/tv`} target="_blank" rel="noopener" className="atlas-band-button grow justify-center whitespace-nowrap sm:grow-0"><MonitorPlay className="size-4 shrink-0" aria-hidden />Màn hình TV<ArrowUpRight className="size-3 shrink-0" aria-hidden /></Link>
           </nav>
         </div>
         <dl className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">

@@ -168,7 +168,7 @@ function SiteNav() {
     <>
       <header className="atlas-nav theme-fixed fixed inset-x-0 top-0 z-50 pt-safe">
         <nav aria-label="Điều hướng chính" className="atlas-wrap flex min-h-[3.75rem] items-center justify-between gap-2 py-1.5 sm:min-h-[4.5rem] sm:gap-3 sm:py-2">
-          <Link href="/" aria-label="Smash Team — Trang chủ" className="shrink-0">
+          <Link href="/" aria-label="Smash Team — Trang chủ" className="inline-flex min-h-11 shrink-0 items-center">
             <AtlasBrand />
           </Link>
 

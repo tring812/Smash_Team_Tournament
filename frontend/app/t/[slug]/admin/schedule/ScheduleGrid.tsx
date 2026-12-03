@@ -177,7 +177,7 @@ export function ScheduleGrid() {
         <button type="button" disabled={multi ? !(waiting || isCalledWaiting(m)) : !waiting}
           onClick={() => (multi ? togglePick(m.id) : setSelected(m.id === selected ? null : m.id))}
           aria-pressed={multi ? picked.has(m.id) : m.id === selected} aria-label={`${waiting || multi ? "Chọn" : "Trận"} ${short(m.a)} – ${short(m.b)}`}
-          className="block w-full cursor-pointer text-left disabled:cursor-default">
+          className="block min-h-11 w-full cursor-pointer text-left disabled:cursor-default">
           <span className="flex items-center gap-1.5">
             <span className="font-mono text-[13px] font-bold text-slate-900">{short(m.a)} – {short(m.b)}</span>
             {tired && <TriangleAlert className="h-3.5 w-3.5 shrink-0 text-amber-600" aria-label={`${tired.join(", ")} đánh 2 khung liền nhau`} />}
@@ -269,14 +269,14 @@ export function ScheduleGrid() {
       {lateFrom && (
         <div role="status" className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <Hourglass className="h-5 w-5 shrink-0" aria-hidden />
-          <span className="min-w-0 flex-1">Lịch sân đang trễ khoảng <strong>{lateFrom.minutes} phút</strong> từ khung {timeOf(lateFrom.slot.startsAt)}. Màn chiếu đã tự hiện giờ dự kiến; dời lịch nếu muốn báo giờ mới cho VĐV.</span>
+          <span className="min-w-0 flex-[1_1_12rem]">Lịch sân đang trễ khoảng <strong>{lateFrom.minutes} phút</strong> từ khung {timeOf(lateFrom.slot.startsAt)}. Màn chiếu đã tự hiện giờ dự kiến; dời lịch nếu muốn báo giờ mới cho VĐV.</span>
           <Button variant="black" disabled={busy} onClick={() => void shiftLate(lateFrom.slot, lateFrom.minutes)}>Dời các khung từ {timeOf(lateFrom.slot.startsAt)} thêm {lateFrom.minutes}′</Button>
         </div>
       )}
 
       {selectedMatch && (
         <div className="sticky top-[calc(var(--atlas-nav-height)+0.5rem)] z-20 flex flex-wrap items-center gap-3 rounded-2xl border border-primary/40 bg-surface px-4 py-3 text-sm shadow-lg">
-          <span className="min-w-0 flex-1">Đang chọn <strong className="font-mono">{short(selectedMatch.a)} – {short(selectedMatch.b)}</strong> ({selectedMatch.category.code} · {where(selectedMatch)}). Bấm một ô để đặt vào; ô đã có trận chờ thì hai trận đổi chỗ.</span>
+          <span className="min-w-0 flex-[1_1_12rem]">Đang chọn <strong className="font-mono">{short(selectedMatch.a)} – {short(selectedMatch.b)}</strong> ({selectedMatch.category.code} · {where(selectedMatch)}). Bấm một ô để đặt vào; ô đã có trận chờ thì hai trận đổi chỗ.</span>
           {selectedMatch.slotId && <Button variant="ghost" disabled={busy} onClick={() => void place(selectedMatch, null)}><Undo2 className="h-4 w-4" aria-hidden />Gỡ khỏi lưới</Button>}
           <Button variant="ghost" onClick={() => setSelected(null)}><X className="h-4 w-4" aria-hidden />Bỏ chọn</Button>
         </div>
@@ -348,7 +348,7 @@ export function ScheduleGrid() {
       {multi && (
         <div role="toolbar" aria-label="Thao tác với trận đã chọn"
           className="sticky bottom-[calc(env(safe-area-inset-bottom,0px)+4.5rem)] z-30 flex flex-wrap items-center gap-2 rounded-2xl border border-primary/40 bg-surface px-4 py-3 text-sm shadow-lg md:bottom-4">
-          <span className="min-w-0 flex-1 font-semibold">Đã chọn {picked.size} trận{picked.size ? "" : " — bấm vào trận chờ / đã gọi trên lưới"}</span>
+          <span className="min-w-0 flex-[1_1_12rem] font-semibold">Đã chọn {picked.size} trận{picked.size ? "" : " — bấm vào trận chờ / đã gọi trên lưới"}</span>
           <Button variant="outline" disabled={busy || !bulkTargets("unplace").length} onClick={() => setBulkAsk("unplace")}>
             <Undo2 className="h-4 w-4" aria-hidden />Gỡ khỏi lịch ({bulkTargets("unplace").length})
           </Button>

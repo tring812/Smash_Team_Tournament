@@ -113,7 +113,7 @@ export default function AthletesPage() {
             <ul className="space-y-3 md:hidden">
               {rows.map((a) => (
                 <li key={a.id} className="flex flex-wrap items-start gap-3 rounded-2xl border border-slate-100 p-3 text-sm">
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-[1_1_12rem]">
                     <p className="font-semibold text-slate-900">{a.full_name}{a.user_name && <span className="ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-bold text-sky-800">cầm còi: {a.user_name}</span>}</p>
                     <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-slate-600">
                       <span className="inline-flex items-center gap-1"><IdCard className="h-3.5 w-3.5" aria-hidden />{a.student_id ?? "—"}</span>

@@ -66,7 +66,7 @@ function MatchActions({ m, canScore, canCorrect, onCorrect, compact = false }: B
   return (
     <span className="inline-flex shrink-0 flex-wrap items-center gap-2">
       {hasSheet && (
-        <Link href={`/bien-ban/${m.id}`} className={`${cls} underline decoration-slate-400/60 underline-offset-2`}
+        <Link href={`/bien-ban/${m.id}`} className={`${cls} tap-area underline decoration-slate-400/60 underline-offset-2`}
           aria-label={`Biên bản trận ${m.a?.name ?? "?"} gặp ${m.b?.name ?? "?"}`}>
           <FileText className="h-3 w-3" aria-hidden />Biên bản
         </Link>
@@ -157,7 +157,7 @@ function Tree({ bracket, canScore, canCorrect, onCorrect }: { bracket: Bracket }
   }));
 
   return (
-    <div className="-mx-4 overflow-x-auto px-4 pb-4" tabIndex={0} role="region" aria-label="Cây thi đấu loại trực tiếp, cuộn ngang để xem hết các vòng">
+    <div className="atlas-bleed overflow-x-auto pb-4" tabIndex={0} role="region" aria-label="Cây thi đấu loại trực tiếp, cuộn ngang để xem hết các vòng">
       <div className="relative" style={{ width, height: height + HEAD }}>
         {rounds.map((r, ri) => (
           <h3 key={r.round} className="headline absolute text-lg" style={{ left: colX(ri), top: 0, width: W }}>
