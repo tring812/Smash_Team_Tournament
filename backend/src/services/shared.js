@@ -20,6 +20,13 @@ const STARTED_SQL = `(status IN ('live', 'finished', 'walkover') OR games <> '[]
 const CALLED_SQL = `(called_at IS NOT NULL AND status IN ('pending', 'scheduled'))`;
 /** Trận đang chiếm sân (đang đánh, hoặc đã gọi mà chưa bắt đầu). `alias`: tiền tố bảng, vd 'm.'. */
 const occupyingSql = (alias = '') => `(${alias}status = 'live' OR (${alias}called_at IS NOT NULL AND ${alias}status IN ('pending', 'scheduled')))`;
+/**
+ * Người chấm hiệu lực của trận: "chưa có trọng tài" → không ai; gán riêng → người đó; không thì trọng tài sân.
+ * `m`: bí danh bảng matches; `courtRef`: biểu thức SQL ra user_id trọng tài sân của trận.
+ */
+const effectiveRefSql = (m, courtRef) => `CASE WHEN ${m}.no_referee THEN NULL ELSE COALESCE(${m}.referee_user_id, ${courtRef}) END`;
+/** Bản JS của effectiveRefSql. @param {boolean} noReferee @param {string|null|undefined} refereeUserId @param {string|null|undefined} courtRefId */
+const effectiveRef = (noReferee, refereeUserId, courtRefId) => (noReferee ? null : refereeUserId ?? courtRefId ?? null);
 /** Bản JS của occupyingSql cho một dòng matches. @param {{ status: string, called_at?: unknown }} r */
 const isOccupying = (r) => r.status === 'live' || Boolean(r.called_at && ['pending', 'scheduled'].includes(r.status));
 /** Xoá cờ "VĐV chưa vào sân" (SET …) khi trận bắt đầu / có điểm / có kết quả / bị rút về / được gọi lại. */
@@ -217,6 +224,6 @@ function presentMatch(r) {
 }
 
 module.exports = {
-  STARTED_SQL, CALLED_SQL, occupyingSql, isOccupying, CLEAR_NO_SHOW, DISQUALIFIABLE_ENTRY_SQL, runQueries, insertRoundRobin, playersOfEntry, entryPlayers, entryCode,
+  STARTED_SQL, CALLED_SQL, occupyingSql, isOccupying, effectiveRefSql, effectiveRef, CLEAR_NO_SHOW, DISQUALIFIABLE_ENTRY_SQL, runQueries, insertRoundRobin, playersOfEntry, entryPlayers, entryCode,
   loadCategory, pruneAthletes, clearStaffAssignments, requireStaffName, matchSelectFrom, MATCH_SELECT, presentMatch,
 };
