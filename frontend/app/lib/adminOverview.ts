@@ -19,3 +19,10 @@ export function adminOverview(matches: Match[], courts: number) {
     onCourt,
   };
 }
+
+/** Số trận chưa đánh (chờ / đã xếp) theo mã nội dung — để hộp "Kết thúc giải?" nói rõ còn bao nhiêu trận bỏ dở. */
+export function remainingByCategory(matches: Pick<Match, "status" | "category">[]): [string, number][] {
+  const by = new Map<string, number>();
+  for (const m of matches) if (m.status === "pending" || m.status === "scheduled") by.set(m.category.code, (by.get(m.category.code) ?? 0) + 1);
+  return [...by].sort(([a], [b]) => a.localeCompare(b));
+}

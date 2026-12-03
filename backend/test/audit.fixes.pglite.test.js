@@ -159,8 +159,10 @@ describe('sửa lỗi rà soát backend 30/11/2026 (PGlite)', { skip: hasPglite 
     assert.equal(by('match_reopen')[0]?.details.matchId, m.id);
     assert.equal(by('match_reopen')[0]?.details.reason, 'Trọng tài bấm nhầm kết thúc');
     assert.equal(by('knockout_create')[0]?.details.qualifiers, 2);
-    assert.deepEqual(by('tournament_update').map((e) => e.details.fields), [['status', 'venue'], ['status']]);
-    assert.equal(by('tournament_update')[1].details.status, 'completed');
+    const manual = by('tournament_update').filter((e) => !e.details.auto);
+    assert.deepEqual(manual.map((e) => e.details.fields), [['status', 'venue'], ['status']]);
+    assert.equal(manual[1].details.status, 'completed');
+    assert.ok(by('tournament_update').some((e) => e.details.auto && e.details.status === 'ongoing'), 'giải tự chuyển "Đang diễn ra" có nhật ký');
     assert.equal(by('tournament_delete').length, 1);
     assert.equal(by('tournament_restore').length, 1);
     const raw = JSON.stringify(ev.map((e) => e.details));

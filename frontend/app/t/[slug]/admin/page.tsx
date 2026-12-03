@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowRight, ArrowUpRight, CalendarClock, CheckCircle2, ChevronDown, Flag, Layers, MonitorPlay, Radio, Settings2, ShieldAlert, Users } from "lucide-react";
 import { api, fmtTime } from "../../../lib/api";
-import { adminOverview } from "../../../lib/adminOverview";
+import { adminOverview, remainingByCategory } from "../../../lib/adminOverview";
 import { usePoll } from "../../../lib/usePoll";
 import { useLive } from "../../../lib/useLive";
 import { useMatchPatches } from "../../../lib/useMatchPatches";
@@ -107,7 +107,7 @@ export default function AdminOverview() {
         </div>
 
         <div className="min-w-0 space-y-5">
-          <TournamentStatusCard />
+          <TournamentStatusCard matches={matchList} />
           <Card title="Thao tác gần đây" hint="Các thao tác mới nhất của BTC; xem đầy đủ ở Nhật ký." actions={<Link href={`${base}/log`} className="inline-flex min-h-11 items-center text-xs font-bold text-primary">Nhật ký<ArrowRight className="ml-1 h-4 w-4" aria-hidden /></Link>}>
             {events.error && <Notice kind="error">{events.error}</Notice>}
             {!events.data ? <CardSkeleton rows={3} /> : !events.data.length ? <p className="text-sm text-slate-500">Chưa có thao tác nào.</p> : <ol className="space-y-0">
@@ -144,8 +144,10 @@ const STATUS_CONFIRM: Partial<Record<TournamentStatus, { title: string; body: st
   },
 };
 
-function TournamentStatusCard() {
+function TournamentStatusCard({ matches }: { matches: Match[] | undefined }) {
   const { t, busy, act } = useAdmin();
+  const remaining = remainingByCategory(matches ?? []);
+  const remainingTotal = remaining.reduce((n, [, k]) => n + k, 0);
   const [ask, setAsk] = useState<TournamentStatus | null>(null);
   const save = (status: TournamentStatus) => act(() => api(`/tournaments/${t.id}`, { method: "PATCH", body: { status } }), "Đã cập nhật trạng thái");
   const confirm = ask ? STATUS_CONFIRM[ask] : undefined;
@@ -161,6 +163,12 @@ function TournamentStatusCard() {
       <p className="mt-3 text-xs leading-5 text-slate-500">Kết thúc giải sẽ khoá nhập điểm. Chuyển về Nháp hoặc Kết thúc cần xác nhận; các lựa chọn khác lưu ngay.</p>
       <Modal open={Boolean(confirm)} onClose={() => setAsk(null)} title={confirm?.title ?? ""}>
         <p className="text-sm leading-6 text-slate-700">{confirm?.body}</p>
+        {ask === "completed" && remainingTotal > 0 && (
+          <p role="alert" className="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            Còn <strong>{remainingTotal} trận chưa đánh</strong> ({remaining.map(([code, n]) => `${code} ${n}`).join(", ")}). Kết thúc giải thì các trận này
+            không có kết quả và không nhập điểm được nữa.
+          </p>
+        )}
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           <Button variant="ghost" onClick={() => setAsk(null)}>Huỷ</Button>
           <Button variant="danger" disabled={busy} onClick={async () => {

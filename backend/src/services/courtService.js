@@ -12,7 +12,7 @@
  */
 const { notFound, conflict, unprocessable } = require('../errors');
 const {
-  withTx, requireOrganizer, logEvent, participantKey, FINAL_STATUSES,
+  withTx, requireOrganizer, logEvent, participantKey, FINAL_STATUSES, assertTournamentOpen,
 } = require('./tournamentService');
 const { presentMatch, MATCH_SELECT, requireStaffName, runQueries, CLEAR_NO_SHOW } = require('./shared');
 
@@ -283,10 +283,9 @@ async function callMatch(pool, viewer, matchId, input) {
   return withTx(pool, async (c) => {
     const m = await lockMatch(c, matchId);
     await requireOrganizer(c, m.tournament_id, viewer);
-    // Khoá theo giải để 2 BTC bấm gọi cùng lúc không cùng chiếm một sân.
-    const t = (await c.query('SELECT status FROM tournaments WHERE id = $1 FOR UPDATE', [m.tournament_id])).rows[0];
-    // Giải đã kết thúc thì không ai bắt đầu / nhập điểm được nữa → gọi ra sân chỉ làm kẹt sân.
-    if (t.status === 'completed') throw conflict('TOURNAMENT_CLOSED', 'Giải đã kết thúc');
+    // Khoá theo giải để 2 BTC bấm gọi cùng lúc không cùng chiếm một sân. Giải đã kết thúc thì không ai bắt đầu /
+    // nhập điểm được nữa → gọi ra sân chỉ làm kẹt sân.
+    await assertTournamentOpen(c, m.tournament_id);
     if (!['pending', 'scheduled'].includes(m.status)) {
       throw conflict('MATCH_NOT_WAITING', m.status === 'live' ? 'Trận đang đánh' : 'Trận không còn ở trạng thái chờ');
     }
@@ -454,7 +453,7 @@ async function moveMatch(pool, viewer, matchId, input) {
   return withTx(pool, async (c) => {
     const m = await lockMatch(c, matchId);
     await requireOrganizer(c, m.tournament_id, viewer);
-    await c.query('SELECT id FROM tournaments WHERE id = $1 FOR UPDATE', [m.tournament_id]);
+    await assertTournamentOpen(c, m.tournament_id);
     if (FINAL_STATUSES.has(m.status) || m.status === 'cancelled') throw conflict('MATCH_CLOSED', 'Trận đã kết thúc hoặc đã huỷ');
     const occupying = isOccupying(m);
     const court = input.court === undefined ? m.court : input.court;
