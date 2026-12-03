@@ -166,7 +166,8 @@ const schemas = {
   }),
   rallyUndo: z.object({ expectedSeq: z.coerce.number().int().min(1).max(10_000) }),
   // none: true = "Chưa có trọng tài" (không theo trọng tài sân, chỉ BTC nhập điểm); khi đó refereeUserId phải là null.
-  referee: z.object({ refereeUserId: z.uuid().nullable(), none: z.boolean().optional() })
+  // force: true = BTC đã xác nhận đổi người chấm của trận đang đánh (không thì 409 REFEREE_LOCKED).
+  referee: z.object({ refereeUserId: z.uuid().nullable(), none: z.boolean().optional(), force: z.boolean().optional() })
     .refine((b) => !(b.none && b.refereeUserId), { message: 'Chọn "Chưa có trọng tài" thì không gửi kèm trọng tài' }),
   courtReferee: z.object({ refereeUserId: z.uuid().nullable(), move: z.boolean().optional() }),
   callMatch: z.object({ court: z.number().int().min(1).max(50), refereeUserId: z.uuid().nullable().optional() }),

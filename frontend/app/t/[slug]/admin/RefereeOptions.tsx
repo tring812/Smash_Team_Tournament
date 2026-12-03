@@ -1,7 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
+import { api, ApiError } from "../../../lib/api";
 import type { Match, Staff } from "../../../lib/types";
+import { Button, Modal } from "../../../components/ui";
 
 /**
  * Các lựa chọn trong ô "Trọng tài" (trận / sân): gom theo vai trò để BTC thấy ngay ai là trọng tài của giải.
@@ -44,6 +47,57 @@ export const NO_REFEREE = "none";
 export const matchRefValue = (m: Pick<Match, "referee" | "noReferee">, courtHasRef: boolean) =>
   m.noReferee && courtHasRef ? NO_REFEREE : m.referee?.id ?? "";
 export const matchRefBody = (v: string) => (v === NO_REFEREE ? { refereeUserId: null, none: true } : { refereeUserId: v || null });
+
+/**
+ * Lưu trọng tài trận. Trận đang đánh bị khoá người chấm (409 REFEREE_LOCKED) → hỏi BTC; đồng ý thì gửi lại kèm `force`.
+ * @returns trận máy chủ trả về, hoặc `null` khi BTC chọn giữ nguyên.
+ */
+export async function saveMatchReferee(m: Match, value: string, confirmLocked: (m: Match) => Promise<boolean>): Promise<Match | null> {
+  const send = (force: boolean) => api<Match>(`/matches/${m.id}/referee`, { method: "PUT", body: { ...matchRefBody(value), ...(force ? { force } : {}) } });
+  try {
+    return await send(false);
+  } catch (e) {
+    if (!(e instanceof ApiError && e.code === "REFEREE_LOCKED")) throw e;
+    return (await confirmLocked(m)) ? send(true) : null;
+  }
+}
+
+/** Hộp "Đổi người chấm giữa trận?" dùng chung: `confirm(m)` trả true khi BTC đồng ý. */
+export function useRefLockConfirm() {
+  const [pending, setPending] = useState<{ m: Match; resolve: (ok: boolean) => void } | null>(null);
+  const confirm = (m: Match) => new Promise<boolean>((resolve) => setPending({ m, resolve }));
+  const close = (ok: boolean) => { pending?.resolve(ok); setPending(null); };
+  const dialog = (
+    <Modal open={Boolean(pending)} onClose={() => close(false)} title="Đổi người chấm giữa trận?">
+      <p className="text-sm text-slate-600">
+        Trận <strong>{pending?.m.a?.name ?? "?"} – {pending?.m.b?.name ?? "?"}</strong> đang đánh. Người đang chấm sẽ mất quyền nhập điểm ngay;
+        người mới chấm tiếp từ tỉ số hiện tại. Thao tác được ghi vào nhật ký.
+      </p>
+      <div className="mt-4 flex flex-wrap justify-end gap-2">
+        <Button variant="ghost" onClick={() => close(false)}>Giữ nguyên</Button>
+        <Button variant="primary" onClick={() => close(true)}>Đổi người chấm</Button>
+      </div>
+    </Modal>
+  );
+  return { confirm, dialog };
+}
+
+/**
+ * Ai đang bận, tính từ danh sách trận (trang Trận đấu & trọng tài — không có bảng sân): người chấm các trận đang ở sân
+ * và trọng tài sân của chúng. `except`: trận đang chọn (người của chính trận / sân đó không tính là bận).
+ */
+export function matchListNotes(matches: Match[], except: Match) {
+  const notes = new Map<string, RefNote>();
+  const onCourt = matches.filter((x) => x.id !== except.id && x.court !== null && (x.status === "live" || x.calledAt));
+  for (const x of matches) {
+    if (x.court !== null && x.court !== except.court && x.courtReferee) notes.set(x.courtReferee.id, { label: `phụ trách sân ${x.court}`, scoring: false });
+  }
+  for (const x of onCourt) {
+    const scorer = x.noReferee ? x.referee : x.referee ?? x.courtReferee ?? null;
+    if (scorer) notes.set(scorer.id, { label: `đang chấm sân ${x.court}`, scoring: true });
+  }
+  return notes;
+}
 
 /** Lựa chọn đầu của ô "Trọng tài trận": theo trọng tài sân (nếu sân có) và "Chưa có trọng tài" (chỉ BTC chấm điểm). */
 export function MatchRefBaseOptions({ courtLabel }: { courtLabel: string | null }) {
