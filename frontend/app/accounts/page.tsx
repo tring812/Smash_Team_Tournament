@@ -98,7 +98,7 @@ export default function AccountsPage() {
   if (viewer === undefined) return <CardSkeleton rows={4} />;
   if (!viewer) {
     return <EmptyState icon={<Lock className="w-10 h-10" />} title="Cần đăng nhập"
-      action={<Link href={loginUrl("/accounts")} className="inline-flex min-h-11 items-center rounded-full bg-black px-5 text-sm font-bold text-white">Đăng nhập</Link>} />;
+      action={<Link href={loginUrl("/accounts")} className="inline-flex min-h-11 items-center rounded-full bg-primary text-on-primary hover:bg-primary-hover px-5 text-sm font-bold">Đăng nhập</Link>} />;
   }
 
   return (

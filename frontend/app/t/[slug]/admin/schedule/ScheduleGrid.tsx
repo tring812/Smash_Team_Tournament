@@ -218,7 +218,7 @@ export function ScheduleGrid() {
           <div className="flex flex-wrap gap-2" role="tablist" aria-label="Ngày thi đấu">
             {days.map((d, i) => (
               <button key={d} type="button" role="tab" aria-selected={d === day} onClick={() => setPickedDay(d)}
-                className={`min-h-11 cursor-pointer rounded-full px-4 text-sm font-bold ${d === day ? "bg-black text-white" : "border border-slate-200 bg-surface text-slate-700 hover:border-slate-400"}`}>
+                className={`atlas-choice min-h-11 cursor-pointer rounded-full px-4 text-sm font-bold ${d === day ? "" : "border border-slate-200 bg-surface text-slate-700 hover:border-slate-400"}`}>
                 Ngày {i + 1} · {fmtDay(d)}
               </button>
             ))}

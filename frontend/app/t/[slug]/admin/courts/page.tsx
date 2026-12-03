@@ -378,7 +378,7 @@ export default function CourtsPage() {
                   <MatchRefSelect m={sc.current} courtRef={sc.referee} staff={staff.data ?? []} saving={savingMatch === sc.current.id} onAssign={assignMatchReferee}
                     notes={refereeNotes(b?.courts ?? [], sc.court)} />
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <Link href={`/ref/${sc.current.id}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-black px-4 text-sm font-bold text-white hover:bg-black/85">
+                    <Link href={`/ref/${sc.current.id}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-bold text-on-primary hover:bg-primary-hover">
                       <PenLine className="h-4 w-4" aria-hidden />Bàn điểm
                     </Link>
                     <Button variant="outline" className="px-3" disabled={busy} onClick={() => onMove(sc.current!)}>
