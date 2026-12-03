@@ -78,7 +78,7 @@ export default function AdminOverview() {
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-5">
-          <Card title="Trận trên sân" actions={<Link href={`${base}/courts`} className="inline-flex min-h-11 items-center gap-1 text-xs font-bold text-primary">Tất cả sân<ArrowRight className="h-4 w-4" aria-hidden /></Link>}>
+          <Card title="Trận trên sân" hint="Trận đang đánh hoặc đã gọi ra sân; bấm Tất cả sân để gọi trận mới." actions={<Link href={`${base}/courts`} className="inline-flex min-h-11 items-center gap-1 text-xs font-bold text-primary">Tất cả sân<ArrowRight className="h-4 w-4" aria-hidden /></Link>}>
             {!matches.data ? <CardSkeleton rows={2} /> : !summary.onCourt.length ? <EmptyState title="Chưa có trận đang chiếm sân" desc="Gọi trận vào sân từ trang Điều phối sân để bắt đầu." /> : (
               <ul className="divide-y divide-slate-100">
                 {summary.onCourt.slice(0, 5).map((m) => <li key={m.id}>
@@ -93,7 +93,7 @@ export default function AdminOverview() {
             {summary.onCourt.length > 5 && <p className="mt-2 text-xs text-slate-500">Còn {summary.onCourt.length - 5} trận trên sân — xem tại Điều phối sân.</p>}
           </Card>
 
-          <Card title="Nội dung thi đấu" actions={<Link href={`${base}/categories`} className="inline-flex min-h-11 items-center text-xs font-bold text-primary">Quản lý<ArrowRight className="ml-1 h-4 w-4" aria-hidden /></Link>}>
+          <Card title="Nội dung thi đấu" hint="Tiến độ từng nội dung; bấm Quản lý để thêm đội, bốc thăm, tạo nhánh." actions={<Link href={`${base}/categories`} className="inline-flex min-h-11 items-center text-xs font-bold text-primary">Quản lý<ArrowRight className="ml-1 h-4 w-4" aria-hidden /></Link>}>
             {!t.categories.length ? <EmptyState title="Chưa có nội dung thi đấu" desc="Thêm nội dung trước khi nhập danh sách VĐV." /> : <ul className="divide-y divide-slate-100">
               {t.categories.map((c) => <li key={c.id} className="flex items-center justify-between gap-3 py-3"><span className="min-w-0"><span className="text-sm font-bold text-slate-900">{c.name}</span><span className="mt-1 block text-xs text-slate-500">{c.code} · {c.entry_count} đội</span></span><span className={`shrink-0 rounded-md px-2 py-1 text-[11px] font-bold ${c.stage === "setup" ? "bg-amber-50 text-amber-800" : c.stage === "completed" ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-700"}`}>{STAGE_LABEL[c.stage]}</span></li>)}
             </ul>}
@@ -102,7 +102,7 @@ export default function AdminOverview() {
 
         <div className="min-w-0 space-y-5">
           <TournamentStatusCard />
-          <Card title="Thao tác gần đây" actions={<Link href={`${base}/log`} className="inline-flex min-h-11 items-center text-xs font-bold text-primary">Nhật ký<ArrowRight className="ml-1 h-4 w-4" aria-hidden /></Link>}>
+          <Card title="Thao tác gần đây" hint="Các thao tác mới nhất của BTC; xem đầy đủ ở Nhật ký." actions={<Link href={`${base}/log`} className="inline-flex min-h-11 items-center text-xs font-bold text-primary">Nhật ký<ArrowRight className="ml-1 h-4 w-4" aria-hidden /></Link>}>
             {events.error && <Notice kind="error">{events.error}</Notice>}
             {!events.data ? <CardSkeleton rows={3} /> : !events.data.length ? <p className="text-sm text-slate-500">Chưa có thao tác nào.</p> : <ol className="space-y-0">
               {events.data.slice(0, 5).map((ev) => <li key={ev.id} className="relative border-l border-slate-200 pb-5 pl-5 last:pb-0"><span className="absolute -left-1 top-1.5 h-2 w-2 rounded-full bg-primary" aria-hidden /><p className="text-sm font-bold text-slate-900">{ACTION_LABEL[ev.action]}{ev.category_code && <span className="ml-1.5 rounded bg-slate-100 px-1.5 text-[10px] text-slate-600">{ev.category_code}</span>}</p><p className="mt-1 break-words text-xs leading-5 text-slate-600">{describeEvent(ev)}</p><p className="mt-1 text-[11px] text-slate-500">{fmtTime(ev.created_at)} · {ev.actor}</p></li>)}
@@ -144,7 +144,7 @@ function TournamentStatusCard() {
   const save = (status: TournamentStatus) => act(() => api(`/tournaments/${t.id}`, { method: "PATCH", body: { status } }), "Đã cập nhật trạng thái");
   const confirm = ask ? STATUS_CONFIRM[ask] : undefined;
   return (
-    <Card title="Trạng thái giải">
+    <Card title="Trạng thái giải" hint="Nháp: chỉ BTC thấy · Công bố: khán giả xem được · Kết thúc: khoá nhập điểm.">
       <Select label="Hiển thị với khán giả" value={t.status} disabled={busy} onChange={(e) => {
         const next = e.target.value as TournamentStatus;
         if (STATUS_CONFIRM[next]) setAsk(next);

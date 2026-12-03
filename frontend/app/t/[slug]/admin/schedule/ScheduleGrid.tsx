@@ -219,6 +219,7 @@ export function ScheduleGrid() {
           <div className="ml-auto flex flex-wrap gap-2">
             <Button variant="black" onClick={() => setAdding("slots")}><CalendarPlus className="h-4 w-4" aria-hidden />Thêm khung</Button>
           </div>
+          <p className="basis-full text-xs text-slate-500">Chọn ngày, kéo trận từ cột Chưa xếp vào ô giờ × sân; bấm giờ ở cột trái để sửa / chèn / xoá khung.</p>
         </div>
         <div className="grid gap-3 border-t border-slate-100 p-4 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto] sm:items-end sm:p-5">
           <Select label="Nội dung" value={catId} onChange={(e) => setCatId(e.target.value)}>
