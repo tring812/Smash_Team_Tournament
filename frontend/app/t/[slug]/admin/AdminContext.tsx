@@ -101,7 +101,7 @@ export function describeEvent(ev: TournamentEvent): string {
     case "entries_add": return `${d.code}: +${d.count} đội`;
     case "entry_remove": return `${d.code}: ${d.name}`;
     case "knockout_create": return `${d.code}: ${d.qualifiers} đội, ${d.rounds} vòng${d.thirdPlace ? ", có tranh hạng Ba–Tư" : ""}`;
-    case "match_reopen": return `Trận về trạng thái đang đánh (trước: ${d.before?.status === "walkover" ? "W.O." : (d.before?.games as number[][] | undefined)?.map((g) => g.join("–")).join(", ") ?? ""})`;
+    case "match_reopen": return `Trận về trạng thái đang đánh (trước: ${d.before?.status === "walkover" ? "W.O." : (d.before?.games as number[][] | undefined)?.map((g) => g.join("–")).join(", ") ?? ""})${d.reason ? `. Lý do: ${d.reason}` : ""}`;
     case "staff_upsert": return `${d.name}: ${d.before ? `${STAFF_ROLE[d.before] ?? d.before} → ` : ""}${STAFF_ROLE[d.role] ?? d.role}`;
     case "staff_remove": return `${d.name} (${STAFF_ROLE[d.role] ?? d.role})`;
     case "tournament_update": return `${(d.fields as string[] | undefined)?.map((f) => TOURNAMENT_FIELD[f] ?? f).join(", ") ?? ""}${d.status ? ` · ${TOURNAMENT_STATUS[d.status] ?? d.status}` : ""}`;

@@ -143,7 +143,7 @@ describe('sửa lỗi rà soát backend 30/11/2026 (PGlite)', { skip: hasPglite 
     await svc.updateTournament(pool, ORG_A, t.id, { status: 'published', venue: 'Nhà thi đấu' });
     const m = (await pool.query('SELECT id, version FROM matches WHERE category_id = $1', [cat.id])).rows[0];
     const fin = await matches.recordScore(pool, ORG_A, m.id, { action: 'finish', version: m.version, games: [[21, 10], [21, 12]] });
-    await matches.reopenMatch(pool, ORG_A, m.id);
+    await matches.reopenMatch(pool, ORG_A, m.id, { reason: 'Trọng tài bấm nhầm kết thúc' });
     const v = (await pool.query('SELECT version FROM matches WHERE id = $1', [m.id])).rows[0].version;
     assert.ok(v > fin.version);
     await matches.recordScore(pool, ORG_A, m.id, { action: 'finish', version: v, games: [[21, 10], [21, 12]] });
@@ -157,6 +157,7 @@ describe('sửa lỗi rà soát backend 30/11/2026 (PGlite)', { skip: hasPglite 
     assert.deepEqual(by('entries_add').map((e) => e.details), [{ code: 'WS', count: 3 }]);
     assert.equal(by('entry_remove')[0]?.details.name, 'Hoa');
     assert.equal(by('match_reopen')[0]?.details.matchId, m.id);
+    assert.equal(by('match_reopen')[0]?.details.reason, 'Trọng tài bấm nhầm kết thúc');
     assert.equal(by('knockout_create')[0]?.details.qualifiers, 2);
     assert.deepEqual(by('tournament_update').map((e) => e.details.fields), [['status', 'venue'], ['status']]);
     assert.equal(by('tournament_update')[1].details.status, 'completed');

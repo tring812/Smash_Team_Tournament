@@ -17,6 +17,8 @@ export function CorrectResultModal({ match, onClose, onDone }: { match: Match; o
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  /** Bước xác nhận "Mở lại để đánh tiếp" (trọng tài bấm nhầm Kết thúc / W.O.). */
+  const [reopening, setReopening] = useState(false);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -54,6 +56,21 @@ export function CorrectResultModal({ match, onClose, onDone }: { match: Match; o
     }
   }
 
+  async function reopen() {
+    setError(null);
+    setSaving(true);
+    try {
+      const updated = await api<Match>(`/matches/${match.id}/reopen`, { method: "POST", body: { reason: reason.trim() } });
+      if (admin) await admin.act(async () => updated, "Đã mở lại trận để đánh tiếp");
+      onDone?.(updated);
+      onClose();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <Modal open onClose={onClose} title="Sửa kết quả đã chốt">
       <form className="space-y-4" onSubmit={submit}>
@@ -79,7 +96,24 @@ export function CorrectResultModal({ match, onClose, onDone }: { match: Match; o
           hint="Không ghi thông tin liên hệ hay mã số sinh viên." />
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>Huỷ</Button>
-          <Button type="submit" variant="primary" loading={saving} disabled={reason.trim().length < 3}>Lưu kết quả</Button>
+          <Button type="submit" variant="primary" loading={saving && !reopening} disabled={saving || reason.trim().length < 3}>Lưu kết quả</Button>
+        </div>
+        <div className="space-y-2 border-t border-slate-200 pt-4">
+          <p className="text-sm font-semibold">Trọng tài bấm nhầm kết thúc giữa trận?</p>
+          {!reopening ? (
+            <Button variant="outline" disabled={saving} onClick={() => setReopening(true)}>Mở lại để đánh tiếp</Button>
+          ) : (
+            <>
+              <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+                Trận về <b>Đang đánh</b> {match.court ? `ở sân ${match.court}` : ""} với tỉ số hiện có (W.O. xử khi chưa ra sân thì về hàng chờ).
+                Đội thắng được rút khỏi trận vòng sau nếu trận đó chưa đấu. Nhật ký lưu lý do ở trên.
+              </p>
+              <div className="flex justify-end gap-2">
+                <Button variant="ghost" disabled={saving} onClick={() => setReopening(false)}>Thôi</Button>
+                <Button variant="primary" loading={saving} disabled={reason.trim().length < 3} onClick={() => void reopen()}>Xác nhận mở lại</Button>
+              </div>
+            </>
+          )}
         </div>
       </form>
     </Modal>

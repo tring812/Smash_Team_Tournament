@@ -151,6 +151,7 @@ const schemas = {
     games: z.array(z.tuple([score, score])).max(5).optional(),
     walkoverWinner: z.enum(['a', 'b']).optional(),
   }),
+  reopenMatch: z.object({ reason: reason.optional() }),
   correctResult: z.discriminatedUnion('action', [
     z.object({ action: z.literal('finish'), version: z.number().int().min(1), reason, games: z.array(z.tuple([score, score])).min(1).max(5) }),
     z.object({ action: z.literal('walkover'), version: z.number().int().min(1), reason, walkoverWinner: z.enum(['a', 'b']) }),
