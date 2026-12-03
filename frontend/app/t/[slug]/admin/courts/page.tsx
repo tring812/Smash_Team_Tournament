@@ -368,10 +368,15 @@ export default function CourtsPage() {
                     onChange={(e) => void setCourtReferee(sc.court, e.target.value)}
                     className={`${textInputClass} min-h-11 cursor-pointer py-1.5 text-xs sm:text-xs`}>
                     <option value="">— Chưa có trọng tài sân —</option>
-                    <RefereeOptions staff={staff.data ?? []} notes={refereeNotes(b?.courts ?? [], sc.court)} />
+                    <RefereeOptions staff={staff.data ?? []} notes={refereeNotes(b?.courts ?? [], sc.court, b?.playing)} />
                   </select>
                 </label>
               </div>
+              {sc.referee && b?.playing?.some((p) => p.userId === sc.referee?.id) && (
+                <p role="status" className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                  <strong>{sc.referee.name}</strong> (TT sân) đang thi đấu ở sân {b.playing.find((p) => p.userId === sc.referee?.id)?.court ?? "?"} — gọi trận vào sân này thì chọn trọng tài khác hoặc <em>Chưa có trọng tài</em>.
+                </p>
+              )}
               {sc.current ? (
                 <div className="mt-3">
                   <p className="text-xs text-slate-500">{matchTitle(sc.current)}</p>
@@ -387,7 +392,7 @@ export default function CourtsPage() {
                     </div>
                   )}
                   <MatchRefSelect m={sc.current} courtRef={sc.referee} staff={staff.data ?? []} saving={savingMatch === sc.current.id} onAssign={assignMatchReferee}
-                    notes={refereeNotes(b?.courts ?? [], sc.court)} />
+                    notes={refereeNotes(b?.courts ?? [], sc.court, b?.playing)} />
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Link href={`/ref/${sc.current.id}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-bold text-on-primary hover:bg-primary-hover">
                       <PenLine className="h-4 w-4" aria-hidden />Bàn điểm

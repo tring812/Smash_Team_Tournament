@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ArrowRight, MapPin, Radio, RefreshCw } from "lucide-react";
+import { ArrowRight, MapPin, Megaphone, Radio, RefreshCw } from "lucide-react";
 import { api, loginUrl } from "../lib/api";
 import { usePoll } from "../lib/usePoll";
 import { makeMatcher } from "../lib/playerSearch";
@@ -15,6 +15,8 @@ type QueueFilter = "all" | "urgent" | `court:${number}`;
 /** Hàng đợi trọng tài: chỉ hiện trận BTC đã phân công cho mình (gán riêng trận hoặc phụ trách sân). */
 export default function RefereeQueuePage() {
   const q = usePoll((signal) => api<Match[]>("/referee/queue", { signal }), [], 10_000);
+  // Người kiêm VĐV: trận mình thi đấu — được gọi ra sân thì nhắc ngay trên bàn trọng tài.
+  const mine = usePoll((signal) => api<Match[]>("/referee/my-matches", { signal }), [], 10_000);
   const [filter, setFilter] = useState<QueueFilter>("all");
   const [query, setQuery] = useState("");
   const header = <PageHeader variant="atlas" eyebrow="Trọng tài" title="Bàn trọng tài" desc="Chỉ hiện các trận BTC đã phân công cho bạn. Bấm thẳng vào thẻ trận để chấm điểm." />;
@@ -81,9 +83,29 @@ export default function RefereeQueuePage() {
     </li>
   );
 
+  const myMatches = mine.data ?? [];
+  const myCalled = myMatches.filter(isUrgent);
+  const mySection = myMatches.length > 0 && (
+    <section aria-labelledby="ref-mine-h" className="space-y-2.5">
+      {myCalled.map((m) => (
+        <p key={m.id} role="alert" className="flex items-start gap-2 rounded-xl border border-primary bg-primary px-4 py-3 text-sm font-bold text-on-primary">
+          <Megaphone className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <span className="min-w-0">
+            {m.status === "live" ? "Trận của bạn đang đánh" : "Bạn được gọi ra thi đấu"}{m.court ? ` ở sân ${m.court}` : ""}. Bạn không chấm trận khác trong lúc thi đấu — báo BTC nếu đang cầm còi.
+          </span>
+        </p>
+      ))}
+      <h2 id="ref-mine-h" className="text-xs font-bold uppercase tracking-wider text-muted">Trận bạn thi đấu ({myMatches.length})</h2>
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {myMatches.slice(0, 4).map((m) => <li key={m.id}><MatchCard m={m} hideSheet /></li>)}
+      </ul>
+    </section>
+  );
+
   return (
     <div className="space-y-4 sm:space-y-6">
       {header}
+      {mySection}
       {!q.data ? (
         <p className="text-sm text-muted">Đang tải danh sách trận…</p>
       ) : matches.length === 0 ? (

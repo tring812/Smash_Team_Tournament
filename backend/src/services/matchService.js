@@ -534,6 +534,11 @@ async function refereeQueue(db, viewer) {
            ))
          )
        )
+       -- Người kiêm VĐV không chấm trận mình thi đấu (máy chủ chặn khi gọi / gán) → không hiện trong danh sách chấm.
+       AND NOT EXISTS (
+         SELECT 1 FROM athletes a JOIN entries e ON e.id IN (m.entry_a_id, m.entry_b_id)
+          WHERE a.tournament_id = m.tournament_id AND a.user_id = $1 AND a.id IN (e.player1_athlete_id, e.player2_athlete_id)
+       )
      -- Trận ở sân mình phụ trách và đang đánh / đã gọi lên đầu.
      ORDER BY (m.status = 'live' OR m.called_at IS NOT NULL) DESC, (cr.user_id = $1) DESC NULLS LAST,
               m.scheduled_at NULLS LAST, m.court
@@ -543,7 +548,29 @@ async function refereeQueue(db, viewer) {
   return rows.map(presentMatch);
 }
 
+/**
+ * Người kiêm VĐV + trọng tài: các trận chưa xong mà chính mình THI ĐẤU (hồ sơ VĐV gắn tài khoản), để Bàn trọng tài
+ * nhắc khi mình được gọi ra sân. Chỉ trả trận của giải đang công bố / diễn ra; dữ liệu giống trang công khai.
+ * @param {Queryable} db @param {Viewer} viewer
+ */
+async function myPlayerMatches(db, viewer) {
+  const { rows } = await db.query(
+    `${MATCH_SELECT}
+      JOIN tournaments t ON t.id = m.tournament_id
+     WHERE t.status IN ('published', 'ongoing') AND t.deleted_at IS NULL
+       AND m.status IN ('pending', 'scheduled', 'live')
+       AND EXISTS (
+         SELECT 1 FROM athletes a JOIN entries e ON e.id IN (m.entry_a_id, m.entry_b_id)
+          WHERE a.tournament_id = m.tournament_id AND a.user_id = $1 AND a.id IN (e.player1_athlete_id, e.player2_athlete_id)
+       )
+     ORDER BY (m.status = 'live' OR m.called_at IS NOT NULL) DESC, m.scheduled_at NULLS LAST, m.court
+     LIMIT 50`,
+    [viewer.id],
+  );
+  return rows.map(presentMatch);
+}
+
 module.exports = {
-  MATCH_SELECT, matchSelectFrom, presentMatch, getMatch, listMatches, getBracket, refereeQueue,
+  MATCH_SELECT, matchSelectFrom, presentMatch, getMatch, listMatches, getBracket, refereeQueue, myPlayerMatches,
   startMatch, recordScore, correctResult, reopenMatch, assignReferee, reportNoShow, requireStaffName, lockScorable, advanceWinner, settleDisqualifiedMatch,
 };

@@ -318,4 +318,6 @@ export interface CourtBoard {
   restMinutes: number;
   courts: { court: number; referee: { id: string; name: string } | null; current: Match | null; suggestionId: string | null }[];
   queue: { match: Match; busyWith: { name: string; court: number | null }[]; restingMinutes: number }[];
+  /** Người kiêm VĐV + trọng tài đang thi đấu (trận đang chiếm sân) — không giao chấm được. */
+  playing: { userId: string; court: number | null }[];
 }

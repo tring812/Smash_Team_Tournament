@@ -154,8 +154,15 @@ async function courtBoard(db, viewer, tid, opts = {}) {
   const busy = new Map();
   /** Người kiêm trọng tài: tài khoản → khoá VĐV. */
   const athleteKeyOf = new Map(linkRes.rows.map((a) => [a.user_id, { key: `a:${a.id}`, name: a.full_name }]));
+  /** Người kiêm trọng tài đang THI ĐẤU (trận đang chiếm sân) → BTC biết không giao chấm được. */
+  const playing = [];
+  const userOfAthlete = new Map(linkRes.rows.map((a) => [`a:${a.id}`, a.user_id]));
   for (const r of rows.filter(isOccupying)) {
-    for (const p of playersOf(r)) busy.set(p.key, { court: r.court, label: p.name });
+    for (const p of playersOf(r)) {
+      busy.set(p.key, { court: r.court, label: p.name });
+      const uid = userOfAthlete.get(p.key);
+      if (uid) playing.push({ userId: uid, court: r.court });
+    }
     const scorer = athleteKeyOf.get(effectiveRef(r.no_referee, r.referee_user_id, r.court_referee_id));
     if (scorer) busy.set(scorer.key, { court: r.court, label: scorer.name });
   }
@@ -208,6 +215,7 @@ async function courtBoard(db, viewer, tid, opts = {}) {
   return {
     restMinutes: t.rest_minutes,
     courts,
+    playing,
     queue: ready.map((c) => ({ match: presentMatch(c.r), busyWith: c.busyWith, restingMinutes: c.restingMinutes })),
   };
 }

@@ -117,7 +117,8 @@ export function MatchRefBaseOptions({ courtLabel }: { courtLabel: string | null 
  * Ai đang bận trong lượt này, tính từ bảng sân: người chấm trận đang ở sân (gán riêng hoặc theo sân) và trọng tài sân.
  * `exceptCourt`: bỏ qua sân đang thao tác (người của chính sân đó không tính là bận).
  */
-export function refereeNotes(courts: { court: number; referee: { id: string } | null; current: { referee?: { id: string } | null; noReferee?: boolean } | null }[], exceptCourt?: number) {
+export function refereeNotes(courts: { court: number; referee: { id: string } | null; current: { referee?: { id: string } | null; noReferee?: boolean } | null }[], exceptCourt?: number,
+  playing: { userId: string; court: number | null }[] = []) {
   const notes = new Map<string, RefNote>();
   for (const c of courts) {
     if (c.court === exceptCourt) continue;
@@ -127,6 +128,8 @@ export function refereeNotes(courts: { court: number; referee: { id: string } | 
     const scorer = c.current ? (c.current.noReferee ? c.current.referee ?? null : c.current.referee ?? c.referee) : null;
     if (scorer && c.court !== exceptCourt) notes.set(scorer.id, { label: `đang chấm sân ${c.court}`, scoring: true });
   }
+  // Người kiêm VĐV đang thi đấu: máy chủ chặn giao chấm (REFEREE_BUSY) dù ở sân nào.
+  for (const p of playing) notes.set(p.userId, { label: `đang thi đấu sân ${p.court ?? "?"}`, scoring: true });
   return notes;
 }
 

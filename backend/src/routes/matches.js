@@ -160,6 +160,8 @@ module.exports = function registerMatchesRoutes(api, { pool, id, me, touch }) {
     res.json(await matchSvc.getMatch(pool, mid));
   });
   api.get('/referee/queue', auth.requireAuth, async (req, res) => res.json(await matchSvc.refereeQueue(pool, me(req))));
+  // Người kiêm VĐV: trận mình thi đấu (nhắc trên Bàn trọng tài khi được gọi ra sân).
+  api.get('/referee/my-matches', auth.requireAuth, async (req, res) => res.json(await matchSvc.myPlayerMatches(pool, me(req))));
   api.get('/users', auth.requireAuth, async (req, res) => {
     res.json(await svc.searchUsers(pool, me(req), schemas.userSearch.parse(req.query).q));
   });
