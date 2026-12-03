@@ -125,6 +125,12 @@ const schemas = {
     label: z.string().trim().max(60).nullable().optional(),
   }).refine((o) => Object.values(o).some((v) => v !== undefined), { message: 'Không có gì để cập nhật' }),
   // Chọn nhiều trận trên lưới: gỡ khỏi lịch / rút về hàng chờ, cả lô một giao dịch.
+  // Logo: ảnh raster đã thu nhỏ trên trình duyệt, gửi dạng data URL (vừa giới hạn body 64 KB của API).
+  sponsor: z.object({
+    name: name(80),
+    logo: z.string().max(60000, 'Logo quá lớn — chọn ảnh nhỏ hơn').regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/, 'Logo phải là ảnh PNG, JPEG hoặc WebP'),
+  }),
+  sponsorOrder: z.object({ ids: z.array(z.uuid()).max(12) }),
   bulkMatches: z.object({ action: z.enum(['unplace', 'uncall']), matchIds: z.array(z.uuid()).min(1).max(100) }),
   placeMatch: z.object({
     slotId: z.uuid().nullable(),
