@@ -328,6 +328,7 @@ async function assertBracketOrder(c, m, atMs, durMs) {
 
 /**
  * DỜI một trận: đổi sân và/hoặc giờ dự kiến (không phải xếp lại cả giai đoạn).
+ * API (PATCH /matches/:id) chỉ cho đổi sân; `scheduledAt` chỉ còn cho mã nội bộ / test dựng lịch.
  *  - Trận đang đánh / đã gọi: chỉ đổi sân, sân mới phải trống (chuyển sân giữa chừng).
  *  - Trận chờ: đổi giờ thì VĐV không được có trận khác cùng khung giờ; sân không trùng khung với trận khác.
  * @param {Pool} pool @param {Viewer} viewer @param {string} matchId

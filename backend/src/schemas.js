@@ -192,10 +192,10 @@ const schemas = {
     email: z.email().max(254).nullable().optional().or(z.literal('')),
     club: z.string().trim().max(120).optional(),
   }).refine((o) => Object.values(o).some((v) => v !== undefined), { message: 'Không có gì để cập nhật' }),
-  moveMatch: z.object({
-    court: z.number().int().min(1).max(50).nullable().optional(),
-    scheduledAt: z.iso.datetime({ offset: true }).nullable().optional(),
-  }).refine((o) => o.court !== undefined || o.scheduledAt !== undefined, { message: 'Chọn sân hoặc giờ mới' }),
+  // Chỉ đổi sân. Đổi giờ đi qua lưới ô (PUT /matches/:id/placement) để trận không "lơ lửng" ngoài lưới.
+  moveMatch: z.strictObject({
+    court: z.number().int().min(1).max(50).nullable(),
+  }),
   courtParam: z.coerce.number().int().min(1).max(50),
 
   matchFilter: z.object({
