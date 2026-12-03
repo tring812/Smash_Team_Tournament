@@ -14,7 +14,7 @@ const { notFound, conflict, unprocessable } = require('../errors');
 const {
   withTx, requireOrganizer, logEvent, participantKey, FINAL_STATUSES, assertTournamentOpen,
 } = require('./tournamentService');
-const { presentMatch, MATCH_SELECT, requireStaffName, runQueries, CLEAR_NO_SHOW, occupyingSql, isOccupying } = require('./shared');
+const { presentMatch, MATCH_SELECT, requireStaffName, runQueries, CLEAR_NO_SHOW, occupyingSql, isOccupying, effectiveRefSql, effectiveRef } = require('./shared');
 
 /** @typedef {import('./tournamentService').Pool} Pool */
 /** @typedef {import('./tournamentService').Queryable} Queryable */
@@ -39,8 +39,7 @@ function playersOf(r) {
 
 
 /** Trọng tài hiệu lực của trận (SQL, alias m): gán riêng, không thì trọng tài sân. */
-const EFFECTIVE_REF = `CASE WHEN m.no_referee THEN NULL ELSE COALESCE(m.referee_user_id,
-  (SELECT cr.user_id FROM court_referees cr WHERE cr.tournament_id = m.tournament_id AND cr.court = m.court)) END`;
+const EFFECTIVE_REF = effectiveRefSql('m', '(SELECT cr.user_id FROM court_referees cr WHERE cr.tournament_id = m.tournament_id AND cr.court = m.court)');
 
 /** VĐV `athleteId` là một người chơi của trận (SQL, alias m). */
 const PLAYS_IN = (param) => `EXISTS (SELECT 1 FROM entries e WHERE e.id IN (m.entry_a_id, m.entry_b_id)
@@ -157,7 +156,7 @@ async function courtBoard(db, viewer, tid, opts = {}) {
   const athleteKeyOf = new Map(linkRes.rows.map((a) => [a.user_id, { key: `a:${a.id}`, name: a.full_name }]));
   for (const r of rows.filter(isOccupying)) {
     for (const p of playersOf(r)) busy.set(p.key, { court: r.court, label: p.name });
-    const scorer = r.no_referee ? undefined : athleteKeyOf.get(r.referee_user_id ?? r.court_referee_id);
+    const scorer = athleteKeyOf.get(effectiveRef(r.no_referee, r.referee_user_id, r.court_referee_id));
     if (scorer) busy.set(scorer.key, { court: r.court, label: scorer.name });
   }
 
@@ -396,7 +395,7 @@ async function findScheduleConflict(c, m, court, at) {
       return { code: 'PLAYER_TAKEN', message: `${linked.get(r.eff_ref)} cầm còi sân ${r.court ?? '?'} trong khung giờ này` };
     }
   }
-  return findRefereeClash(c, m, m.no_referee ? null : m.referee_user_id ?? await courtRefereeOf(c, m.tournament_id, court), { live: false, at, court });
+  return findRefereeClash(c, m, effectiveRef(m.no_referee, m.referee_user_id, await courtRefereeOf(c, m.tournament_id, court)), { live: false, at, court });
 }
 
 /**

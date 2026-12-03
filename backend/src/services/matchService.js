@@ -11,7 +11,7 @@ const { effectiveRules } = require('../domain/roundRules');
 const { notFound, forbidden, conflict, unprocessable } = require('../errors');
 const rallies = require('./rallyStore');
 const { withTx, roleIn, requireOrganizer, logEvent, groupStandings, FINAL_STATUSES, assertTournamentOpen, logAutoOngoing } = require('./tournamentService');
-const { loadCategory, requireStaffName, matchSelectFrom, MATCH_SELECT, presentMatch, CLEAR_NO_SHOW, isOccupying } = require('./shared');
+const { loadCategory, requireStaffName, matchSelectFrom, MATCH_SELECT, presentMatch, CLEAR_NO_SHOW, isOccupying, effectiveRefSql, effectiveRef } = require('./shared');
 const courts = require('./courtService');
 
 /** @typedef {import('./tournamentService').Pool} Pool */
@@ -161,7 +161,7 @@ async function lockScorable(c, matchId, viewer, opts = {}) {
   if (!role) throw forbidden();
   if (role === 'referee') {
     // Trọng tài chỉ được nhập điểm trận đã được BTC phân công cho mình (gán riêng cho trận, hoặc phụ trách sân của trận).
-    const assigned = m.no_referee ? null : m.referee_user_id ?? (m.court ? m.court_referee_id : null) ?? null;
+    const assigned = effectiveRef(m.no_referee, m.referee_user_id, m.court ? m.court_referee_id : null);
     if (!assigned) throw forbidden('Trận này chưa được BTC phân công trọng tài');
     if (assigned !== viewer.id) throw forbidden('Trận này đã phân công cho trọng tài khác');
   }
@@ -446,8 +446,7 @@ async function assignReferee(pool, viewer, matchId, refereeUserId, { none = fals
     }
     const name = refereeUserId ? await requireStaffName(c, m.tournament_id, refereeUserId) : null;
     const courtRef = await courts.courtRefereeOf(c, m.tournament_id, m.court);
-    const scorer = (noRef, id) => (noRef ? null : id ?? courtRef);
-    const changesScorer = scorer(m.no_referee, m.referee_user_id) !== scorer(none, refereeUserId);
+    const changesScorer = effectiveRef(m.no_referee, m.referee_user_id, courtRef) !== effectiveRef(none, refereeUserId, courtRef);
     if (m.status === 'live' && changesScorer && !force) {
       throw conflict('REFEREE_LOCKED', 'Trận đang đánh — xác nhận để đổi người chấm giữa trận');
     }
@@ -526,9 +525,9 @@ async function refereeQueue(db, viewer) {
        AND m.status IN ('scheduled', 'live', 'pending')
        AND m.entry_a_id IS NOT NULL AND m.entry_b_id IS NOT NULL
        AND (
-         (NOT m.no_referee AND COALESCE(m.referee_user_id, cr.user_id) = $1)
+         ${effectiveRefSql('m', 'cr.user_id')} = $1
          OR (
-           (m.no_referee OR COALESCE(m.referee_user_id, cr.user_id) IS NULL)
+           ${effectiveRefSql('m', 'cr.user_id')} IS NULL
            AND ($2::boolean OR EXISTS (
              SELECT 1 FROM tournament_staff s
               WHERE s.tournament_id = m.tournament_id AND s.user_id = $1 AND s.role = 'organizer'
