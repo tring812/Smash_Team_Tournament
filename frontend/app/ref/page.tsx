@@ -100,12 +100,12 @@ export default function RefereeQueuePage() {
         <>
           <div role="group" aria-label="Lọc nhanh theo sân hoặc trạng thái" className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
             <button type="button" aria-pressed={filter === "all"} onClick={() => setFilter("all")}
-              className={`min-h-10 shrink-0 cursor-pointer rounded-full px-3.5 text-xs font-bold transition-colors ${filter === "all" ? "bg-primary text-on-primary" : "border border-line bg-surface text-slate-300"}`}>
+              className={`min-h-11 shrink-0 cursor-pointer rounded-full px-3.5 text-xs font-bold transition-colors ${filter === "all" ? "bg-primary text-on-primary" : "border border-line bg-surface text-slate-300"}`}>
               Tất cả ({matches.length})
             </button>
             {urgentCount > 0 && (
               <button type="button" aria-pressed={filter === "urgent"} onClick={() => setFilter("urgent")}
-                className={`inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-bold transition-colors ${filter === "urgent" ? "bg-primary text-on-primary" : "border border-red-300/40 bg-red-50 text-red-700"}`}>
+                className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-bold transition-colors ${filter === "urgent" ? "bg-primary text-on-primary" : "border border-red-300/40 bg-red-50 text-red-700"}`}>
                 <Radio className="h-3.5 w-3.5" aria-hidden />Cần chấm ngay ({urgentCount})
               </button>
             )}
@@ -113,7 +113,7 @@ export default function RefereeQueuePage() {
               const key: QueueFilter = `court:${c}`;
               return (
                 <button key={c} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}
-                  className={`min-h-10 shrink-0 cursor-pointer rounded-full px-3.5 text-xs font-bold transition-colors ${filter === key ? "bg-primary text-on-primary" : "border border-line bg-surface text-slate-300"}`}>
+                  className={`min-h-11 shrink-0 cursor-pointer rounded-full px-3.5 text-xs font-bold transition-colors ${filter === key ? "bg-primary text-on-primary" : "border border-line bg-surface text-slate-300"}`}>
                   Sân {c} ({count})
                 </button>
               );

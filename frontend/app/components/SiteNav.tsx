@@ -194,7 +194,7 @@ function SiteNav() {
           <div className="flex min-h-11 items-center justify-end gap-2">
             {isReferee && !/^\/ref(\/|$)/.test(pathname) && (
               <Link href="/ref"
-                className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-2.5 text-xs font-bold text-on-primary shadow-sm transition-colors hover:bg-primary-hover sm:min-h-11 sm:px-3.5 sm:text-sm">
+                className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-2.5 text-xs font-bold text-on-primary shadow-sm transition-colors hover:bg-primary-hover sm:min-h-11 sm:px-3.5 sm:text-sm">
                 <ClipboardList className="h-4 w-4 shrink-0" aria-hidden />
                 <span>Bàn trọng tài</span>
               </Link>

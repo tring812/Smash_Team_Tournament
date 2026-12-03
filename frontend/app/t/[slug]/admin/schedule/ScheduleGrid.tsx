@@ -9,6 +9,7 @@ import { LATE_MINUTES, isOnCourt, projectSchedule, type Projection } from "../..
 import type { Match, ScheduleSlot, Side } from "../../../../lib/types";
 import { Button, Card, EmptyState, Field, Modal, Select, textInputClass } from "../../../../components/ui";
 import { useAdmin } from "../AdminContext";
+import { CourtFocusBar, focusCourts, useCourtFocus } from "../CourtFocus";
 
 const MIN = 60_000;
 const dayOf = (iso: string) => isoToVnLocal(iso).slice(0, 10);
@@ -54,6 +55,7 @@ export function ScheduleGrid() {
   const inFilter = (m: Match) => (!catId || m.category.id === catId) && (!matcher || matcher.test(searchText(m)));
 
   const [selected, setSelected] = useState<string | null>(null);
+  const [focus, setFocus] = useCourtFocus();
   const [picker, setPicker] = useState<{ slot: ScheduleSlot; court: number } | null>(null);
   const [edit, setEdit] = useState<{ slot: ScheduleSlot; form: SlotForm } | null>(null);
   const [adding, setAdding] = useState<null | "slots" | "day">(null);
@@ -202,7 +204,8 @@ export function ScheduleGrid() {
     );
   }
 
-  const courts = Array.from({ length: t.courts }, (_, i) => i + 1);
+  const allCourts = Array.from({ length: t.courts }, (_, i) => i + 1);
+  const courts = focusCourts(allCourts, (c) => c, focus);
   return (
     <div className="space-y-4">
       <Card>
@@ -261,6 +264,7 @@ export function ScheduleGrid() {
         </div>
       </Card>
 
+      <CourtFocusBar courts={allCourts} focus={focus} onFocus={setFocus} />
       <Card>
           <div className="max-h-[75dvh] overflow-auto overscroll-x-contain">
             <table className="w-full border-separate border-spacing-0 text-sm" style={{ minWidth: `${6 + courts.length * 11}rem` }}>

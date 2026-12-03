@@ -42,6 +42,7 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
 - **CRUD tài khoản (trừ Admin) & sửa quyền trọng tài theo giải:** thêm `DELETE /api/admin/users/:id` và nút xoá cho tài khoản thường trên trang Tài khoản (chặn xoá admin/chính mình/người tạo giải; thêm migration `022_delete_non_admin_user.sql` giữ nhật ký với `actor_user_id = NULL`), trả `referee_tournament_ids` trong `GET /api/admin/users`, và cho phép chỉnh sửa trực tiếp danh sách giải làm trọng tài (`refereeTournamentIds`) khi sửa tài khoản qua `PATCH /api/admin/users/:id`.
 
 ### Changed
+- **Quản trị trên điện thoại**: lưới *Điều phối sân* và *Xếp lịch sân* có dải **chọn sân** (mặc định sân 1, có *Tất cả*) thay vì bảng giờ × sân rộng phải cuộn ngang; mọi nút / chip / ô chọn cao tối thiểu 44px; bảng *Tài khoản* gộp tên đăng nhập vào cột họ tên.
 - **`PATCH /matches/:id` chỉ còn đổi sân** (`{court}`): không nhận `scheduledAt` nữa (trả `422`). Đổi giờ dùng lưới *Xếp lịch sân* (`PUT /matches/:id/placement`), để trận không còn bị đặt giờ "ngoài lưới" rồi không dịch theo khi BTC dời khung giờ. Giao diện không đổi.
 - **Ô tìm kiếm ở trang *Trận đấu & trọng tài*:** tìm theo mã đội (MS-A1), tên VĐV, CLB, nội dung / bảng / vòng, sân, tên trọng tài; kết hợp với lọc trạng thái và nội dung, hiện số trận khớp. Lọc ngay trên máy, không đổi API.
 - **Backend cần Node 22 trở lên** (trước là 20.19): `npm test` dựa vào Node tự mở rộng `test/*.test.js`, Node 20 trên Windows không làm được. Node 20 đã hết hỗ trợ; CI vẫn dùng Node 22.
