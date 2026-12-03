@@ -122,6 +122,15 @@ async function claimMatchCourt(c, m, role, { requireCourt = false } = {}) {
     await courts.assertCourtFree(c, m.tournament_id, m.court, m.id);
   }
   await courts.assertPlayersFree(c, occupancy);
+  if (m.court !== null && !m.referee_user_id) {
+    // Ra sân thì chốt trọng tài sân vào trận (đổi trọng tài sân / chuyển sân sau đó không đổi người chấm giữa trận).
+    const { rows } = await c.query(
+      `UPDATE matches SET referee_user_id = (SELECT user_id FROM court_referees WHERE tournament_id = $2 AND court = $3)
+        WHERE id = $1 RETURNING referee_user_id`,
+      [m.id, m.tournament_id, m.court],
+    );
+    m.referee_user_id = rows[0].referee_user_id;
+  }
 }
 
 /**
@@ -409,6 +418,9 @@ async function assignReferee(pool, viewer, matchId, refereeUserId) {
       throw conflict('MATCH_CLOSED', 'Không thể phân công trọng tài cho trận đã kết thúc hoặc đã huỷ');
     }
     const name = refereeUserId ? await requireStaffName(c, m.tournament_id, refereeUserId) : null;
+    const live = m.status === 'live' || (m.called_at && ['pending', 'scheduled'].includes(m.status));
+    const clash = await courts.findRefereeClash(c, m, refereeUserId, { live });
+    if (clash) throw conflict(clash.code, clash.message);
     const { rows } = await c.query(
       `UPDATE matches SET referee_user_id = $2, version = version + 1, updated_at = now() WHERE id = $1 RETURNING *`,
       [matchId, refereeUserId],
