@@ -57,6 +57,7 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
 - **CRUD tài khoản (trừ Admin) & sửa quyền trọng tài theo giải:** thêm `DELETE /api/admin/users/:id` và nút xoá cho tài khoản thường trên trang Tài khoản (chặn xoá admin/chính mình/người tạo giải; thêm migration `022_delete_non_admin_user.sql` giữ nhật ký với `actor_user_id = NULL`), trả `referee_tournament_ids` trong `GET /api/admin/users`, và cho phép chỉnh sửa trực tiếp danh sách giải làm trọng tài (`refereeTournamentIds`) khi sửa tài khoản qua `PATCH /api/admin/users/:id`.
 
 ### Changed
+- Mất mạng hoặc máy chủ lỗi: các trang tự làm mới (*Điều phối sân*, trang giải, TV…) giãn nhịp tải lại 10 s → 20 s → 40 s thay vì gọi liên tục; tải được lại thì về nhịp cũ.
 - **Tối ưu cho điện thoại Android:**
   - nút / cử chỉ **Back** đóng hộp thoại, bảng chọn giải ở thanh đáy và menu đang mở thay vì rời khỏi trang (Chrome / Samsung Internet mới);
   - bàn phím ảo không còn che ô nhập trong hộp thoại trượt từ đáy; thanh tab đáy tạm ẩn khi đang gõ;
