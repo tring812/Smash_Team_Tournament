@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, GitBranch, MapPin, Medal, Table2, Trophy } from "lucide-react";
+import Link from "next/link";
+import { Check, FileText, GitBranch, MapPin, Medal, Pencil, PenLine, Table2, Trophy } from "lucide-react";
 import { fmtTime } from "../lib/api";
 import type { Bracket, Match, Side } from "../lib/types";
 import { StatusBadge } from "./MatchViews";
@@ -8,9 +9,9 @@ import { DqBadge, EmptyState } from "./ui";
 
 export type BracketView = "tree" | "table";
 
-/* Kích thước cây (px). Thẻ trận cao cố định để tính vị trí & đường nối chính xác, đủ chỗ xuống dòng cho cả 2 VĐV đôi. */
+/* Kích thước cây (px). Thẻ trận cao cố định để tính vị trí & đường nối chính xác, đủ chỗ xuống dòng cho cả 2 VĐV đôi và thanh thao tác. */
 const W = 308;
-const H = 132;
+const H = 148;
 const GAP_Y = 20;
 const COL_GAP = 56;
 const HEAD = 40;
@@ -48,19 +49,56 @@ export function BracketViewToggle({ view, onChange }: { view: BracketView; onCha
   );
 }
 
-export function BracketExplorer({ bracket, view }: { bracket: Bracket; view: BracketView }) {
+export interface BracketActionProps {
+  canScore?: boolean;
+  canCorrect?: boolean;
+  onCorrect?: (m: Match) => void;
+}
+
+function MatchActions({ m, canScore, canCorrect, onCorrect, compact = false }: BracketActionProps & { m: Match; compact?: boolean }) {
+  const hasSheet = ["live", "finished", "walkover"].includes(m.status);
+  const canEditScore = Boolean(canScore && m.a && m.b && ["scheduled", "pending", "live"].includes(m.status));
+  const canEditResult = Boolean(canCorrect && onCorrect && m.a && m.b && ["finished", "walkover"].includes(m.status));
+  if (!hasSheet && !canEditScore && !canEditResult) return null;
+  const cls = compact
+    ? "inline-flex items-center gap-1 whitespace-nowrap font-semibold text-slate-600 hover:text-primary"
+    : "inline-flex min-h-8 items-center gap-1 whitespace-nowrap rounded-full border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 hover:border-slate-400";
+  return (
+    <span className="inline-flex shrink-0 flex-wrap items-center gap-2">
+      {hasSheet && (
+        <Link href={`/bien-ban/${m.id}`} className={`${cls} underline decoration-slate-400/60 underline-offset-2`}
+          aria-label={`Biên bản trận ${m.a?.name ?? "?"} gặp ${m.b?.name ?? "?"}`}>
+          <FileText className="h-3 w-3" aria-hidden />Biên bản
+        </Link>
+      )}
+      {canEditScore && (
+        <Link href={`/ref/${m.id}`} className={`${cls} text-primary`}>
+          <PenLine className="h-3 w-3" aria-hidden />Nhập điểm
+        </Link>
+      )}
+      {canEditResult && (
+        <button type="button" onClick={() => onCorrect?.(m)} className={`${cls} cursor-pointer text-primary`}>
+          <Pencil className="h-3 w-3" aria-hidden />Sửa kết quả
+        </button>
+      )}
+    </span>
+  );
+}
+
+export function BracketExplorer({ bracket, view, canScore, canCorrect, onCorrect }: { bracket: Bracket; view: BracketView } & BracketActionProps) {
   if (!bracket.rounds.length) {
     return <div className="atlas-empty"><EmptyState icon={<GitBranch className="w-10 h-10" />} title="Chưa có cây thi đấu" desc="Cây loại trực tiếp sẽ xuất hiện khi Ban tổ chức tạo nhánh sau vòng bảng." /></div>;
   }
+  const actions: BracketActionProps = { canScore, canCorrect, onCorrect };
   return (
     <div className="space-y-4">
-      {view === "tree" ? <Tree bracket={bracket} /> : <TableView bracket={bracket} />}
-      {bracket.thirdPlace && <ThirdPlace match={bracket.thirdPlace} />}
+      {view === "tree" ? <Tree bracket={bracket} {...actions} /> : <TableView bracket={bracket} {...actions} />}
+      {bracket.thirdPlace && <ThirdPlace match={bracket.thirdPlace} {...actions} />}
     </div>
   );
 }
 
-function ThirdPlace({ match }: { match: Match }) {
+function ThirdPlace({ match, canScore, canCorrect, onCorrect }: { match: Match } & BracketActionProps) {
   const winner = match.winner ? match[match.winner] : null;
   const loser = match.winner ? match[match.winner === "a" ? "b" : "a"] : null;
   return (
@@ -80,11 +118,14 @@ function ThirdPlace({ match }: { match: Match }) {
           </div>
         ))}
       </div>
-      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
-        {match.court && <span>Sân {match.court}</span>}
-        {match.scheduledAt && <span>{fmtTime(match.scheduledAt)}</span>}
-        {match.games.length > 0 && <span className="tabular font-bold">{scoreLine(match)}</span>}
-        {match.status === "cancelled" && <span>Không trao hạng Ba–Tư.</span>}
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
+          {match.court && <span>Sân {match.court}</span>}
+          {match.scheduledAt && <span>{fmtTime(match.scheduledAt)}</span>}
+          {match.games.length > 0 && <span className="tabular font-bold">{scoreLine(match)}</span>}
+          {match.status === "cancelled" && <span>Không trao hạng Ba–Tư.</span>}
+        </div>
+        <MatchActions m={match} canScore={canScore} canCorrect={canCorrect} onCorrect={onCorrect} />
       </div>
     </section>
   );
@@ -92,7 +133,7 @@ function ThirdPlace({ match }: { match: Match }) {
 
 /* ───────────────────────────── Dạng cây ───────────────────────────── */
 
-function Tree({ bracket }: { bracket: Bracket }) {
+function Tree({ bracket, canScore, canCorrect, onCorrect }: { bracket: Bracket } & BracketActionProps) {
   const { no, feeder } = numbering(bracket);
   const rounds = bracket.rounds;
   const n1 = rounds[0]?.matches.length ?? 0;
@@ -136,7 +177,8 @@ function Tree({ bracket }: { bracket: Bracket }) {
           {rounds.map((r, ri) => r.matches.map((m, i) => (
             <li key={m.id} className="absolute" style={{ left: colX(ri), top: HEAD + top(ri, i), width: W, height: H }}>
               <TreeCard m={m} no={no.get(m.id)} roundLabel={r.label}
-                tbdA={feeder(ri, i, "a")} tbdB={feeder(ri, i, "b")} />
+                tbdA={feeder(ri, i, "a")} tbdB={feeder(ri, i, "b")}
+                canScore={canScore} canCorrect={canCorrect} onCorrect={onCorrect} />
             </li>
           )))}
           <li className="absolute" style={{ left: colX(rounds.length), top: HEAD + top(rounds.length - 1, 0), width: W, height: H }}>
@@ -155,7 +197,9 @@ function Tree({ bracket }: { bracket: Bracket }) {
   );
 }
 
-function TreeCard({ m, no, roundLabel, tbdA, tbdB }: { m: Match; no?: number; roundLabel: string; tbdA: string; tbdB: string }) {
+function TreeCard({ m, no, roundLabel, tbdA, tbdB, canScore, canCorrect, onCorrect }: {
+  m: Match; no?: number; roundLabel: string; tbdA: string; tbdB: string;
+} & BracketActionProps) {
   const bye = m.status === "bye";
   const live = m.status === "live";
   const row = (side: "a" | "b", tbd: string) => {
@@ -184,18 +228,26 @@ function TreeCard({ m, no, roundLabel, tbdA, tbdB }: { m: Match; no?: number; ro
         <span className="flex min-w-0 items-center gap-1.5 truncate">
           {!bye && <span className="font-bold text-slate-900">Trận {no}</span>}
           {m.court ? <span className="inline-flex items-center gap-0.5 rounded-full bg-surface-2 px-1.5 py-px font-bold text-fg"><MapPin className="w-3 h-3" aria-hidden />Sân {m.court}</span> : null}
-          {m.scheduledAt && <span className="tabular truncate">{fmtTime(m.scheduledAt)}</span>}
+          {m.scheduledAt ? <span className="tabular truncate">{fmtTime(m.scheduledAt)}</span> : (!bye && !m.court && <span className="truncate text-slate-400">Chưa xếp sân · giờ</span>)}
         </span>
         <StatusBadge status={m.status} called={Boolean(m.calledAt)} />
       </div>
       <div className="space-y-1 text-[13px]">{row("a", tbdA)}{row("b", tbdB)}</div>
+      {!bye && (
+        <div className="flex min-h-4 items-center justify-between gap-2 px-1 text-[11px]">
+          <span className="tabular truncate font-semibold text-slate-500">
+            {m.status === "walkover" ? "Thắng W.O." : m.games.length > 0 ? scoreLine(m) : ""}
+          </span>
+          <MatchActions m={m} canScore={canScore} canCorrect={canCorrect} onCorrect={onCorrect} compact />
+        </div>
+      )}
     </article>
   );
 }
 
 /* ───────────────────────────── Dạng bảng ───────────────────────────── */
 
-function TableView({ bracket }: { bracket: Bracket }) {
+function TableView({ bracket, canScore, canCorrect, onCorrect }: { bracket: Bracket } & BracketActionProps) {
   const { no, feeder } = numbering(bracket);
   const rows = bracket.rounds.flatMap((r, ri) => r.matches.map((m, i) => ({ r, m, ri, i }))).filter((x) => x.m.status !== "bye");
   const team = (m: Match, side: "a" | "b", tbd: string) => {
@@ -224,7 +276,8 @@ function TableView({ bracket }: { bracket: Bracket }) {
               <th scope="col" className="py-3 pr-3">Đội 2</th>
               <th scope="col" className="py-3 pr-3">Sân</th>
               <th scope="col" className="py-3 pr-3">Giờ</th>
-              <th scope="col" className="py-3 pr-4">Trạng thái</th>
+              <th scope="col" className="py-3 pr-3">Trạng thái</th>
+              <th scope="col" className="py-3 pr-4"><span className="sr-only">Thao tác</span></th>
             </tr>
           </thead>
           <tbody>
@@ -237,7 +290,8 @@ function TableView({ bracket }: { bracket: Bracket }) {
                 <td className="py-3 pr-3">{team(m, "b", feeder(ri, i, "b"))}</td>
                 <td className="py-3 pr-3">{m.court ? <span className="rounded-full bg-surface-2 px-2.5 py-0.5 text-xs font-bold text-fg">Sân {m.court}</span> : <span className="text-slate-400">—</span>}</td>
                 <td className="tabular py-3 pr-3 text-slate-600">{m.scheduledAt ? fmtTime(m.scheduledAt) : "—"}</td>
-                <td className="py-3 pr-4"><StatusBadge status={m.status} called={Boolean(m.calledAt)} /></td>
+                <td className="py-3 pr-3"><StatusBadge status={m.status} called={Boolean(m.calledAt)} /></td>
+                <td className="py-3 pr-4 text-right"><MatchActions m={m} canScore={canScore} canCorrect={canCorrect} onCorrect={onCorrect} /></td>
               </tr>
             ))}
           </tbody>
@@ -261,6 +315,9 @@ function TableView({ bracket }: { bracket: Bracket }) {
               <div><dt className="text-slate-500">Giờ</dt><dd className="tabular font-bold text-slate-900">{m.scheduledAt ? fmtTime(m.scheduledAt) : "—"}</dd></div>
               <div><dt className="text-slate-500">Tỉ số</dt><dd className="tabular font-bold text-slate-900">{scoreLine(m) || "—"}</dd></div>
             </dl>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              <MatchActions m={m} canScore={canScore} canCorrect={canCorrect} onCorrect={onCorrect} />
+            </div>
           </li>
         ))}
       </ol>

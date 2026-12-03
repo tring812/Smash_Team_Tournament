@@ -74,7 +74,7 @@ flowchart LR
     PROXY["rewrite /api/* → API"]
   end
 
-  subgraph Api["backend — Express 5 (Node ≥ 20.19)"]
+  subgraph Api["backend — Express 5 (Node ≥ 22)"]
     MW["CSRF · phiên cookie · rate limit<br/>validate zod"]
     SVC["services/<br/>nghiệp vụ + SQL trong transaction"]
     DOM["domain/<br/>logic thuần: bốc thăm, xếp lịch,<br/>BXH, nhánh, luật điểm"]
@@ -213,7 +213,7 @@ smashteam-tournament/
 
 ## Chạy trên máy
 
-Yêu cầu: **Node 20.19+**, và Docker (hoặc PostgreSQL 14+) — hoặc không cần gì thêm nếu dùng PGlite.
+Yêu cầu: **Node 22+**, và Docker (hoặc PostgreSQL 14+) — hoặc không cần gì thêm nếu dùng PGlite.
 
 **Cách nhanh — không cần Postgres (PGlite, chỉ dev):**
 

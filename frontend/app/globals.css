@@ -94,27 +94,6 @@ body {
 
 ::selection { background: var(--color-primary); color: var(--color-on-primary); }
 
-/* Chi tiết nhận diện chỉ trang trí, không dùng thay nhãn trạng thái. */
-.redline-checker {
-  background-image: conic-gradient(currentColor 25%, transparent 0 50%, currentColor 0 75%, transparent 0);
-  background-size: 16px 16px;
-}
-.redline-kicker {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  font-size: 0.6875rem;
-  font-weight: 800;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-}
-.redline-kicker::before {
-  content: "";
-  width: 1.5rem;
-  height: 3px;
-  background: var(--color-primary);
-  flex-shrink: 0;
-}
 .atlas-card { border-top: 3px solid var(--color-line); }
 .atlas-card:hover { border-top-color: var(--color-primary); }
 .atlas-page-header { border-left: 3px solid var(--color-primary); border-radius: var(--atlas-control-radius); padding-left: 1.25rem; }
@@ -145,9 +124,6 @@ body {
     transition-duration: 0s !important;
   }
 }
-
-/* Minh hoạ vạch xuất phát không cần ảnh từ máy chủ bên ngoài. */
-.redline-court-art { filter: drop-shadow(0 24px 36px #0008); }
 
 /* Khu điều hành ưu tiên mật độ thông tin thay vì tiêu đề lớn kiểu trang giới thiệu. */
 .admin-workspace .atlas-page-header { padding-left: 0.875rem; }

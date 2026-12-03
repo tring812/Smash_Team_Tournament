@@ -31,7 +31,7 @@ bảng = group, trọng tài = referee, sân = court, MSSV = student ID, SĐT = 
 
 ## Commands
 
-Node ≥ 20.19 (CI uses 22). Run from the package folder.
+Node ≥ 22 (CI uses 22; `npm test` relies on Node expanding the `test/*.test.js` glob itself, which Node 20 cannot do on Windows). Run from the package folder.
 
 ```bash
 cd backend && npm ci && npm test          # all backend tests, PGlite, no Postgres needed
@@ -80,8 +80,9 @@ failures as they are; never skip or weaken a test to make it pass.
 - Shared response types live in `app/lib/types.ts` — update them together with the backend change.
 - Reuse components from `app/components/ui.tsx` and icons from `lucide-react` before writing new ones.
 - Excel / CSV are parsed in the browser (`app/lib/excel.ts`); the server has no file upload endpoint — keep it that way.
-- Must work on a phone (referees and spectators are mobile-first). The site is light-theme only (no dark mode); dark areas
-  (admin sidebar, footer, banner, TV screen) are marked `.theme-fixed`.
+- Must work on a phone (referees and spectators are mobile-first). The site uses one dark theme based on the Atlas
+  template (`atlas-studio.html`); there is no light mode. Style with the theme tokens (`bg-surface`, `text-fg`,
+  `primary`, `.atlas-*`), not hard-coded `bg-black` / `bg-white` or hex colours on interactive elements.
 
 ## Tests
 
