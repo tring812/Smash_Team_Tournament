@@ -44,8 +44,12 @@ export type RefNote = { label: string; scoring: boolean };
 
 /** Giá trị ô "Trọng tài trận" cho lựa chọn "Chưa có trọng tài" (chỉ cần khi sân có trọng tài sân). */
 export const NO_REFEREE = "none";
-export const matchRefValue = (m: Pick<Match, "referee" | "noReferee">, courtHasRef: boolean) =>
-  m.noReferee && courtHasRef ? NO_REFEREE : m.referee?.id ?? "";
+/** Trận đang theo trọng tài sân: chưa gán riêng, hoặc người được chốt lúc gọi trận chính là trọng tài sân. */
+export const followsCourtRef = (m: Pick<Match, "referee" | "noReferee">, courtRefId: string | null) =>
+  !m.noReferee && (!m.referee || m.referee.id === courtRefId);
+/** Giá trị ô "Trọng tài trận": "" = theo trọng tài sân (chọn lại "" là bỏ gán riêng). */
+export const matchRefValue = (m: Pick<Match, "referee" | "noReferee">, courtRefId: string | null) =>
+  courtRefId && m.noReferee ? NO_REFEREE : courtRefId && followsCourtRef(m, courtRefId) ? "" : m.referee?.id ?? "";
 export const matchRefBody = (v: string) => (v === NO_REFEREE ? { refereeUserId: null, none: true } : { refereeUserId: v || null });
 
 /**
@@ -103,7 +107,7 @@ export function matchListNotes(matches: Match[], except: Match) {
 export function MatchRefBaseOptions({ courtLabel }: { courtLabel: string | null }) {
   return (
     <>
-      {courtLabel && <option value="">— Theo {courtLabel} —</option>}
+      {courtLabel && <option value="">— Theo {courtLabel} (bỏ gán riêng) —</option>}
       <option value={courtLabel ? NO_REFEREE : ""}>— Chưa có trọng tài —</option>
     </>
   );

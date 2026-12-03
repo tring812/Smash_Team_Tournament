@@ -12,7 +12,7 @@ for (const ext of [".ts", ".tsx"]) {
     mod._compile(outputText, filename);
   };
 }
-const { matchListNotes } = load("../app/t/[slug]/admin/RefereeOptions.tsx");
+const { matchListNotes, matchRefValue, followsCourtRef } = load("../app/t/[slug]/admin/RefereeOptions.tsx");
 const A = { id: "a", name: "A" }, B = { id: "b", name: "B" }, C = { id: "c", name: "C" };
 const m = (id, court, patch = {}) => ({ id, court, status: "scheduled", calledAt: null, referee: null, courtReferee: null, noReferee: false, ...patch });
 
@@ -27,4 +27,15 @@ test("người chấm trận đang ở sân khác = đang chấm; trọng tài s
   assert.deepEqual(notes.get("b"), { label: "đang chấm sân 2", scoring: true });
   assert.equal(notes.get("c")?.scoring, false, "C chỉ phụ trách sân (trận sân 3 chọn Chưa có trọng tài)");
   assert.equal(matchListNotes(list, list[0]).has("a"), false, "người chấm chính trận này không tính là bận");
+});
+
+test("trọng tài trận: người chốt lúc gọi trùng trọng tài sân vẫn tính là theo sân", () => {
+  const ref = (id) => ({ id, name: id });
+  assert.equal(followsCourtRef({ referee: null, noReferee: false }, "c"), true);
+  assert.equal(followsCourtRef({ referee: ref("c"), noReferee: false }, "c"), true);
+  assert.equal(followsCourtRef({ referee: ref("x"), noReferee: false }, "c"), false);
+  assert.equal(matchRefValue({ referee: ref("c"), noReferee: false }, "c"), "");
+  assert.equal(matchRefValue({ referee: ref("x"), noReferee: false }, "c"), "x");
+  assert.equal(matchRefValue({ referee: null, noReferee: true }, "c"), "none");
+  assert.equal(matchRefValue({ referee: ref("x"), noReferee: false }, null), "x");
 });
