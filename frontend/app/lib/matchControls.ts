@@ -28,7 +28,7 @@ export interface ScoreAccess {
  * Máy chủ luôn kiểm tra lại; khi `viewer === undefined` (chưa tải xong hoặc lỗi mạng) giữ `allowed: true` để tránh khoá nhầm lúc mất mạng.
  */
 export function canViewerScoreMatch(
-  match: Pick<Match, "tournamentId" | "court" | "referee" | "courtReferee">,
+  match: Pick<Match, "tournamentId" | "court" | "referee" | "courtReferee" | "noReferee">,
   viewer: Viewer | null | undefined,
   tournaments: TournamentSummary[] | null | undefined,
 ): ScoreAccess {
@@ -44,7 +44,7 @@ export function canViewerScoreMatch(
   if (viewer.role === "admin") return { checked: true, allowed: true, code: null, reason: null };
   const tour = tournaments?.find((t) => t.id === match.tournamentId);
   if (tour?.my_role === "organizer") return { checked: true, allowed: true, code: null, reason: null };
-  const assigned = match.referee ?? (match.court ? match.courtReferee ?? null : null);
+  const assigned = match.referee ?? (match.court && !match.noReferee ? match.courtReferee ?? null : null);
   if (!assigned) {
     return {
       checked: true,

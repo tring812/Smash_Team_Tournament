@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { Staff } from "../../../lib/types";
+import type { Match, Staff } from "../../../lib/types";
 
 /**
  * Các lựa chọn trong ô "Trọng tài" (trận / sân): gom theo vai trò để BTC thấy ngay ai là trọng tài của giải.
@@ -39,18 +39,34 @@ export function RefereeOptions({ staff, notes, disableBusy = false }: {
 
 export type RefNote = { label: string; scoring: boolean };
 
+/** Giá trị ô "Trọng tài trận" cho lựa chọn "Chưa có trọng tài" (chỉ cần khi sân có trọng tài sân). */
+export const NO_REFEREE = "none";
+export const matchRefValue = (m: Pick<Match, "referee" | "noReferee">, courtHasRef: boolean) =>
+  m.noReferee && courtHasRef ? NO_REFEREE : m.referee?.id ?? "";
+export const matchRefBody = (v: string) => (v === NO_REFEREE ? { refereeUserId: null, none: true } : { refereeUserId: v || null });
+
+/** Lựa chọn đầu của ô "Trọng tài trận": theo trọng tài sân (nếu sân có) và "Chưa có trọng tài" (chỉ BTC chấm điểm). */
+export function MatchRefBaseOptions({ courtLabel }: { courtLabel: string | null }) {
+  return (
+    <>
+      {courtLabel && <option value="">— Theo {courtLabel} —</option>}
+      <option value={courtLabel ? NO_REFEREE : ""}>— Chưa có trọng tài —</option>
+    </>
+  );
+}
+
 /**
  * Ai đang bận trong lượt này, tính từ bảng sân: người chấm trận đang ở sân (gán riêng hoặc theo sân) và trọng tài sân.
  * `exceptCourt`: bỏ qua sân đang thao tác (người của chính sân đó không tính là bận).
  */
-export function refereeNotes(courts: { court: number; referee: { id: string } | null; current: { referee?: { id: string } | null } | null }[], exceptCourt?: number) {
+export function refereeNotes(courts: { court: number; referee: { id: string } | null; current: { referee?: { id: string } | null; noReferee?: boolean } | null }[], exceptCourt?: number) {
   const notes = new Map<string, RefNote>();
   for (const c of courts) {
     if (c.court === exceptCourt) continue;
     if (c.referee && !notes.has(c.referee.id)) notes.set(c.referee.id, { label: `phụ trách sân ${c.court}`, scoring: false });
   }
   for (const c of courts) {
-    const scorer = c.current ? (c.current.referee ?? c.referee) : null;
+    const scorer = c.current ? (c.current.noReferee ? c.current.referee ?? null : c.current.referee ?? c.referee) : null;
     if (scorer && c.court !== exceptCourt) notes.set(scorer.id, { label: `đang chấm sân ${c.court}`, scoring: true });
   }
   return notes;

@@ -15,7 +15,7 @@ import { matchTitle } from "../../../../components/MatchViews";
 import { useAdmin } from "../AdminContext";
 import { CorrectResultModal } from "../CorrectResultModal";
 import { MoveMatchModal } from "../MoveMatchModal";
-import { NoRefereeHint, RefereeOptions, refereeNotes, type RefNote } from "../RefereeOptions";
+import { MatchRefBaseOptions, NO_REFEREE, NoRefereeHint, RefereeOptions, matchRefBody, matchRefValue, refereeNotes, type RefNote } from "../RefereeOptions";
 
 type QueueItem = CourtBoard["queue"][number];
 type CourtRow = CourtBoard["courts"][number];
@@ -137,7 +137,7 @@ export default function CourtsPage() {
   async function assignMatchReferee(m: Match, refereeUserId: string) {
     const who = (staff.data ?? []).find((s) => s.user_id === refereeUserId);
     const patchRef = who ? { id: who.user_id, name: who.full_name } : null;
-    const applyMatch = (x: Match, updated?: Match) => (x.id === m.id ? (updated ?? { ...x, referee: patchRef }) : x);
+    const applyMatch = (x: Match, updated?: Match) => (x.id === m.id ? (updated ?? { ...x, referee: patchRef, noReferee: refereeUserId === NO_REFEREE }) : x);
     const applyBoard = (updated?: Match) => board.mutate((bd) => ({
       ...bd,
       courts: bd.courts.map((c) => (c.current?.id === m.id ? { ...c, current: applyMatch(c.current, updated) } : c)),
@@ -146,7 +146,7 @@ export default function CourtsPage() {
     applyBoard();
     setSavingMatch(m.id);
     try {
-      applyBoard(await api<Match>(`/matches/${m.id}/referee`, { method: "PUT", body: { refereeUserId: refereeUserId || null } }));
+      applyBoard(await api<Match>(`/matches/${m.id}/referee`, { method: "PUT", body: matchRefBody(refereeUserId) }));
     } catch (e) {
       setError(`Chọn trọng tài trận ${m.a?.name ?? "?"} – ${m.b?.name ?? "?"} thất bại: ${(e as Error).message}`);
       void board.refresh();
@@ -559,11 +559,11 @@ function MatchRefSelect({ m, courtRef, staff, saving, onAssign, notes }: {
   return (
     <label className="mt-2 flex items-center gap-2 text-xs font-semibold text-slate-600">
       <span className="shrink-0 text-slate-500">TT trận:</span>
-      <select value={m.referee?.id ?? ""} disabled={saving} aria-busy={saving}
+      <select value={matchRefValue(m, Boolean(courtRef))} disabled={saving} aria-busy={saving}
         aria-label={`Trọng tài trận ${m.a?.name ?? "?"} gặp ${m.b?.name ?? "?"}`}
         onChange={(e) => void onAssign(m, e.target.value)}
         className={`${textInputClass} min-h-10 cursor-pointer py-1.5 text-xs sm:text-xs`}>
-        <option value="">{courtRef ? `— Theo TT sân (${courtRef.name}) —` : "— Chưa chọn TT (chỉ BTC) —"}</option>
+        <MatchRefBaseOptions courtLabel={courtRef ? `TT sân (${courtRef.name})` : null} />
         <RefereeOptions staff={staff} notes={notes} disableBusy />
       </select>
     </label>

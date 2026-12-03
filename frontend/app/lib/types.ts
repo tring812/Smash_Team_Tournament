@@ -165,6 +165,8 @@ export interface Match {
   updatedAt: string;
   referee: { id: string; name: string } | null;
   courtReferee?: { id: string; name: string } | null;
+  /** BTC chọn "Chưa có trọng tài": không theo trọng tài sân, chỉ BTC nhập điểm. */
+  noReferee?: boolean;
   a: Side | null;
   b: Side | null;
   winner: "a" | "b" | null;
