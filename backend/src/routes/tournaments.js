@@ -9,6 +9,7 @@ const matchSvc = require('../services/matchService');
 const athletes = require('../services/athleteService');
 const entries = require('../services/entryService');
 const referees = require('../services/refereeService');
+const sponsorSvc = require('../services/sponsorService');
 const live = require('../liveBus');
 const auth = require('../auth');
 const { schemas } = require('../schemas');
@@ -109,6 +110,24 @@ module.exports = function registerTournamentsRoutes(api, { pool, id, me, touch }
     const tid = id(req.params.id);
     const [, out] = await Promise.all([svc.assertVisible(pool, tid, me(req)), svc.tournamentStandings(pool, tid)]);
     res.json(out);
+  });
+  // Nhà tài trợ: xem công khai (Màn hình TV); BTC của giải thêm / xoá / xếp thứ tự.
+  api.get('/tournaments/:id/sponsors', async (req, res) => {
+    res.json(await sponsorSvc.listSponsors(pool, id(req.params.id), me(req)));
+  });
+  api.post('/tournaments/:id/sponsors', auth.requireAuth, async (req, res) => {
+    const tid = id(req.params.id);
+    res.status(201).json(await sponsorSvc.addSponsor(pool, me(req), tid, schemas.sponsor.parse(req.body)));
+    touch(res, tid);
+  });
+  api.put('/tournaments/:id/sponsors/order', auth.requireAuth, async (req, res) => {
+    const tid = id(req.params.id);
+    res.json(await sponsorSvc.reorderSponsors(pool, me(req), tid, schemas.sponsorOrder.parse(req.body).ids));
+    touch(res, tid);
+  });
+  api.delete('/sponsors/:id', auth.requireAuth, async (req, res) => {
+    touch(res, await sponsorSvc.removeSponsor(pool, me(req), id(req.params.id)));
+    res.status(204).end();
   });
   api.get('/tournaments/:id/matches', async (req, res) => {
     const tid = id(req.params.id);

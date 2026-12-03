@@ -8,12 +8,41 @@ import { usePoll } from "../../../lib/usePoll";
 import { useLive } from "../../../lib/useLive";
 import { useMatchPatches } from "../../../lib/useMatchPatches";
 import { LATE_MINUTES, projectSchedule } from "../../../lib/projection";
-import type { Match, Tournament } from "../../../lib/types";
+import type { Match, Sponsor, Tournament } from "../../../lib/types";
 import { matchTitle } from "../../../components/MatchViews";
 import { shortTeamName } from "../../../lib/playerSearch";
 
 const clockFmt = new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit" });
 const fmtClock = (ms: number) => clockFmt.format(new Date(ms));
+
+/** Thanh nhà tài trợ: mỗi lượt tối đa 4 logo, quá thì xoay vòng. */
+const SPONSORS_PER_VIEW = 4;
+const SPONSOR_ROTATE_MS = 8_000;
+
+/** Logo nhà tài trợ giữa đầu trang. Logo nằm trên nền sáng vì đa số logo thiết kế cho nền trắng. */
+function SponsorStrip({ sponsors }: { sponsors: Sponsor[] }) {
+  const pages = Math.ceil(sponsors.length / SPONSORS_PER_VIEW);
+  const [page, setPage] = useState(0);
+  useEffect(() => {
+    if (pages <= 1) return;
+    const i = setInterval(() => setPage((p) => (p + 1) % pages), SPONSOR_ROTATE_MS);
+    return () => clearInterval(i);
+  }, [pages]);
+  if (!sponsors.length) return null;
+  const shown = sponsors.slice((page % pages) * SPONSORS_PER_VIEW, (page % pages + 1) * SPONSORS_PER_VIEW);
+  return (
+    <section aria-label="Nhà tài trợ" className="flex min-w-0 items-center justify-center gap-2 max-md:basis-full md:flex-[1_1_0] lg:gap-3">
+      <ul key={page % pages} className="flex w-full min-w-0 animate-fade-up items-center justify-center gap-2 lg:gap-3">
+        {shown.map((s) => (
+          <li key={s.id} className="flex h-12 min-w-0 flex-[0_1_7.5rem] items-center justify-center rounded-lg bg-fg px-2 py-1.5 lg:h-16 lg:flex-[0_1_9rem] lg:px-3">
+            {/* eslint-disable-next-line @next/next/no-img-element -- data URL nhỏ, không qua bộ tối ưu ảnh */}
+            <img src={s.logo} alt={s.name} title={s.name} className="max-h-full max-w-full object-contain" />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 /** Điện thoại: mỗi tab 4 sân. */
 const COURTS_PER_TAB = 4;
@@ -81,6 +110,11 @@ export default function TvPage() {
     (s) => (t.data ? api<Match[]>(`/tournaments/${t.data.id}/matches`, { signal: s }) : Promise.resolve([])),
     [t.data?.id, tick], live ? 30_000 : 15_000,
   );
+  // Nhà tài trợ hiếm đổi: BTC thêm / xoá → sự kiện cấu trúc (tick) tải lại; poll thưa chỉ dự phòng.
+  const sponsors = usePoll(
+    (s) => (t.data ? api<Sponsor[]>(`/tournaments/${t.data.id}/sponsors`, { signal: s }) : Promise.resolve([])),
+    [t.data?.id, tick], 300_000,
+  );
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const i = setInterval(() => setNow(new Date()), 15_000); return () => clearInterval(i); }, []);
 
@@ -123,7 +157,8 @@ export default function TvPage() {
     <div className="atlas-screen theme-fixed min-h-dvh" style={{ colorScheme: "dark" }}>
       <header className="atlas-band max-md:snap-start flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-b-2xl border-b border-white/15 px-4 py-3 md:gap-4 md:px-6 md:py-4">
         <div className="min-w-0 flex-1 max-md:basis-full"><p className="atlas-tag mb-2">Smash Team · Màn hình thi đấu</p><h1 className="atlas-display-title">{t.data?.name ?? "…"}</h1></div>
-        <div className="flex flex-wrap items-center gap-4">
+        <SponsorStrip sponsors={sponsors.data ?? []} />
+        <div className="flex shrink-0 flex-wrap items-center gap-4">
           <span className={`flex items-center gap-2 text-sm font-semibold ${live ? "text-emerald-400" : "text-neutral-400"}`}>
             <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${live ? "animate-pulse bg-emerald-400" : "bg-neutral-500"}`} />
             {live ? "Trực tiếp" : "Đang kết nối…"}
