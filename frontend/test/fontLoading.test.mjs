@@ -29,7 +29,9 @@ test("một WOFF2 gộp Latin/tiếng Việt, dưới 60 KB", () => {
   assert.ok(bytes.length < 60000, `Font vượt ngân sách: ${bytes.length} byte`);
 });
 
-test("màu nhấn #ff4210 theo template Atlas", () => {
-  assert.match(css, /--color-primary: #ff4210;/);
-  assert.doesNotMatch(css, /#ff6975|#fca5a5|#dc2626/);
+test("màu nhấn đỏ #ff484e, không còn tông cam", () => {
+  assert.match(css, /--color-primary: #ff484e;/);
+  assert.doesNotMatch(css, /#ff4210|#ff6a40|#ff6975|#fca5a5|#dc2626/);
+  const atlas = fs.readFileSync(new URL("../app/atlas.css", import.meta.url), "utf8");
+  assert.doesNotMatch(atlas, /ff4210|#ff2a0a|#ff7a1a/);
 });
