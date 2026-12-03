@@ -16,7 +16,7 @@ import { useAdmin } from "../AdminContext";
 import { CorrectResultModal } from "../CorrectResultModal";
 import { MoveMatchModal } from "../MoveMatchModal";
 import { CourtFocusBar, focusCourts, useCourtFocus } from "../CourtFocus";
-import { MatchRefBaseOptions, NO_REFEREE, NoRefereeHint, RefereeOptions, matchRefValue, refereeNotes, saveMatchReferee, useRefLockConfirm, type RefNote } from "../RefereeOptions";
+import { MatchRefBaseOptions, NO_REFEREE, NoRefereeHint, RefereeOptions, followsCourtRef, matchRefValue, refereeNotes, saveMatchReferee, useRefLockConfirm, type RefNote } from "../RefereeOptions";
 
 type QueueItem = CourtBoard["queue"][number];
 type CourtRow = CourtBoard["courts"][number];
@@ -588,8 +588,8 @@ function MatchRefSelect({ m, courtRef, staff, saving, onAssign, notes }: {
 }) {
   return (
     <label className="mt-2 flex items-center gap-2 text-xs font-semibold text-slate-600">
-      <span className="shrink-0 text-slate-500">TT trận{m.referee && courtRef && m.referee.id === courtRef.id && !m.noReferee ? " (theo sân)" : " (ghi đè)"}:</span>
-      <select value={matchRefValue(m, Boolean(courtRef))} disabled={saving} aria-busy={saving}
+      <span className="shrink-0 text-slate-500">TT trận{courtRef ? (followsCourtRef(m, courtRef.id) ? " (theo sân)" : " (gán riêng)") : ""}:</span>
+      <select value={matchRefValue(m, courtRef?.id ?? null)} disabled={saving} aria-busy={saving}
         aria-label={`Trọng tài trận ${m.a?.name ?? "?"} gặp ${m.b?.name ?? "?"}`}
         onChange={(e) => void onAssign(m, e.target.value)}
         className={`${textInputClass} min-h-11 cursor-pointer py-1.5 text-xs sm:text-xs`}>
