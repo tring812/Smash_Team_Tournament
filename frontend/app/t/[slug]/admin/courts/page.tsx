@@ -379,7 +379,7 @@ export default function CourtsPage() {
                   {sc.current.games.length > 0 && <p className="tabular mt-1 text-lg font-bold text-red-700">{scoreLine(sc.current)}</p>}
                   {sc.current.noShow && sc.current.status !== "live" && (
                     <div role="status" className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">
-                      <span className="min-w-0 flex-1">Trọng tài báo <strong>{noShowWho(sc.current)}</strong> chưa vào sân (gọi {since(sc.current.courtSince, now)} trước).</span>
+                      <span className="min-w-0 flex-[1_1_12rem]">Trọng tài báo <strong>{noShowWho(sc.current)}</strong> chưa vào sân (gọi {since(sc.current.courtSince, now)} trước).</span>
                       <Button variant="outline" className="px-3" disabled={busy} onClick={() => { const m = sc.current!; closeSheet(); void doCall(m, sc.court); }}>
                         <Megaphone className="h-4 w-4" aria-hidden />Gọi lại
                       </Button>

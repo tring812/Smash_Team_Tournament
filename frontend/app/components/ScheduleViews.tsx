@@ -47,7 +47,7 @@ export function CourtView({ matches, courts, eta }: { matches: Match[]; courts: 
   if (!slots.length) return <div className="atlas-empty"><EmptyState icon={<LayoutGrid className="w-10 h-10" />} title="Chưa có trận nào được xếp sân" /></div>;
   return (
     <>
-      <div className="-mx-4 overflow-x-auto px-4 pb-2" tabIndex={0} role="region" aria-label="Lịch theo sân, cuộn ngang để xem các sân">
+      <div className="atlas-bleed overflow-x-auto pb-2" tabIndex={0} role="region" aria-label="Lịch theo sân, cuộn ngang để xem các sân">
         <table className="w-full min-w-max border-separate border-spacing-2 text-sm">
           <caption className="sr-only">Lịch thi đấu theo sân và khung giờ</caption>
           <thead>

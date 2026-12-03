@@ -85,7 +85,7 @@ export default function HomePage() {
               <div className="min-w-0">
                 <p className="atlas-tag mb-1">[ Quyền Trọng tài ]</p>
                 <p className="text-sm font-bold text-white sm:text-base">Bạn đang đăng nhập với vai trò Trọng tài</p>
-                <p className="mt-0.5 text-xs text-slate-300">Mở danh sách trận được phân công hoặc trận vừa gọi vào sân để bắt đầu chấm điểm.</p>
+                <p className="mt-0.5 text-xs text-slate-500">Mở danh sách trận được phân công hoặc trận vừa gọi vào sân để bắt đầu chấm điểm.</p>
               </div>
               <Link href="/ref" className="atlas-band-button w-full shrink-0 justify-center sm:w-auto" data-primary="true">
                 <ClipboardList className="size-4 shrink-0" aria-hidden />

@@ -56,7 +56,7 @@ function ReminderBanner({ r, onClose }: { r: Reminder; onClose: () => void }) {
   const left = Math.max(0, Math.ceil((endsAt - now) / 1000));
   return (
     <div role="alert" className={`flex flex-wrap items-center gap-3 rounded-2xl border-2 p-3 sm:p-4 ${r.changeEnds ? "border-amber-500 bg-amber-50" : "border-sky-500 bg-sky-50"}`}>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-[1_1_12rem]">
         <p className="font-extrabold text-slate-900">{r.title}</p>
         {r.changeEnds && <p className="text-sm text-slate-700">Màn hình đã tự đổi bên cho khớp vị trí mới.</p>}
       </div>
@@ -341,7 +341,7 @@ export default function ScoringPage() {
   const syncLabel = sync === "offline"
     ? { cls: "bg-amber-500/20 text-amber-200 border border-amber-400/40", text: `Mất mạng · ${ops.length}` }
     : sync === "saving"
-      ? { cls: "bg-white/10 text-slate-200", text: "Đang lưu…" }
+      ? { cls: "bg-white/10 text-slate-700", text: "Đang lưu…" }
       : sync === "error"
         ? { cls: "bg-red-500/20 text-red-200 border border-red-400/40", text: "Lỗi đồng bộ" }
         : sync === "saved"
@@ -432,7 +432,7 @@ export default function ScoringPage() {
               <span className="tabular font-display text-[4.5rem] font-extrabold italic leading-none sm:text-8xl md:text-9xl">{pts}</span>
               <span className="flex flex-wrap items-center justify-center gap-x-2 text-xs text-muted sm:text-sm">
                 <span>Game thắng: <strong className="text-fg">{gw}</strong></span>
-                {canScore && !pickerShown && <span className="rounded bg-white/10 px-1.5 py-0.5 text-[11px] font-bold text-slate-300">+1</span>}
+                {canScore && !pickerShown && <span className="rounded bg-white/10 px-1.5 py-0.5 text-[11px] font-bold text-slate-500">+1</span>}
               </span>
             </button>
           );

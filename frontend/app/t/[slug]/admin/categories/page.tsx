@@ -183,7 +183,7 @@ export default function CategoriesPage() {
                   const canEdit = !isDq && !e.has_played && cat.stage !== "completed";
                   return (
                     <li key={e.id} className={`flex flex-wrap items-start justify-between gap-2.5 rounded-xl border border-slate-100 p-3 text-sm ${isDq ? "text-slate-400" : ""}`}>
-                      <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                      <div className="flex min-w-0 flex-[1_1_12rem] items-start gap-2.5">
                         {e.group_name && <span className="inline-grid h-7 min-w-7 shrink-0 place-items-center rounded-lg bg-black px-1 text-xs font-bold text-white">{e.group_name}</span>}
                         <div className="min-w-0">
                           <p className={`font-semibold ${isDq ? "line-through" : "text-slate-900"}`}>{e.name}{isDq && <DqBadge reason={e.dq_reason} />}</p>

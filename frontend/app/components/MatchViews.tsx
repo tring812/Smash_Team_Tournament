@@ -66,7 +66,7 @@ export function MatchCard({ m, compact = false, hideSheet = false, eta }: { m: M
             <EtaNote m={m} eta={eta} />
             <StatusBadge status={m.status} called={Boolean(m.calledAt)} />
             {!hideSheet && ["live", "finished"].includes(m.status) && (
-              <Link href={`/bien-ban/${m.id}`} className="inline-flex min-h-6 items-center font-semibold text-slate-700 underline underline-offset-2 hover:text-primary"
+              <Link href={`/bien-ban/${m.id}`} className="tap-area inline-flex min-h-6 items-center font-semibold text-slate-700 underline underline-offset-2 hover:text-primary"
                 aria-label={`Xem biên bản trận ${m.a?.name ?? "?"} gặp ${m.b?.name ?? "?"}`}>Biên bản</Link>
             )}
           </span>
