@@ -5,14 +5,19 @@ import { Search, X } from "lucide-react";
 
 /* Thẻ, biểu mẫu và banner dùng chung bảng màu Atlas. */
 
-export function Card({ children, className = "", title, actions, id }: {
+export function Card({ children, className = "", title, hint, actions, id }: {
   children: ReactNode; className?: string; title?: string; actions?: ReactNode; id?: string;
+  /** Một dòng hướng dẫn ngắn dưới tiêu đề. */
+  hint?: ReactNode;
 }) {
   return (
     <section id={id} className={`atlas-card bg-surface rounded-xl border border-slate-200 shadow-sm ${title ? "p-4 sm:p-6" : ""} ${className}`}>
       {title && (
         <div className="mb-3 sm:mb-4 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
-          <h2 className="headline text-xl sm:text-2xl text-slate-900">{title}</h2>
+          <div className="min-w-0">
+            <h2 className="headline text-xl sm:text-2xl text-slate-900">{title}</h2>
+            {hint && <p className="mt-1 text-xs sm:text-sm text-slate-500">{hint}</p>}
+          </div>
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </div>
       )}
