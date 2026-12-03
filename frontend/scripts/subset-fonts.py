@@ -1,12 +1,10 @@
 """Tạo WOFF2 Latin/tiếng Việt từ các TTF gốc; chỉ dùng khi cập nhật font, không chạy lúc build."""
 
 import sys
-from io import BytesIO
 from pathlib import Path
 
 from fontTools import subset
 from fontTools.ttLib import TTFont
-from fontTools.varLib.instancer import instantiateVariableFont
 
 source = Path(sys.argv[1])
 target = Path(__file__).resolve().parents[1] / "app" / "fonts"
@@ -20,17 +18,10 @@ unicodes.update([0x2122, 0x2212, 0x2215, 0xFEFF, 0xFFFD])
 unicodes.update([0x0102, 0x0103, 0x0110, 0x0111, 0x0128, 0x0129, 0x0168, 0x0169,
                  0x01A0, 0x01A1, 0x01AF, 0x01B0, 0x20AB, 0x20AC])
 
-for filename in ["Inter", "BarlowCondensed-Bold", "BarlowCondensed-ExtraBold",
-                 "BarlowCondensed-BoldItalic", "BarlowCondensed-ExtraBoldItalic"]:
+# Hanken Grotesk biến thiên (trục độ đậm 100–900) — font của template Atlas.
+for filename in ["HankenGrotesk"]:
     font = TTFont(source / f"{filename}.ttf", recalcTimestamp=False)
     source_cmap = set(font.getBestCmap())
-    if filename == "Inter":
-        # Cố định cỡ quang học dùng cho giao diện, vẫn giữ trục độ đậm biến thiên.
-        font = instantiateVariableFont(font, {"opsz": 14}, inplace=True)
-        buffer = BytesIO()
-        font.save(buffer)
-        buffer.seek(0)
-        font = TTFont(buffer, recalcTimestamp=False)
     options = subset.Options()
     options.flavor = "woff2"
     options.hinting = False

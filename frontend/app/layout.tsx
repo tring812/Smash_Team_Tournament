@@ -4,27 +4,14 @@ import "./globals.css";
 import "./atlas.css";
 import SiteShell from "./components/SiteShell";
 
-// Gộp Latin/tiếng Việt trong từng WOFF2 để tránh tải thêm Latin mở rộng do dải ký tự chồng nhau.
-const inter = localFont({
-  src: [{ path: "./fonts/Inter-latin-vietnamese.woff2", weight: "100 900", style: "normal" }],
-  variable: "--font-inter",
+// Hanken Grotesk (font của template Atlas), biến thiên 100–900, một WOFF2 gộp Latin/tiếng Việt.
+const hanken = localFont({
+  src: [{ path: "./fonts/HankenGrotesk-latin-vietnamese.woff2", weight: "100 900", style: "normal" }],
+  variable: "--font-hanken",
   display: "swap",
   preload: true,
   adjustFontFallback: false,
-  fallback: ["Red Line Inter Fallback", "Arial", "sans-serif"],
-});
-const barlow = localFont({
-  src: [
-    { path: "./fonts/BarlowCondensed-Bold-latin-vietnamese.woff2", weight: "700", style: "normal" },
-    { path: "./fonts/BarlowCondensed-ExtraBold-latin-vietnamese.woff2", weight: "800", style: "normal" },
-    { path: "./fonts/BarlowCondensed-BoldItalic-latin-vietnamese.woff2", weight: "700", style: "italic" },
-    { path: "./fonts/BarlowCondensed-ExtraBoldItalic-latin-vietnamese.woff2", weight: "800", style: "italic" },
-  ],
-  variable: "--font-barlow",
-  display: "swap",
-  preload: true,
-  adjustFontFallback: false,
-  fallback: ["Red Line Barlow Fallback", "Arial", "sans-serif"],
+  fallback: ["Smash Hanken Fallback", "Arial", "sans-serif"],
 });
 
 export const metadata: Metadata = {
@@ -43,7 +30,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="vi" className={`${inter.variable} ${barlow.variable} font-sans h-full antialiased`}>
+    <html lang="vi" className={`${hanken.variable} font-sans h-full antialiased`}>
       <head>
         {/* Xoá lựa chọn Sáng/Tối cũ vì trang chỉ dùng phối màu Atlas. */}
         <script dangerouslySetInnerHTML={{ __html: 'try{localStorage.removeItem("st-theme")}catch(e){}' }} />

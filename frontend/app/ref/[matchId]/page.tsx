@@ -429,7 +429,7 @@ export default function ScoringPage() {
                   Nhận{doubles ? <span className="block sm:inline"><span className="hidden sm:inline"> · </span>{name(state.receiver)}</span> : ""}
                 </span>
               ) : <span className="h-6 sm:h-7" aria-hidden />}
-              <span className="tabular font-display text-[4.5rem] font-extrabold italic leading-none sm:text-8xl md:text-9xl">{pts}</span>
+              <span className="tabular font-display text-[4.5rem] font-extrabold leading-none sm:text-8xl md:text-9xl">{pts}</span>
               <span className="flex flex-wrap items-center justify-center gap-x-2 text-xs text-muted sm:text-sm">
                 <span>Game thắng: <strong className="text-fg">{gw}</strong></span>
                 {canScore && !pickerShown && <span className="rounded bg-white/10 px-1.5 py-0.5 text-[11px] font-bold text-slate-500">+1</span>}
