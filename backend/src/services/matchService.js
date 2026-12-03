@@ -10,7 +10,7 @@ const { evaluateMatch } = require('../domain/scoring');
 const { effectiveRules } = require('../domain/roundRules');
 const { notFound, forbidden, conflict, unprocessable } = require('../errors');
 const rallies = require('./rallyStore');
-const { withTx, roleIn, requireOrganizer, logEvent, groupStandings, FINAL_STATUSES } = require('./tournamentService');
+const { withTx, roleIn, requireOrganizer, logEvent, groupStandings, FINAL_STATUSES, assertTournamentOpen, logAutoOngoing } = require('./tournamentService');
 const { loadCategory, requireStaffName, matchSelectFrom, MATCH_SELECT, presentMatch, CLEAR_NO_SHOW } = require('./shared');
 const courts = require('./courtService');
 
@@ -199,6 +199,7 @@ async function startMatch(pool, viewer, matchId, input) {
       [m.id, viewer.id, 'start', JSON.stringify(m.games)]);
     await logEvent(c, m.tournament_id, m.category_id, viewer.id, 'start_match', { matchId, court: m.court });
     if (m.tournament_status === 'published') await c.query("UPDATE tournaments SET status = 'ongoing' WHERE id = $1", [m.tournament_id]);
+    await logAutoOngoing(c, m, viewer.id);
     // tournament_started: giải vừa chuyển sang "đang diễn ra" → kênh trực tiếp báo thay đổi toàn bộ (xem routes/matches).
     return { ...rows[0], tournament_started: m.tournament_status === 'published' };
   });
@@ -259,6 +260,7 @@ async function recordScore(pool, viewer, matchId, input) {
     );
     if (m.tournament_status === 'published') {
       await c.query(`UPDATE tournaments SET status = 'ongoing' WHERE id = $1`, [m.tournament_id]);
+      await logAutoOngoing(c, m, viewer.id);
     }
     /** @type {string[]} */ let changed = [matchId];
     if (winnerId) {
@@ -438,6 +440,7 @@ async function assignReferee(pool, viewer, matchId, refereeUserId, { none = fals
     const m = (await c.query('SELECT * FROM matches WHERE id = $1 FOR UPDATE', [matchId])).rows[0];
     if (!m) throw notFound('Không tìm thấy trận');
     await requireOrganizer(c, m.tournament_id, viewer);
+    await assertTournamentOpen(c, m.tournament_id);
     if (FINAL_STATUSES.has(m.status) || m.status === 'cancelled') {
       throw conflict('MATCH_CLOSED', 'Không thể phân công trọng tài cho trận đã kết thúc hoặc đã huỷ');
     }

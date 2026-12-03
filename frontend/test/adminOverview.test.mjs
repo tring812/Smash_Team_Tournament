@@ -11,7 +11,7 @@ Module._extensions[".ts"] = (mod, filename) => {
   });
   mod._compile(outputText, filename);
 };
-const { adminOverview } = load("../app/lib/adminOverview.ts");
+const { adminOverview, remainingByCategory } = load("../app/lib/adminOverview.ts");
 const match = (id, status, court = null, calledAt = null) => ({ id, status, court, calledAt });
 
 test("không có trận: tiến độ bằng 0 và mọi sân đều trống", () => {
@@ -49,4 +49,9 @@ test("đếm mỗi sân một lần, không trừ sân null hoặc ngoài cấu 
 test("trận trên sân sắp theo số sân, trận không có sân ở cuối", () => {
   const out = adminOverview([match("a", "live", 3), match("b", "live"), match("c", "scheduled", 1, "2026-12-01T01:00:00Z")], 3);
   assert.deepEqual(out.onCourt.map((m) => m.id), ["c", "a", "b"]);
+});
+
+test("remainingByCategory: đếm trận chờ / đã xếp theo nội dung, sắp theo mã", () => {
+  const m = (code, status) => ({ status, category: { code } });
+  assert.deepEqual(remainingByCategory([m("XD", "pending"), m("MS", "scheduled"), m("MS", "pending"), m("MS", "finished"), m("WD", "live")]), [["MS", 2], ["XD", 1]]);
 });

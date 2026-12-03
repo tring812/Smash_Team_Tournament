@@ -12,7 +12,7 @@
  *  - Đặt trận vào ô: ô đã có trận chờ thì hai trận đổi chỗ; VĐV không được ở hai sân trong cùng khung giờ.
  */
 const { HttpError, notFound, conflict, unprocessable } = require('../errors');
-const { withTx, requireOrganizer, logEvent } = require('./tournamentService');
+const { withTx, requireOrganizer, logEvent, assertTournamentOpen } = require('./tournamentService');
 const courts = require('./courtService');
 
 /** @typedef {import('./tournamentService').Pool} Pool */
@@ -47,9 +47,7 @@ async function listSlots(db, tid) {
  */
 async function lockTournament(c, tid, viewer) {
   await requireOrganizer(c, tid, viewer);
-  const t = (await c.query('SELECT id, starts_at, courts FROM tournaments WHERE id = $1 FOR UPDATE', [tid])).rows[0];
-  if (!t) throw notFound('Không tìm thấy giải');
-  return t;
+  return assertTournamentOpen(c, tid);
 }
 
 /** @param {Queryable} c @param {string} tid */

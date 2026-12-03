@@ -153,6 +153,27 @@ async function createTournament(pool, viewer, input) {
  *  - → Nháp: giải chưa có trận nào được gọi vào sân hay nhập điểm (không thì khán giả mất trang, trọng tài bị khoá giữa trận).
  * @param {Queryable} c @param {string} tid @param {string} from @param {string|undefined} to
  */
+/**
+ * Mọi thao tác ghi trận (gọi sân, chuyển sân, xếp lịch, phân công trọng tài, thao tác hàng loạt) dùng chung: khoá dòng
+ * giải và từ chối khi giải đã kết thúc. Nhập điểm kiểm ngay trong câu đọc của lockScorable (đường nóng mỗi điểm).
+ * @param {Queryable} c @param {string} tid
+ */
+async function assertTournamentOpen(c, tid) {
+  const t = (await c.query('SELECT id, status, starts_at, courts FROM tournaments WHERE id = $1 FOR UPDATE', [tid])).rows[0];
+  if (!t) throw notFound('Không tìm thấy giải');
+  if (t.status === 'completed') throw conflict('TOURNAMENT_CLOSED', 'Giải đã kết thúc');
+  return t;
+}
+
+/**
+ * Giải tự chuyển "Công bố" → "Đang diễn ra" khi trận đầu tiên bắt đầu / có điểm: ghi nhật ký để BTC thấy việc tự chuyển.
+ * @param {Queryable} c @param {{ tournament_id: string, tournament_status: string }} m @param {string} actorId
+ */
+async function logAutoOngoing(c, m, actorId) {
+  if (m.tournament_status !== 'published') return;
+  await logEvent(c, m.tournament_id, null, actorId, 'tournament_update', { fields: ['status'], status: 'ongoing', auto: true });
+}
+
 async function assertStatusChange(c, tid, from, to) {
   if (to === undefined || to === from) return;
   if (to === 'completed') {
@@ -919,7 +940,7 @@ async function searchUsers(db, viewer, q) {
 
 module.exports = {
   tournamentStandings, assertVisible, assertCategoryVisible, tournamentOfCategory, listEntries, listStaff, searchUsers, listEvents,
-  withTx, roleIn, requireOrganizer, logEvent, assertNoCalledMatch, nameKey, participantKey, entryLabel, FINAL_STATUSES,
+  withTx, roleIn, requireOrganizer, logEvent, assertNoCalledMatch, assertTournamentOpen, logAutoOngoing, nameKey, participantKey, entryLabel, FINAL_STATUSES,
   createTournament, updateTournament, deleteTournament, restoreTournament, listDeletedTournaments, purgeDeletedTournaments, upsertStaff, removeStaff,
   drawGroups, groupStandings, generateKnockout,
   getTournament, listTournaments,
