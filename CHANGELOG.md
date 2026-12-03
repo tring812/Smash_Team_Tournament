@@ -53,6 +53,10 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
 - **CRUD tài khoản (trừ Admin) & sửa quyền trọng tài theo giải:** thêm `DELETE /api/admin/users/:id` và nút xoá cho tài khoản thường trên trang Tài khoản (chặn xoá admin/chính mình/người tạo giải; thêm migration `022_delete_non_admin_user.sql` giữ nhật ký với `actor_user_id = NULL`), trả `referee_tournament_ids` trong `GET /api/admin/users`, và cho phép chỉnh sửa trực tiếp danh sách giải làm trọng tài (`refereeTournamentIds`) khi sửa tài khoản qua `PATCH /api/admin/users/:id`.
 
 ### Changed
+- **Tối ưu cho điện thoại Android:**
+  - nút / cử chỉ **Back** đóng hộp thoại, bảng chọn giải ở thanh đáy và menu đang mở thay vì rời khỏi trang (Chrome / Samsung Internet mới);
+  - bàn phím ảo không còn che ô nhập trong hộp thoại trượt từ đáy; thanh tab đáy tạm ẩn khi đang gõ;
+  - *Bàn điểm*: vuốt xuống ở đầu trang không tải lại trang giữa trận; bấm điểm rung nhẹ để xác nhận.
 - **Giảm tải máy chủ ở trang quản trị**: *Điều phối sân* không tải lại cả bảng sân sau mỗi điểm trọng tài bấm (chỉ vá tỉ số), không tải lại hai lần sau mỗi thao tác gọi / rút / chuyển sân, và khi mất kết nối trực tiếp chỉ tự tải lại mỗi 10 giây (trước 5 giây). *Tổng quan*, *Xếp lịch sân* và *Trận đấu & trọng tài* cập nhật trực tiếp, chỉ tải lại trận vừa đổi. Sự kiện `changed` của `/tournaments/:id/stream` thêm `score: true` khi chỉ tỉ số đổi.
 - **Quản trị trên điện thoại**: lưới *Điều phối sân* và *Xếp lịch sân* có dải **chọn sân** (mặc định sân 1, có *Tất cả*) thay vì bảng giờ × sân rộng phải cuộn ngang; mọi nút / chip / ô chọn cao tối thiểu 44px; bảng *Tài khoản* gộp tên đăng nhập vào cột họ tên.
 - **`PATCH /matches/:id` chỉ còn đổi sân** (`{court}`): không nhận `scheduledAt` nữa (trả `422`). Đổi giờ dùng lưới *Xếp lịch sân* (`PUT /matches/:id/placement`), để trận không còn bị đặt giờ "ngoài lưới" rồi không dịch theo khi BTC dời khung giờ. Giao diện không đổi.

@@ -249,6 +249,7 @@ export default function ScoringPage() {
 
   function point(side: Side) {
     if (!canScore || pickerShown) return;
+    try { navigator.vibrate?.(15); } catch { /* không hỗ trợ (iOS) */ } // rung nhẹ xác nhận đã nhận điểm (Android)
     const evs: Omit<RallyInput, "seq">[] = [];
     if (!state.active) {
       // Đánh đơn từ game 2: bên thắng game trước giao trước — tự mở game.

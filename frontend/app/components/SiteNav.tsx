@@ -12,6 +12,7 @@ import { currentTournamentLookup, desktopNavHighlight, tournamentLookupHref, typ
 import { invalidateNavTournaments, NAV_LIST_TTL_MS, navList, postLoginTarget, sortTournaments } from "../lib/tournamentOrder";
 import type { TournamentSummary, Viewer } from "../lib/types";
 import { AtlasBrand } from "./AtlasBrand";
+import { useCloseOnBack } from "./ui";
 
 const STATUS: Record<TournamentSummary["status"], { label: string; cls: string }> = {
   ongoing: { label: "Đang diễn ra", cls: "bg-red-50 text-red-700" },
@@ -36,18 +37,16 @@ function initials(name: string): string {
 
 /** Đóng bảng khi bấm ra ngoài các vùng `inside` hoặc nhấn Esc (trả focus về nút mở). */
 function useDismiss(open: boolean, close: () => void, inside: RefObject<HTMLElement | null>[], returnFocus: RefObject<HTMLElement | null>) {
+  // Esc / nút Back Android: đóng rồi trả focus về nút mở.
+  useCloseOnBack(open, () => { close(); returnFocus.current?.focus(); });
   useEffect(() => {
     if (!open) return;
     const onDown = (e: PointerEvent) => {
       if (!inside.some((r) => r.current?.contains(e.target as Node))) close();
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") { close(); returnFocus.current?.focus(); }
-    };
     document.addEventListener("pointerdown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => { document.removeEventListener("pointerdown", onDown); document.removeEventListener("keydown", onKey); };
-  }, [open, close, inside, returnFocus]);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [open, close, inside]);
 }
 
 /** Một nền chạy dưới các nút, đo lại khi font, chiều rộng hoặc mục hiển thị thay đổi. */
