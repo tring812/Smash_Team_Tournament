@@ -83,7 +83,7 @@ module.exports = function registerMatchesRoutes(api, { pool, id, me, touch }) {
   api.put('/matches/:id/referee', auth.requireAuth, async (req, res) => {
     const mid = id(req.params.id);
     const body = schemas.referee.parse(req.body);
-    await matchSvc.assignReferee(pool, me(req), mid, body.refereeUserId, body.none === true);
+    await matchSvc.assignReferee(pool, me(req), mid, body.refereeUserId, { none: body.none === true, force: body.force === true });
     const m = await matchSvc.getMatch(pool, mid);
     touch(res, m.tournamentId, mid);
     res.json(m);

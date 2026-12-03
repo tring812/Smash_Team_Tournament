@@ -408,9 +408,11 @@ async function reopenMatch(pool, viewer, matchId, input = {}) {
 
 /**
  * Phân công trọng tài cho trận (null = theo trọng tài sân; `none` = "Chưa có trọng tài": không theo trọng tài sân, chỉ BTC nhập điểm).
- * @param {Pool} pool @param {Viewer} viewer @param {string} matchId @param {string|null} refereeUserId @param {boolean} [none]
+ * Trận ĐANG ĐÁNH được khoá: đổi người chấm phải gửi `force` (BTC đã xác nhận), không thì 409 REFEREE_LOCKED.
+ * @param {Pool} pool @param {Viewer} viewer @param {string} matchId @param {string|null} refereeUserId
+ * @param {{ none?: boolean, force?: boolean }} [opts]
  */
-async function assignReferee(pool, viewer, matchId, refereeUserId, none = false) {
+async function assignReferee(pool, viewer, matchId, refereeUserId, { none = false, force = false } = {}) {
   if (none) refereeUserId = null;
   return withTx(pool, async (c) => {
     const m = (await c.query('SELECT * FROM matches WHERE id = $1 FOR UPDATE', [matchId])).rows[0];
@@ -420,6 +422,12 @@ async function assignReferee(pool, viewer, matchId, refereeUserId, none = false)
       throw conflict('MATCH_CLOSED', 'Không thể phân công trọng tài cho trận đã kết thúc hoặc đã huỷ');
     }
     const name = refereeUserId ? await requireStaffName(c, m.tournament_id, refereeUserId) : null;
+    const courtRef = await courts.courtRefereeOf(c, m.tournament_id, m.court);
+    const scorer = (noRef, id) => (noRef ? null : id ?? courtRef);
+    const changesScorer = scorer(m.no_referee, m.referee_user_id) !== scorer(none, refereeUserId);
+    if (m.status === 'live' && changesScorer && !force) {
+      throw conflict('REFEREE_LOCKED', 'Trận đang đánh — xác nhận để đổi người chấm giữa trận');
+    }
     const live = m.status === 'live' || (m.called_at && ['pending', 'scheduled'].includes(m.status));
     const clash = await courts.findRefereeClash(c, m, refereeUserId, { live });
     if (clash) throw conflict(clash.code, clash.message);
@@ -431,7 +439,9 @@ async function assignReferee(pool, viewer, matchId, refereeUserId, none = false)
       `INSERT INTO match_score_events (match_id, actor_user_id, action, games) VALUES ($1, $2, 'assign_referee', $3::jsonb)`,
       [matchId, viewer.id, JSON.stringify(m.games)],
     );
-    await logEvent(c, m.tournament_id, m.category_id, viewer.id, 'assign_referee', { matchId, referee: name, ...(none ? { none: true } : {}) });
+    await logEvent(c, m.tournament_id, m.category_id, viewer.id, 'assign_referee', {
+      matchId, referee: name, ...(none ? { none: true } : {}), ...(m.status === 'live' && changesScorer ? { duringMatch: true } : {}),
+    });
     return rows[0];
   });
 }
