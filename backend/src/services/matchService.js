@@ -122,7 +122,7 @@ async function claimMatchCourt(c, m, role, { requireCourt = false } = {}) {
     await courts.assertCourtFree(c, m.tournament_id, m.court, m.id);
   }
   await courts.assertPlayersFree(c, occupancy);
-  if (m.court !== null && !m.referee_user_id) {
+  if (m.court !== null && !m.referee_user_id && !m.no_referee) {
     // Ra sân thì chốt trọng tài sân vào trận (đổi trọng tài sân / chuyển sân sau đó không đổi người chấm giữa trận).
     const { rows } = await c.query(
       `UPDATE matches SET referee_user_id = (SELECT user_id FROM court_referees WHERE tournament_id = $2 AND court = $3)
@@ -160,7 +160,7 @@ async function lockScorable(c, matchId, viewer, opts = {}) {
   if (!role) throw forbidden();
   if (role === 'referee') {
     // Trọng tài chỉ được nhập điểm trận đã được BTC phân công cho mình (gán riêng cho trận, hoặc phụ trách sân của trận).
-    const assigned = m.referee_user_id ?? (m.court ? m.court_referee_id : null) ?? null;
+    const assigned = m.no_referee ? null : m.referee_user_id ?? (m.court ? m.court_referee_id : null) ?? null;
     if (!assigned) throw forbidden('Trận này chưa được BTC phân công trọng tài');
     if (assigned !== viewer.id) throw forbidden('Trận này đã phân công cho trọng tài khác');
   }
@@ -406,10 +406,11 @@ async function reopenMatch(pool, viewer, matchId, input = {}) {
 // ───────────────────────────── Đọc (công khai) ─────────────────────────────
 
 /**
- * Phân công trọng tài cho trận (null = bỏ phân công).
- * @param {Pool} pool @param {Viewer} viewer @param {string} matchId @param {string|null} refereeUserId
+ * Phân công trọng tài cho trận (null = theo trọng tài sân; `none` = "Chưa có trọng tài": không theo trọng tài sân, chỉ BTC nhập điểm).
+ * @param {Pool} pool @param {Viewer} viewer @param {string} matchId @param {string|null} refereeUserId @param {boolean} [none]
  */
-async function assignReferee(pool, viewer, matchId, refereeUserId) {
+async function assignReferee(pool, viewer, matchId, refereeUserId, none = false) {
+  if (none) refereeUserId = null;
   return withTx(pool, async (c) => {
     const m = (await c.query('SELECT * FROM matches WHERE id = $1 FOR UPDATE', [matchId])).rows[0];
     if (!m) throw notFound('Không tìm thấy trận');
@@ -422,14 +423,14 @@ async function assignReferee(pool, viewer, matchId, refereeUserId) {
     const clash = await courts.findRefereeClash(c, m, refereeUserId, { live });
     if (clash) throw conflict(clash.code, clash.message);
     const { rows } = await c.query(
-      `UPDATE matches SET referee_user_id = $2, version = version + 1, updated_at = now() WHERE id = $1 RETURNING *`,
-      [matchId, refereeUserId],
+      `UPDATE matches SET referee_user_id = $2, no_referee = $3, version = version + 1, updated_at = now() WHERE id = $1 RETURNING *`,
+      [matchId, refereeUserId, none],
     );
     await c.query(
       `INSERT INTO match_score_events (match_id, actor_user_id, action, games) VALUES ($1, $2, 'assign_referee', $3::jsonb)`,
       [matchId, viewer.id, JSON.stringify(m.games)],
     );
-    await logEvent(c, m.tournament_id, m.category_id, viewer.id, 'assign_referee', { matchId, referee: name });
+    await logEvent(c, m.tournament_id, m.category_id, viewer.id, 'assign_referee', { matchId, referee: name, ...(none ? { none: true } : {}) });
     return rows[0];
   });
 }
@@ -490,9 +491,9 @@ async function refereeQueue(db, viewer) {
        AND m.status IN ('scheduled', 'live', 'pending')
        AND m.entry_a_id IS NOT NULL AND m.entry_b_id IS NOT NULL
        AND (
-         COALESCE(m.referee_user_id, cr.user_id) = $1
+         (NOT m.no_referee AND COALESCE(m.referee_user_id, cr.user_id) = $1)
          OR (
-           COALESCE(m.referee_user_id, cr.user_id) IS NULL
+           (m.no_referee OR COALESCE(m.referee_user_id, cr.user_id) IS NULL)
            AND ($2::boolean OR EXISTS (
              SELECT 1 FROM tournament_staff s
               WHERE s.tournament_id = m.tournament_id AND s.user_id = $1 AND s.role = 'organizer'

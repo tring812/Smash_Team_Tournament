@@ -41,8 +41,8 @@ function playersOf(r) {
 const isOccupying = (r) => r.status === 'live' || (r.called_at && ['pending', 'scheduled'].includes(r.status));
 
 /** Trọng tài hiệu lực của trận (SQL, alias m): gán riêng, không thì trọng tài sân. */
-const EFFECTIVE_REF = `COALESCE(m.referee_user_id,
-  (SELECT cr.user_id FROM court_referees cr WHERE cr.tournament_id = m.tournament_id AND cr.court = m.court))`;
+const EFFECTIVE_REF = `CASE WHEN m.no_referee THEN NULL ELSE COALESCE(m.referee_user_id,
+  (SELECT cr.user_id FROM court_referees cr WHERE cr.tournament_id = m.tournament_id AND cr.court = m.court)) END`;
 
 /** VĐV `athleteId` là một người chơi của trận (SQL, alias m). */
 const PLAYS_IN = (param) => `EXISTS (SELECT 1 FROM entries e WHERE e.id IN (m.entry_a_id, m.entry_b_id)
@@ -158,7 +158,7 @@ async function courtBoard(db, viewer, tid, opts = {}) {
   const athleteKeyOf = new Map(linkRes.rows.map((a) => [a.user_id, { key: `a:${a.id}`, name: a.full_name }]));
   for (const r of rows.filter(isOccupying)) {
     for (const p of playersOf(r)) busy.set(p.key, { court: r.court, label: p.name });
-    const scorer = athleteKeyOf.get(r.referee_user_id ?? r.court_referee_id);
+    const scorer = r.no_referee ? undefined : athleteKeyOf.get(r.referee_user_id ?? r.court_referee_id);
     if (scorer) busy.set(scorer.key, { court: r.court, label: scorer.name });
   }
 
@@ -295,17 +295,19 @@ async function callMatch(pool, viewer, matchId, input) {
     await assertCourtFree(c, m.tournament_id, input.court, m.id);
     await assertPlayersFree(c, m);
     const changeRef = input.refereeUserId !== undefined;
+    // "Chưa có trọng tài" (BTC chọn) giữ nguyên khi gọi; gán người lúc gọi thì bỏ cờ này.
+    const noRef = !changeRef && m.no_referee;
     // Ra sân thì chốt trọng tài hiệu lực vào trận: đổi trọng tài sân / chuyển sân sau đó không đổi người chấm giữa trận.
-    const refId = (changeRef ? input.refereeUserId : m.referee_user_id) ?? await courtRefereeOf(c, m.tournament_id, input.court);
+    const refId = noRef ? null : (changeRef ? input.refereeUserId : m.referee_user_id) ?? await courtRefereeOf(c, m.tournament_id, input.court);
     const refName = changeRef && refId ? await requireStaffName(c, m.tournament_id, refId) : null;
     const refClash = await findRefereeClash(c, m, refId, { live: true });
     if (refClash) throw conflict(refClash.code, refClash.message);
     const now = input.now ?? new Date();
     const { rows } = await c.query(
       `UPDATE matches SET planned_court = CASE WHEN called_at IS NULL THEN court ELSE planned_court END,
-              court = $2, called_at = $3, referee_user_id = $4, version = version + 1, updated_at = now()
+              court = $2, called_at = $3, referee_user_id = $4, no_referee = $5, version = version + 1, updated_at = now()
         WHERE id = $1 RETURNING id`,
-      [m.id, input.court, now.toISOString(), refId],
+      [m.id, input.court, now.toISOString(), refId, noRef],
     );
     await logEvent(c, m.tournament_id, m.category_id, viewer.id, 'call_match', {
       matchId: m.id, court: input.court, fromCourt: m.court, plannedAt: m.scheduled_at,
@@ -385,7 +387,7 @@ async function findScheduleConflict(c, m, court, at) {
       return { code: 'PLAYER_TAKEN', message: `${linked.get(r.eff_ref)} cầm còi sân ${r.court ?? '?'} trong khung giờ này` };
     }
   }
-  return findRefereeClash(c, m, m.referee_user_id ?? await courtRefereeOf(c, m.tournament_id, court), { live: false, at, court });
+  return findRefereeClash(c, m, m.no_referee ? null : m.referee_user_id ?? await courtRefereeOf(c, m.tournament_id, court), { live: false, at, court });
 }
 
 /**

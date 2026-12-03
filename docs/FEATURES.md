@@ -210,6 +210,7 @@ Màn hình BTC dùng suốt ngày thi đấu — **lịch giờ chỉ là dự k
 | **Trận chờ** | Ô **tìm** theo mã đội (MS-A1) / tên VĐV / bảng; gợi ý của sân lên đầu, rồi trận dự kiến ở sân này; **Gọi** vào sân · **Dời** |
 
 - Mỗi sân có ô **Trọng tài sân**: giao một trọng tài phụ trách cả sân — mọi trận vào sân đó (chưa gán trọng tài riêng) thuộc người này. **Trọng tài trận** chọn trực tiếp cho trận trên sân / trận của ô (ưu tiên cao hơn trọng tài sân).
+- Ô **Trọng tài trận** có 3 kiểu: *Theo TT sân* (mặc định), một người cụ thể, hoặc **Chưa có trọng tài** — trận không theo trọng tài sân, chỉ BTC nhập điểm, không vào hàng đợi `/ref` của trọng tài sân và không tính là người đó đang chấm. Gán một người (lúc gọi trận hoặc ở ô chọn) hay chọn lại *Theo TT sân* thì bỏ lựa chọn này (`PUT /matches/:id/referee {refereeUserId: null, none: true}`, migration 025, trận trả thêm `noReferee`).
 - **Mỗi lượt một trọng tài chỉ cầm một sân** (migration 023):
   - Một người chỉ **phụ trách một sân** (`409 REFEREE_BUSY` kèm `fromCourt`); BTC xác nhận **Chuyển** (`move: true`) thì người đó rời sân cũ.
   - **Ra sân thì chốt người chấm**: gọi trận / bắt đầu trận ghi trọng tài hiệu lực (gán riêng, không thì trọng tài sân) vào trận. Đổi trọng tài sân hay chuyển sân sau đó **không** đổi người chấm giữa trận. Rút trận về: người được chốt theo trọng tài sân (sân chưa đổi người) thì trận lại *theo sân*.
@@ -527,7 +528,7 @@ Tiền tố `/api`. Request ghi phải có header `X-Requested-With: fetch`. L�
 | PUT | `/matches/:id/result` `{action, version, reason, games?, walkoverWinner?}` | BTC | Đính chính kết quả đã chốt: `finish` cần `games`, `walkover` cần `walkoverWinner`; ghi `score_correct` (migration 013) |
 | POST | `/matches/:id/rallies` `{type: start\|point\|fix_server, side?, server?, receiver?, expectedSeq}` | Trọng tài / BTC | Thêm 1 sự kiện biên bản; máy chủ tự tính tỉ số + người giao, cập nhật `games` cùng giao dịch; lệch `expectedSeq` → `409 RALLY_CONFLICT` |
 | DELETE | `/matches/:id/rallies/last?expectedSeq=N` | Trọng tài / BTC | Hoàn tác sự kiện cuối (chỉ khi trận chưa xác nhận) |
-| POST · PUT | `/matches/:id/reopen` · `/matches/:id/referee` | BTC | Mở lại trận · phân công trọng tài cho trận (ghi nhật ký `assign_referee`, migration 016) |
+| POST · PUT | `/matches/:id/reopen` · `/matches/:id/referee` | BTC | Mở lại trận · phân công trọng tài cho trận (`refereeUserId`, hoặc `none: true` = *Chưa có trọng tài*; ghi nhật ký `assign_referee`, migration 016, 025) |
 | GET | `/tournaments/:id/courts` | BTC | Bảng điều phối: từng sân (trọng tài, trận đang chiếm, gợi ý) + hàng chờ |
 | PUT | `/tournaments/:id/courts/:court/referee` `{refereeUserId, move?}` | BTC | Giao / bỏ trọng tài phụ trách sân. Người đang phụ trách sân khác → `409 REFEREE_BUSY {fromCourt}`; `move: true` = chuyển sang sân này |
 | POST | `/matches/:id/call` `{court, refereeUserId?}` · `/matches/:id/uncall` | BTC | Gọi trận vào sân (tuỳ chọn phân công trọng tài trận) · rút về hàng chờ |

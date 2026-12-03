@@ -111,6 +111,28 @@ describe('Mỗi lượt một trọng tài một sân (PGlite)', { skip: hasPgli
     await rejectsWith(matchSvc.assignReferee(pool, ADMIN, y.id, A.id), 409, 'REFEREE_TAKEN');
   });
 
+  test('"Chưa có trọng tài": trận không theo trọng tài sân, chỉ BTC nhập điểm; gán người thì bỏ cờ', async () => {
+    const { t, x } = await fixture();
+    await courts.setCourtReferee(pool, ADMIN, t.id, 1, A.id);
+    await matchSvc.assignReferee(pool, ADMIN, x.id, null, true);
+    await courts.callMatch(pool, ADMIN, x.id, { court: 1 });
+    let m = await matchSvc.getMatch(pool, x.id);
+    assert.equal(m.referee, null);
+    assert.equal(m.noReferee, true);
+    await rejectsWith(matchSvc.startMatch(pool, A, x.id, { version: m.version }), 403);
+    assert.ok(!(await matchSvc.refereeQueue(pool, A)).some((q) => q.id === x.id), 'không vào hàng đợi của trọng tài sân');
+    // A rảnh (trận này không tính là A chấm) → gán A cho trận khác ở sân khác được.
+    await matchSvc.startMatch(pool, ADMIN, x.id, { version: m.version });
+    m = await matchSvc.getMatch(pool, x.id);
+    assert.equal(m.referee, null, 'BTC bắt đầu cũng không chốt trọng tài sân');
+    await matchSvc.assignReferee(pool, ADMIN, x.id, A.id);
+    m = await matchSvc.getMatch(pool, x.id);
+    assert.equal(m.referee?.id, A.id);
+    assert.equal(m.noReferee, false);
+    const ev = (await svc.listEvents(pool, ADMIN, t.id)).filter((e) => e.action === 'assign_referee');
+    assert.ok(ev.some((e) => e.details.none === true));
+  });
+
   test('BTC giải khác không gán được trọng tài sân', async () => {
     const { t } = await fixture();
     const other = { id: '00000000-0000-4000-8000-0000000000d9', full_name: 'BTC khác', role: 'user' };

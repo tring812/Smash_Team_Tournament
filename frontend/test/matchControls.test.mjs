@@ -68,6 +68,7 @@ test('chỉ trọng tài được BTC chọn (hoặc phụ trách sân) mới c�
   assert.equal(canViewerScoreMatch({ tournamentId: 't1', court: 1, referee: { id: 'r1', name: 'TT 1' }, courtReferee: { id: 'r2', name: 'TT 2' } }, refB, refTours).code, 'OTHER_REFEREE');
   assert.equal(canViewerScoreMatch({ tournamentId: 't1', court: 1, referee: { id: 'r1', name: 'TT 1' }, courtReferee: { id: 'r2', name: 'TT 2' } }, refA, refTours).allowed, true);
   assert.equal(canViewerScoreMatch({ tournamentId: 't1', court: 1, referee: null, courtReferee: { id: 'r2', name: 'TT 2' } }, refB, refTours).allowed, true);
+  assert.equal(canViewerScoreMatch({ tournamentId: 't1', court: 1, referee: null, courtReferee: { id: 'r2', name: 'TT 2' }, noReferee: true }, refB, refTours).code, 'UNASSIGNED');
   assert.equal(canViewerScoreMatch({ tournamentId: 't1', court: null, referee: null, courtReferee: null }, refA, orgTours).allowed, true);
   assert.equal(canViewerScoreMatch({ tournamentId: 't1', court: null, referee: null, courtReferee: null }, admin, refTours).allowed, true);
   assert.equal(canViewerScoreMatch({ tournamentId: 't1', court: null, referee: { id: 'r1', name: 'TT 1' }, courtReferee: null }, null, refTours).code, 'UNAUTHENTICATED');

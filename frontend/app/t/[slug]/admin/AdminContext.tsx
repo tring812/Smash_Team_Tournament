@@ -87,7 +87,7 @@ export function describeEvent(ev: TournamentEvent): string {
       : `Gỡ khỏi lưới (Sân ${d.from?.court ?? "—"} · ${d.from?.at ? fmtTime(String(d.from.at)) : "—"})`;
     case "uncall_match": return `Rút khỏi sân ${d.court}, về hàng chờ`;
     case "move_match": return `Sân ${d.from?.court ?? "—"} · ${d.from?.at ? fmtTime(String(d.from.at)) : "chưa xếp"} → Sân ${d.to?.court ?? "—"} · ${d.to?.at ? fmtTime(String(d.to.at)) : "chưa xếp"}`;
-    case "assign_referee": return d.referee ? `Giao trận cho trọng tài ${d.referee}` : "Bỏ phân công trọng tài trận";
+    case "assign_referee": return d.referee ? `Giao trận cho trọng tài ${d.referee}` : d.none ? "Trận chưa có trọng tài (chỉ BTC chấm)" : "Trận theo trọng tài sân";
     case "court_referee": return `Sân ${d.court}: ${d.referee ?? "bỏ trọng tài"}`;
     case "athlete_update": return `${d.before && d.before !== d.name ? `${d.before} → ` : ""}${d.name}: ${(d.fields as string[] | undefined)?.map((f) => ({ fullName: "họ tên", studentId: "MSSV", phone: "SĐT", email: "email", club: "CLB" } as Record<string, string>)[f] ?? f).join(", ") ?? ""}`;
     case "rules_update": {
