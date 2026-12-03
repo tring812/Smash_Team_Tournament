@@ -187,10 +187,16 @@ select.atlas-field :is(option, optgroup) {
 .tv-tabbar::-webkit-scrollbar { display: none; }
 
 .atlas-wrap {
+  --atlas-gutter: clamp(0.875rem, 4vw, 3.25rem);
   width: 100%;
   max-width: 75rem;
   margin-inline: auto;
-  padding-inline: clamp(0.875rem, 4vw, 3.25rem);
+  padding-inline: var(--atlas-gutter);
+}
+/* Khung cuộn ngang tràn ra sát mép màn hình đúng bằng lề trang (-mx-4 cố định lệch 2px trên điện thoại). */
+.atlas-bleed {
+  margin-inline: calc(-1 * var(--atlas-gutter, 1rem));
+  padding-inline: var(--atlas-gutter, 1rem);
 }
 
 @media (max-width: 639.98px) {

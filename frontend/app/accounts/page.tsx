@@ -51,6 +51,18 @@ export default function AccountsPage() {
     [viewer?.role, version], 300_000,
   );
   const tournamentNames = new Map((tournaments.data ?? []).map((x) => [x.id, x.name]));
+  const roleCell = (u: Account) => (u.role === "admin" ? (
+    <span className="inline-flex items-center gap-1 font-bold text-primary"><ShieldCheck className="h-4 w-4" aria-hidden />Quản trị</span>
+  ) : (
+    <div>
+      <span className="text-slate-600">Người dùng</span>
+      {(u.referee_tournament_ids?.length ?? 0) > 0 && (
+        <p className="mt-0.5 text-xs text-slate-500">
+          Trọng tài: {u.referee_tournament_ids!.map((id) => tournamentNames.get(id) ?? "Giải").join(", ")}
+        </p>
+      )}
+    </div>
+  ));
 
   async function run(fn: () => Promise<unknown>, ok: string, inModal = false) {
     setBusy(true);
@@ -135,7 +147,7 @@ export default function AccountsPage() {
                   <tr>
                     <th scope="col" className="py-2 pr-3">Họ tên</th>
                     <th scope="col" className="hidden py-2 pr-3 sm:table-cell">Tên đăng nhập</th>
-                    <th scope="col" className="py-2 pr-3">Vai trò</th>
+                    <th scope="col" className="hidden py-2 pr-3 sm:table-cell">Vai trò</th>
                     <th scope="col" className="hidden py-2 pr-3 md:table-cell">Đăng nhập cuối</th>
                     <th scope="col" className="py-2 text-right">Thao tác</th>
                   </tr>
@@ -148,22 +160,11 @@ export default function AccountsPage() {
                         {u.disabled_at && <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">Đã khoá</span>}
                         {!u.has_password && !u.disabled_at && <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-800">Chưa có mật khẩu</span>}
                         {u.username && <span className="block text-xs font-normal text-slate-500 sm:hidden">@{u.username}</span>}
+                        {/* Điện thoại: bỏ cột Vai trò (cột hẹp làm tên giải vỡ từng chữ) → hiện dưới tên. */}
+                        <div className="mt-1 text-sm font-normal sm:hidden">{roleCell(u)}</div>
                       </td>
                       <td className="hidden py-3 pr-3 text-slate-600 sm:table-cell">{u.username ? `@${u.username}` : "—"}</td>
-                      <td className="py-3 pr-3">
-                        {u.role === "admin" ? (
-                          <span className="inline-flex items-center gap-1 font-bold text-primary"><ShieldCheck className="h-4 w-4" aria-hidden />Quản trị</span>
-                        ) : (
-                          <div>
-                            <span className="text-slate-600">Người dùng</span>
-                            {(u.referee_tournament_ids?.length ?? 0) > 0 && (
-                              <p className="mt-0.5 text-xs text-slate-500">
-                                Trọng tài: {u.referee_tournament_ids!.map((id) => tournamentNames.get(id) ?? "Giải").join(", ")}
-                              </p>
-                            )}
-                          </div>
-                        )}
-                      </td>
+                      <td className="hidden py-3 pr-3 sm:table-cell">{roleCell(u)}</td>
                       <td className="hidden py-3 pr-3 text-slate-500 md:table-cell">{u.last_login_at ? fmtTime(u.last_login_at) : "Chưa đăng nhập"}</td>
                       <td className="py-3">
                         <div className="flex justify-end gap-1">
