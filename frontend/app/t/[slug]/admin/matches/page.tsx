@@ -129,7 +129,7 @@ export default function MatchesPage() {
                   </div>
                   <label className="block">
                     <span className="sr-only">Trọng tài trận {m.a?.name} gặp {m.b?.name}</span>
-                    <select value={matchRefValue(m, Boolean(courtRefLabel(m)))} disabled={saving.has(m.id) || ["finished", "walkover", "cancelled"].includes(m.status)}
+                    <select value={matchRefValue(m, m.court ? m.courtReferee?.id ?? null : null)} disabled={saving.has(m.id) || ["finished", "walkover", "cancelled"].includes(m.status)}
                       aria-busy={saving.has(m.id)} onChange={(e) => void assignReferee(m, e.target.value)}
                       className={`${textInputClass} cursor-pointer`}>
                       <MatchRefBaseOptions courtLabel={courtRefLabel(m)} />
@@ -190,7 +190,7 @@ export default function MatchesPage() {
                     <td className="tabular py-3 pr-3 font-semibold">{m.games.map((g) => g.join("-")).join(", ") || "—"}</td>
                     <td className="py-3 pr-3">
                       <label className="sr-only" htmlFor={`ref-${m.id}`}>Trọng tài trận {m.a?.name} gặp {m.b?.name}</label>
-                      <select id={`ref-${m.id}`} value={matchRefValue(m, Boolean(courtRefLabel(m)))} disabled={saving.has(m.id) || ["finished", "walkover", "cancelled"].includes(m.status)}
+                      <select id={`ref-${m.id}`} value={matchRefValue(m, m.court ? m.courtReferee?.id ?? null : null)} disabled={saving.has(m.id) || ["finished", "walkover", "cancelled"].includes(m.status)}
                         aria-busy={saving.has(m.id)} onChange={(e) => void assignReferee(m, e.target.value)}
                         className={`${textInputClass} min-w-40 cursor-pointer`}>
                         <MatchRefBaseOptions courtLabel={courtRefLabel(m)} />
