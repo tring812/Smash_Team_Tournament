@@ -214,7 +214,7 @@ Màn hình BTC dùng suốt ngày thi đấu — **lịch giờ chỉ là dự k
 - Ô **Trọng tài trận** có 3 kiểu: *Theo TT sân* (mặc định), một người cụ thể, hoặc **Chưa có trọng tài** — trận không theo trọng tài sân, chỉ BTC nhập điểm, không vào hàng đợi `/ref` của trọng tài sân và không tính là người đó đang chấm. Gán một người (lúc gọi trận hoặc ở ô chọn) hay chọn lại *Theo TT sân* thì bỏ lựa chọn này (`PUT /matches/:id/referee {refereeUserId: null, none: true}`, migration 025, trận trả thêm `noReferee`).
 - **Mỗi lượt một trọng tài chỉ cầm một sân** (migration 023):
   - Một người chỉ **phụ trách một sân** (`409 REFEREE_BUSY` kèm `fromCourt`); BTC xác nhận **Chuyển** (`move: true`) thì người đó rời sân cũ.
-  - **Ra sân thì chốt người chấm**: gọi trận / bắt đầu trận ghi trọng tài hiệu lực (gán riêng, không thì trọng tài sân) vào trận. Đổi trọng tài sân hay chuyển sân sau đó **không** đổi người chấm giữa trận. Rút trận về: người được chốt theo trọng tài sân (sân chưa đổi người) thì trận lại *theo sân*.
+  - **Ra sân thì chốt người chấm**: gọi trận / bắt đầu trận ghi trọng tài hiệu lực (gán riêng, không thì trọng tài sân) vào trận. Đổi trọng tài sân hay chuyển sân sau đó **không** đổi người chấm giữa trận. Rút trận về: người được chốt từ trọng tài sân thì trận lại *theo sân*, kể cả khi trọng tài sân đã đổi người (cờ `referee_from_court`, migration 028); người gán riêng thì giữ nguyên.
   - Gọi trận / gán trọng tài trận cho trận đang ở sân mà người đó đang chấm trận khác → `409 REFEREE_BUSY`.
   - Xếp lịch (đặt ô, gán trọng tài trận đã xếp): cùng khung giờ, khác sân, cùng trọng tài hiệu lực → `409 REFEREE_TAKEN`.
   - Ô chọn trọng tài ở Điều phối sân ghi *"đang chấm sân N"* / *"phụ trách sân N"*; ô trọng tài trận khoá người đang chấm sân khác.

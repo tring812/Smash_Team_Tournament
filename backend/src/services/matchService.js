@@ -125,7 +125,8 @@ async function claimMatchCourt(c, m, role, { requireCourt = false } = {}) {
   if (m.court !== null && !m.referee_user_id && !m.no_referee) {
     // Ra sân thì chốt trọng tài sân vào trận (đổi trọng tài sân / chuyển sân sau đó không đổi người chấm giữa trận).
     const { rows } = await c.query(
-      `UPDATE matches SET referee_user_id = (SELECT user_id FROM court_referees WHERE tournament_id = $2 AND court = $3)
+      `UPDATE matches SET referee_user_id = (SELECT user_id FROM court_referees WHERE tournament_id = $2 AND court = $3),
+              referee_from_court = true
         WHERE id = $1 RETURNING referee_user_id`,
       [m.id, m.tournament_id, m.court],
     );
@@ -451,7 +452,8 @@ async function assignReferee(pool, viewer, matchId, refereeUserId, { none = fals
     const clash = await courts.findRefereeClash(c, m, refereeUserId, { live });
     if (clash) throw conflict(clash.code, clash.message);
     const { rows } = await c.query(
-      `UPDATE matches SET referee_user_id = $2, no_referee = $3, version = version + 1, updated_at = now() WHERE id = $1 RETURNING *`,
+      `UPDATE matches SET referee_user_id = $2, no_referee = $3, referee_from_court = false, version = version + 1, updated_at = now()
+        WHERE id = $1 RETURNING *`,
       [matchId, refereeUserId, none],
     );
     await c.query(
