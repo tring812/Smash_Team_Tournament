@@ -199,7 +199,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             const active = pathname === href;
             return (
               <Link key={href} href={href} aria-current={active ? "page" : undefined}
-                className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-bold transition-colors ${active ? "bg-primary text-on-primary" : "border border-white/15 bg-surface text-slate-200 hover:bg-white/10"}`}>
+                className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-bold transition-colors ${active ? "bg-primary text-on-primary" : "border border-white/15 bg-surface text-slate-200 hover:bg-white/10"}`}>
                 <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />{name}
               </Link>
             );

@@ -8,7 +8,7 @@ const src = readFileSync(new URL("../app/t/[slug]/admin/courts/page.tsx", import
 test("Bảng Điều phối sân dùng Card + table-fixed + colgroup để các cột sân bằng nhau", () => {
   assert.match(src, /<Card className="overflow-hidden">/);
   assert.match(src, /className="w-full table-fixed border-separate border-spacing-0 text-sm"/);
-  assert.match(src, /<colgroup>\s*<col className="w-24 sm:w-28" \/>\s*\{courts\.map\(\(c\) => <col key=\{c\.court\} \/>\)\}\s*<\/colgroup>/);
+  assert.match(src, /<colgroup>\s*<col className="w-24 sm:w-28" \/>\s*\{shown\.map\(\(c\) => <col key=\{c\.court\} \/>\)\}\s*<\/colgroup>/);
 });
 
 test("Ô điều phối sân dùng CompactCell hiển thị mã trên, tên cặp đấu sans + vs giữa, và badge trạng thái dưới", () => {

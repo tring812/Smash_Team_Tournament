@@ -230,7 +230,7 @@ export function ManualKnockout({ cat, entries, current, disabled, disabledReason
                           return (
                             <li key={x.id}>
                               <button type="button" disabled={!target} onClick={() => place(x.id)}
-                                className={`flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg border px-2.5 text-left transition-colors disabled:cursor-not-allowed ${at ? "border-transparent bg-transparent text-slate-400 hover:bg-slate-100" : "border-slate-200 bg-surface text-slate-800 hover:border-primary"}`}>
+                                className={`flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-lg border px-2.5 text-left transition-colors disabled:cursor-not-allowed ${at ? "border-transparent bg-transparent text-slate-400 hover:bg-slate-100" : "border-slate-200 bg-surface text-slate-800 hover:border-primary"}`}>
                                 <Seed x={x} />
                                 <span className="min-w-0 flex-1">
                                   <span className={`block truncate font-semibold ${at ? "line-through decoration-slate-300" : ""}`} title={x.name}>{x.name}</span>

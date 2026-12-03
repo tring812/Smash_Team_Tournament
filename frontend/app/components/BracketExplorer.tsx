@@ -62,7 +62,7 @@ function MatchActions({ m, canScore, canCorrect, onCorrect, compact = false }: B
   if (!hasSheet && !canEditScore && !canEditResult) return null;
   const cls = compact
     ? "inline-flex items-center gap-1 whitespace-nowrap font-semibold text-slate-600 hover:text-primary"
-    : "inline-flex min-h-8 items-center gap-1 whitespace-nowrap rounded-full border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 hover:border-slate-400";
+    : "inline-flex min-h-11 items-center gap-1 whitespace-nowrap rounded-full border border-slate-200 px-2.5 text-xs font-semibold text-slate-700 hover:border-slate-400";
   return (
     <span className="inline-flex shrink-0 flex-wrap items-center gap-2">
       {hasSheet && (
