@@ -4,33 +4,32 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 
 const layout = fs.readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8");
+const css = fs.readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
 
-test("font tự phục vụ, preload và swap cho cả hai họ chữ", () => {
+test("Hanken Grotesk tự phục vụ, preload và swap, biến thiên 100–900", () => {
   assert.match(layout, /from "next\/font\/local"/);
   assert.doesNotMatch(layout, /next\/font\/google/);
-  assert.equal((layout.match(/display: "swap"/g) ?? []).length, 2);
-  assert.equal((layout.match(/preload: true/g) ?? []).length, 2);
+  assert.equal((layout.match(/display: "swap"/g) ?? []).length, 1);
+  assert.equal((layout.match(/preload: true/g) ?? []).length, 1);
   assert.match(layout, /weight: "100 900"/);
+  assert.match(css, /--font-sans: var\(--font-hanken\)/);
 });
 
-test("font dự phòng giữ metric cũ để tránh tự thay đổi bố cục khi swap", () => {
-  const css = fs.readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
-  assert.equal((layout.match(/adjustFontFallback: false/g) ?? []).length, 2);
-  for (const [family, size] of [["Inter", "107.12"], ["Barlow", "76.49"]]) {
-    assert.ok(layout.includes(`"Red Line ${family} Fallback"`));
-    assert.match(css, new RegExp(`font-family: "Red Line ${family} Fallback";[^}]*size-adjust: ${size.replace(".", "\\.")}%`, "s"));
-  }
+test("font dự phòng chỉnh metric theo Hanken để tránh nhảy bố cục khi swap", () => {
+  assert.match(layout, /adjustFontFallback: false/);
+  assert.ok(layout.includes('"Smash Hanken Fallback"'));
+  assert.match(css, /font-family: "Smash Hanken Fallback";[^}]*size-adjust: 109\.36%/s);
 });
 
-test("năm WOFF2 gộp Latin/tiếng Việt có tổng dung lượng dưới 140 KB", () => {
+test("một WOFF2 gộp Latin/tiếng Việt, dưới 60 KB", () => {
   const paths = [...layout.matchAll(/path: "(\.\/fonts\/[^"\s]+\.woff2)"/g)].map((m) => m[1]);
-  assert.equal(paths.length, 5);
-  let total = 0;
-  for (const path of paths) {
-    const bytes = fs.readFileSync(new URL(`../app/${path}`, import.meta.url));
-    assert.equal(bytes.subarray(0, 4).toString(), "wOF2", path);
-    assert.match(path, /latin-vietnamese\.woff2$/);
-    total += bytes.length;
-  }
-  assert.ok(total < 140000, `Font vượt ngân sách: ${total} byte`);
+  assert.deepEqual(paths, ["./fonts/HankenGrotesk-latin-vietnamese.woff2"]);
+  const bytes = fs.readFileSync(new URL(`../app/${paths[0]}`, import.meta.url));
+  assert.equal(bytes.subarray(0, 4).toString(), "wOF2");
+  assert.ok(bytes.length < 60000, `Font vượt ngân sách: ${bytes.length} byte`);
+});
+
+test("màu nhấn #ff4210 theo template Atlas", () => {
+  assert.match(css, /--color-primary: #ff4210;/);
+  assert.doesNotMatch(css, /#ff6975|#fca5a5|#dc2626/);
 });

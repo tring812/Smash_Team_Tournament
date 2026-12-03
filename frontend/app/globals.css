@@ -2,8 +2,8 @@
 
 /* Bảng màu Atlas cố định. Các mức slate thấp dùng cho bề mặt và viền, mức cao dùng cho chữ. */
 @theme {
-  --color-primary: #ff6975;
-  --color-primary-hover: #ff8c96;
+  --color-primary: #ff4210;
+  --color-primary-hover: #ff6a40;
   --color-secondary: #0c0d10;
   --color-background: #0c0d10;
   --color-foreground: #faf9f7;
@@ -16,8 +16,8 @@
   --color-line: #443941;
   --color-line-soft: #302b33;
   --color-on-primary: #180507;
-  --color-accent: #ff6975;
-  --color-live: #ff6975;
+  --color-accent: #ff4210;
+  --color-live: #ff4210;
   --color-success: #79e2b1;
   --color-warn: #ffd18b;
 
@@ -54,8 +54,8 @@
   --color-sky-50: #152630;
   --color-sky-200: #365d73;
   --color-sky-800: #aadcf9;
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-barlow), var(--font-inter), sans-serif;
+  --font-sans: var(--font-hanken), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-hanken), ui-sans-serif, sans-serif;
 
   --animate-fade-up: fade-up 200ms ease-out;
   @keyframes fade-up {
@@ -114,15 +114,6 @@ body {
 .atlas-score[data-serving="true"] { border-color: var(--color-primary); box-shadow: inset 0 0 0 1px var(--color-primary); }
 .atlas-score:not(:disabled):hover { background: var(--color-surface-2); }
 
-/* Kiểu chữ đứng, gọn cho số liệu tổng quan quản trị. */
-.athlonix-title {
-  font-family: var(--font-display);
-  font-weight: 800;
-  text-transform: uppercase;
-  line-height: 1.04;
-  letter-spacing: -0.018em;
-}
-
 /* Nền chỉ trượt khi có phép đo; trước khi chạy JavaScript, mục đang chọn vẫn có nền riêng. */
 .site-nav-item { color: var(--color-slate-700); }
 .site-nav-item[data-current="true"] { color: var(--color-accent); }
@@ -153,23 +144,14 @@ body {
 
 .tabular { font-variant-numeric: tabular-nums; }
 
-/* Giữ metric Arial dự phòng của bản Google Fonts cũ khi chuyển sang font gộp tự phục vụ. */
+/* Arial chỉnh theo metric Hanken Grotesk (tính từ font gốc) → chữ không nhảy bố cục khi font tải xong. */
 @font-face {
-  font-family: "Red Line Inter Fallback";
+  font-family: "Smash Hanken Fallback";
   src: local("Arial");
-  ascent-override: 90.44%;
-  descent-override: 22.52%;
+  ascent-override: 91.44%;
+  descent-override: 27.71%;
   line-gap-override: 0%;
-  size-adjust: 107.12%;
-}
-
-@font-face {
-  font-family: "Red Line Barlow Fallback";
-  src: local("Arial");
-  ascent-override: 130.73%;
-  descent-override: 26.15%;
-  line-gap-override: 0%;
-  size-adjust: 76.49%;
+  size-adjust: 109.36%;
 }
 
 /* Kiểu chữ Atlas cho tiêu đề, kể cả bảng và nhánh đấu. */
@@ -181,8 +163,8 @@ body {
 
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #fca5a5; border-radius: var(--atlas-button-radius); }
-::-webkit-scrollbar-thumb:hover { background: #dc2626; }
+::-webkit-scrollbar-thumb { background: var(--color-line); border-radius: var(--atlas-button-radius); }
+::-webkit-scrollbar-thumb:hover { background: var(--color-primary); }
 .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 

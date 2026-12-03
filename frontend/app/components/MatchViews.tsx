@@ -94,7 +94,7 @@ export function StandingsTables({ groups, highlight, single = false }: { groups:
               const diff = r.pointDiff ?? (r.pointsFor - r.pointsAgainst);
               return (
                 <li key={r.entryId} aria-current={highlight?.(r) ? "true" : undefined}
-                  className={`px-3.5 py-3 ${r.disqualified ? "text-slate-400" : ""} ${highlight?.(r) ? "bg-amber-50 shadow-[inset_4px_0_0_#f59e0b]" : ""}`}>
+                  className={`px-3.5 py-3 ${r.disqualified ? "text-slate-400" : ""} ${highlight?.(r) ? "bg-amber-50 shadow-[inset_4px_0_0_var(--color-amber-500)]" : ""}`}>
                   <div className="flex items-start gap-3">
                     <span className="mt-0.5 shrink-0">
                       {r.rank ? <span className={`inline-grid h-6 w-6 place-items-center rounded-full text-xs font-bold ${r.rank <= 2 ? "bg-red-600 text-white" : "bg-slate-100 text-slate-600"}`}>{r.rank}</span> : "—"}
@@ -134,7 +134,7 @@ export function StandingsTables({ groups, highlight, single = false }: { groups:
                   const diff = r.pointDiff ?? (r.pointsFor - r.pointsAgainst);
                   return (
                     <tr key={r.entryId} aria-current={highlight?.(r) ? "true" : undefined}
-                      className={`border-t border-slate-100 ${r.disqualified ? "text-slate-400" : ""} ${highlight?.(r) ? "bg-amber-50 shadow-[inset_4px_0_0_#f59e0b]" : ""}`}>
+                      className={`border-t border-slate-100 ${r.disqualified ? "text-slate-400" : ""} ${highlight?.(r) ? "bg-amber-50 shadow-[inset_4px_0_0_var(--color-amber-500)]" : ""}`}>
                       <td className="px-4 py-2.5">
                         {r.rank ? <span className={`inline-grid h-6 w-6 place-items-center rounded-full text-xs font-bold ${r.rank <= 2 ? "bg-red-600 text-white" : "bg-slate-100 text-slate-600"}`}>{r.rank}</span> : "—"}
                       </td>

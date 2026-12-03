@@ -37,6 +37,7 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
 - **Biến `DEBUG_CLIENT_IP=1` (backend, tạm thời, mặc định tắt)**: ghi IP người dùng (`client_ip`), chuỗi `X-Forwarded-For` và IP kết nối vào log mỗi request, để kiểm tra `TRUST_PROXY` có đúng số proxy (Vercel → Render) không — nếu sai, giới hạn đăng nhập và số kết nối trực tiếp đang tính chung cho mọi người. Tắt lại sau khi kiểm tra.
 
 ### Fixed
+- **Trang lịch công khai bị thu nhỏ trên điện thoại** (iPhone và Android): nhãn ẩn cho trình đọc màn hình trong thẻ trận thoát khỏi khung cuộn ngang của lịch theo sân, nới vùng hiển thị lên ~1030px nên trình duyệt thu nhỏ cả trang. Mọi khung cuộn giờ giữ phần tử bên trong.
 - **Chữ bị bóp từng ký tự trên điện thoại** (iPhone và Android): tên VĐV trong hồ sơ VĐV (tab *Lịch thi đấu* / *Bảng đấu*), danh sách *Vận động viên*, *Ban tổ chức & trọng tài*, *Nội dung & VĐV*, thẻ nhắc nghỉ ở *Bàn điểm*, các thông báo trên *Xếp lịch sân* / *Điều phối sân*: khi hàng chật, nút và ô "Trận tới" xuống dòng thay vì ép tên còn 1 ký tự mỗi dòng. Trang *Tài khoản* đưa cột *Vai trò* xuống dưới tên trên điện thoại; nút nhanh ở *Tổng quan* không còn gãy chữ.
 - Chữ gần như vô hình trên nền tối (tab mục quản trị trên điện thoại, bộ lọc *Bàn trọng tài*, nhãn "+1" / "Đang lưu…" ở *Bàn điểm*).
 - iPhone không còn tự phóng to trang khi chạm ô tìm kiếm / ô chọn (mọi ô nhập trên điện thoại tối thiểu 16px).
@@ -57,6 +58,7 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
 - **CRUD tài khoản (trừ Admin) & sửa quyền trọng tài theo giải:** thêm `DELETE /api/admin/users/:id` và nút xoá cho tài khoản thường trên trang Tài khoản (chặn xoá admin/chính mình/người tạo giải; thêm migration `022_delete_non_admin_user.sql` giữ nhật ký với `actor_user_id = NULL`), trả `referee_tournament_ids` trong `GET /api/admin/users`, và cho phép chỉnh sửa trực tiếp danh sách giải làm trọng tài (`refereeTournamentIds`) khi sửa tài khoản qua `PATCH /api/admin/users/:id`.
 
 ### Changed
+- **Màu nhấn và font theo template Atlas:** màu nhấn `#ff4210` (nút chính, tab đang chọn, thanh tiến độ, viền, dải đầu trang và vệt sáng chuyển sang tông cam-đỏ của template) và font **Hanken Grotesk** cho toàn bộ trang, thay Inter + Barlow Condensed. Font tự phục vụ một tệp WOFF2 Latin/tiếng Việt ~40 KB (trước 5 tệp ~131 KB). Màu trạng thái (lỗi, đang đánh, cảnh báo) giữ nguyên.
 - Mất mạng hoặc máy chủ lỗi: các trang tự làm mới (*Điều phối sân*, trang giải, TV…) giãn nhịp tải lại 10 s → 20 s → 40 s thay vì gọi liên tục; tải được lại thì về nhịp cũ.
 - **Tối ưu cho điện thoại Android:**
   - nút / cử chỉ **Back** đóng hộp thoại, bảng chọn giải ở thanh đáy và menu đang mở thay vì rời khỏi trang (Chrome / Samsung Internet mới);
