@@ -32,6 +32,9 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
 - **Truất quyền theo VĐV** trong trang Vận động viên: BTC chọn một nội dung hoặc toàn giải, xem các đội bị ảnh hưởng và ghi lý do riêng trong nhật ký. Thêm `POST /athletes/:id/disqualify`.
 - **Biến `DEBUG_CLIENT_IP=1` (backend, tạm thời, mặc định tắt)**: ghi IP người dùng (`client_ip`), chuỗi `X-Forwarded-For` và IP kết nối vào log mỗi request, để kiểm tra `TRUST_PROXY` có đúng số proxy (Vercel → Render) không — nếu sai, giới hạn đăng nhập và số kết nối trực tiếp đang tính chung cho mọi người. Tắt lại sau khi kiểm tra.
 
+### Fixed
+- **Luật điểm theo vòng hiện đúng các vòng sẽ đánh trước khi tạo nhánh**: thay vì luôn chỉ hiện Tứ kết / Bán kết / Chung kết, thẻ tính số đội vào nhánh (số bảng × đội đi tiếp, hoặc số đội của nội dung loại trực tiếp) và hiện từ vòng đầu tiên — vd 8 bảng × 2 đội → từ **Vòng 1/8**, 16 bảng × 2 đội → từ **Vòng 1/16** (tối đa 1/32), kèm số trận dự kiến mỗi vòng. Không đổi API.
+
 ### Removed
 - **Thành phần nhận diện "Red Line"** không còn dùng (`RedLineBrand.tsx` và CSS `.redline-*`).
 - **Kiểu xem lịch *Theo giờ* và *Dạng bảng*** (tab Lịch thi đấu): lịch chỉ còn lưới **Theo sân** (cột = sân, hàng = khung giờ), bỏ luôn bộ chọn kiểu xem và bộ lọc *Sân*. Link cũ có `?view=time|table` hoặc `?court=` vẫn mở được, hiện lưới theo sân.
