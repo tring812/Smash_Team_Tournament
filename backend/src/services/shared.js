@@ -134,7 +134,7 @@ const matchSelectFrom = (source) => `
   SELECT m.id, m.tournament_id, m.category_id, cat.code AS category_code, cat.name AS category_name,
          m.stage, g.name AS group_name, m.round, m.position, m.is_third_place, m.status, m.games, m.court, m.scheduled_at, m.called_at,
          m.slot_id, m.planned_court, m.slot_minutes,
-         m.version, m.updated_at, m.referee_user_id, ru.full_name AS referee_name,
+         m.version, m.updated_at, m.referee_user_id, ru.full_name AS referee_name, m.no_referee,
          cr.user_id AS court_referee_id, cru.full_name AS court_referee_name,
          m.entry_a_id, m.entry_b_id, m.winner_entry_id,
          ga.name AS a_group, gma.position AS a_pos, gb.name AS b_group, gmb.position AS b_pos,
@@ -190,6 +190,8 @@ function presentMatch(r) {
     updatedAt: r.updated_at,
     referee: r.referee_user_id ? { id: r.referee_user_id, name: r.referee_name } : null,
     courtReferee: r.court_referee_id ? { id: r.court_referee_id, name: r.court_referee_name } : null,
+    // BTC chọn "Chưa có trọng tài": không theo trọng tài sân, chỉ BTC nhập điểm.
+    noReferee: Boolean(r.no_referee),
     a: r.entry_a_id ? {
       id: r.entry_a_id, name: label(r.a_p1, r.a_p2), club: r.a_club, disqualified: Boolean(r.a_dq),
       code: entryCode(r.category_code, r.a_group, r.a_pos),

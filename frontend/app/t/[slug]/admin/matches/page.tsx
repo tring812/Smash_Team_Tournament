@@ -12,17 +12,14 @@ import { StatusBadge, matchTitle } from "../../../../components/MatchViews";
 import { useAdmin } from "../AdminContext";
 import { CorrectResultModal } from "../CorrectResultModal";
 import { MoveMatchModal } from "../MoveMatchModal";
-import { NoRefereeHint, RefereeOptions } from "../RefereeOptions";
+import { MatchRefBaseOptions, NO_REFEREE, NoRefereeHint, RefereeOptions, matchRefBody, matchRefValue } from "../RefereeOptions";
 
 const FILTERS: { id: "all" | "unassigned" | "called" | MatchStatus; label: string }[] = [
   { id: "all", label: "Tất cả" }, { id: "unassigned", label: "Chưa chọn TT" }, { id: "called", label: "Mời ra sân" }, { id: "live", label: "Đang đánh" }, { id: "scheduled", label: "Sắp đánh" },
   { id: "finished", label: "Kết thúc" }, { id: "cancelled", label: "Đã huỷ" },
 ];
 
-const unassignedLabel = (m: Match, compact = false) =>
-  m.court && m.courtReferee
-    ? `— Theo TT sân ${m.court} (${m.courtReferee.name}) —`
-    : compact ? "— Chưa chọn TT —" : "— Chưa chọn TT (chỉ BTC) —";
+const courtRefLabel = (m: Match) => (m.court && m.courtReferee ? `TT sân ${m.court} (${m.courtReferee.name})` : null);
 
 export default function MatchesPage() {
   const { t, version, busy, setError } = useAdmin();
@@ -44,10 +41,10 @@ export default function MatchesPage() {
    */
   async function assignReferee(m: Match, refereeUserId: string) {
     const who = (staff.data ?? []).find((s) => s.user_id === refereeUserId);
-    matches.mutate((list) => list.map((x) => (x.id === m.id ? { ...x, referee: who ? { id: who.user_id, name: who.full_name } : null } : x)));
+    matches.mutate((list) => list.map((x) => (x.id === m.id ? { ...x, referee: who ? { id: who.user_id, name: who.full_name } : null, noReferee: refereeUserId === NO_REFEREE } : x)));
     setSaving((s) => new Set(s).add(m.id));
     try {
-      replace(await api<Match>(`/matches/${m.id}/referee`, { method: "PUT", body: { refereeUserId: refereeUserId || null } }));
+      replace(await api<Match>(`/matches/${m.id}/referee`, { method: "PUT", body: matchRefBody(refereeUserId) }));
     } catch (e) {
       setError(`Phân công trọng tài trận ${m.a?.name ?? "?"} – ${m.b?.name ?? "?"} thất bại: ${(e as Error).message}`);
       void matches.refresh();
@@ -57,10 +54,10 @@ export default function MatchesPage() {
   }
 
   // "Mời ra sân" = đã gọi vào sân, chưa có điểm. "Sắp đánh" không gồm các trận đó (đã ở bộ lọc riêng).
-  // "Chưa chọn TT" = trận mở chưa có trọng tài trận lẫn trọng tài sân.
+  // "Chưa chọn TT" = trận mở chưa có trọng tài trận lẫn trọng tài sân, hoặc BTC chọn "Chưa có trọng tài".
   const byStatus = useMemo(() => (matches.data ?? []).filter((m) => m.status !== "bye" && (
     status === "all"
-    || (status === "unassigned" ? ["pending", "scheduled", "live"].includes(m.status) && !m.referee && !(m.court && m.courtReferee)
+    || (status === "unassigned" ? ["pending", "scheduled", "live"].includes(m.status) && !m.referee && (m.noReferee || !(m.court && m.courtReferee))
       : status === "called" ? Boolean(m.calledAt) : m.status === status && !(status === "scheduled" && m.calledAt)))), [matches.data, status]);
   const rows = useMemo(() => {
     const matcher = makeMatcher(query);
@@ -124,10 +121,10 @@ export default function MatchesPage() {
                   </div>
                   <label className="block">
                     <span className="sr-only">Trọng tài trận {m.a?.name} gặp {m.b?.name}</span>
-                    <select value={m.referee?.id ?? ""} disabled={saving.has(m.id) || ["finished", "walkover", "cancelled"].includes(m.status)}
+                    <select value={matchRefValue(m, Boolean(courtRefLabel(m)))} disabled={saving.has(m.id) || ["finished", "walkover", "cancelled"].includes(m.status)}
                       aria-busy={saving.has(m.id)} onChange={(e) => void assignReferee(m, e.target.value)}
                       className={`${textInputClass} cursor-pointer`}>
-                      <option value="">{unassignedLabel(m)}</option>
+                      <MatchRefBaseOptions courtLabel={courtRefLabel(m)} />
                       <RefereeOptions staff={staff.data ?? []} />
                     </select>
                   </label>
@@ -185,10 +182,10 @@ export default function MatchesPage() {
                     <td className="tabular py-3 pr-3 font-semibold">{m.games.map((g) => g.join("-")).join(", ") || "—"}</td>
                     <td className="py-3 pr-3">
                       <label className="sr-only" htmlFor={`ref-${m.id}`}>Trọng tài trận {m.a?.name} gặp {m.b?.name}</label>
-                      <select id={`ref-${m.id}`} value={m.referee?.id ?? ""} disabled={saving.has(m.id) || ["finished", "walkover", "cancelled"].includes(m.status)}
+                      <select id={`ref-${m.id}`} value={matchRefValue(m, Boolean(courtRefLabel(m)))} disabled={saving.has(m.id) || ["finished", "walkover", "cancelled"].includes(m.status)}
                         aria-busy={saving.has(m.id)} onChange={(e) => void assignReferee(m, e.target.value)}
                         className={`${textInputClass} min-w-40 cursor-pointer`}>
-                        <option value="">{unassignedLabel(m, true)}</option>
+                        <MatchRefBaseOptions courtLabel={courtRefLabel(m)} />
                         <RefereeOptions staff={staff.data ?? []} />
                       </select>
                     </td>
