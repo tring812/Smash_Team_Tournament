@@ -6,8 +6,10 @@ import { ArrowRight, ArrowUpRight, CalendarClock, CheckCircle2, ChevronDown, Fla
 import { api, fmtTime } from "../../../lib/api";
 import { adminOverview } from "../../../lib/adminOverview";
 import { usePoll } from "../../../lib/usePoll";
+import { useLive } from "../../../lib/useLive";
+import { useMatchPatches } from "../../../lib/useMatchPatches";
 import type { Match, TournamentEvent } from "../../../lib/types";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Button, Card, CardSkeleton, EmptyState, Modal, Notice, Select } from "../../../components/ui";
 import { StatusBadge, matchTitle } from "../../../components/MatchViews";
 import { ACTION_LABEL, STAGE_LABEL, describeEvent, useAdmin } from "./AdminContext";
@@ -16,21 +18,25 @@ import { DangerZone, TournamentInfoCard } from "./TournamentSettings";
 export default function AdminOverview() {
   const { slug } = useParams<{ slug: string }>();
   const { t, version } = useAdmin();
-  const matches = usePoll((s) => api<Match[]>(`/tournaments/${t.id}/matches`, { signal: s }), [t.id, version], 15_000);
+  // Trực tiếp qua SSE: thay đổi cấu trúc → tải lại; vài trận đổi → chỉ vá các trận đó. Poll chỉ dự phòng.
+  const { tick, matchEvent, live } = useLive(t.id);
+  const matchesPoll = usePoll((s) => api<Match[]>(`/tournaments/${t.id}/matches`, { signal: s }), [t.id, version, tick], live ? 60_000 : 15_000);
+  const patch = useMatchPatches(matchEvent);
+  const matchList = useMemo(() => matchesPoll.data?.map(patch), [matchesPoll.data, patch]);
   const events = usePoll((s) => api<TournamentEvent[]>(`/tournaments/${t.id}/events`, { signal: s }), [t.id, version], 60_000);
-  const summary = adminOverview(matches.data ?? [], t.courts);
+  const summary = adminOverview(matchList ?? [], t.courts);
   const entries = t.categories.reduce((n, c) => n + c.entry_count, 0);
   const base = `/t/${slug}/admin`;
   const statItems = [
-    { icon: Radio, label: "Đang thi đấu", value: matches.data ? summary.live : "—", note: matches.data ? `${summary.called} trận đã gọi vào sân` : "Đang tải trận đấu", tone: "text-red-700 bg-red-50" },
-    { icon: MonitorPlay, label: "Sân đang trống", value: matches.data ? `${summary.freeCourts}/${t.courts}` : "—", note: "Theo trạng thái nhận sân", tone: "text-emerald-700 bg-emerald-50" },
-    { icon: CheckCircle2, label: "Đã hoàn thành", value: matches.data ? `${summary.finished}/${summary.total}` : "—", note: matches.data ? `${summary.waiting} trận đang chờ` : "Đang tải tiến độ", tone: "text-slate-700 bg-slate-100" },
+    { icon: Radio, label: "Đang thi đấu", value: matchList ? summary.live : "—", note: matchList ? `${summary.called} trận đã gọi vào sân` : "Đang tải trận đấu", tone: "text-red-700 bg-red-50" },
+    { icon: MonitorPlay, label: "Sân đang trống", value: matchList ? `${summary.freeCourts}/${t.courts}` : "—", note: "Theo trạng thái nhận sân", tone: "text-emerald-700 bg-emerald-50" },
+    { icon: CheckCircle2, label: "Đã hoàn thành", value: matchList ? `${summary.finished}/${summary.total}` : "—", note: matchList ? `${summary.waiting} trận đang chờ` : "Đang tải tiến độ", tone: "text-slate-700 bg-slate-100" },
     { icon: Users, label: "Đội / VĐV đăng ký", value: entries, note: `${t.categories.length} nội dung thi đấu`, tone: "text-slate-700 bg-slate-100" },
   ];
 
   return (
     <div className="space-y-6">
-      {matches.error && <Notice kind="error">Không tải được trạng thái trận: {matches.error}</Notice>}
+      {matchesPoll.error && <Notice kind="error">Không tải được trạng thái trận: {matchesPoll.error}</Notice>}
 
       <section aria-labelledby="overview-h" className="atlas-band theme-fixed grid items-center gap-4 rounded-[.875rem] p-4 sm:p-7 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:gap-7 xl:p-8">
         <div className="min-w-0">
@@ -46,11 +52,11 @@ export default function AdminOverview() {
         </div>
         <div className="min-w-0 rounded-xl border border-white/15 bg-black/30 p-3.5 sm:p-5">
           <h2 id="progress-h" className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-neutral-200"><Flag className="size-4 shrink-0 text-red-300" aria-hidden />Tiến độ giải đấu</h2>
-          <p className="athlonix-title mt-2 sm:mt-3 text-4xl tabular-nums sm:text-6xl">{matches.data ? `${summary.progress}%` : "—"}</p>
-          <div role="progressbar" aria-labelledby="progress-h" aria-valuemin={0} aria-valuemax={100} aria-valuenow={matches.data ? summary.progress : undefined} className="mt-2.5 sm:mt-3 h-2 overflow-hidden rounded-full bg-white/15">
+          <p className="athlonix-title mt-2 sm:mt-3 text-4xl tabular-nums sm:text-6xl">{matchList ? `${summary.progress}%` : "—"}</p>
+          <div role="progressbar" aria-labelledby="progress-h" aria-valuemin={0} aria-valuemax={100} aria-valuenow={matchList ? summary.progress : undefined} className="mt-2.5 sm:mt-3 h-2 overflow-hidden rounded-full bg-white/15">
             <div className="h-full rounded-full bg-red-500 transition-[width] motion-reduce:transition-none" style={{ width: `${summary.progress}%` }} />
           </div>
-          <p className="mt-2.5 sm:mt-3 text-xs leading-5 text-neutral-300">{!matches.data ? "Đang tải tiến độ…" : summary.total ? `${summary.finished} / ${summary.total} trận đã kết thúc · Cập nhật mỗi 15 giây` : "Chưa có trận đấu. Bắt đầu bằng việc thêm đội và bốc thăm."}</p>
+          <p className="mt-2.5 sm:mt-3 text-xs leading-5 text-neutral-300">{!matchList ? "Đang tải tiến độ…" : summary.total ? `${summary.finished} / ${summary.total} trận đã kết thúc · ${live ? "Cập nhật trực tiếp" : "Cập nhật mỗi 15 giây"}` : "Chưa có trận đấu. Bắt đầu bằng việc thêm đội và bốc thăm."}</p>
         </div>
       </section>
 
@@ -79,7 +85,7 @@ export default function AdminOverview() {
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-5">
           <Card title="Trận trên sân" hint="Trận đang đánh hoặc đã gọi ra sân; bấm Tất cả sân để gọi trận mới." actions={<Link href={`${base}/courts`} className="inline-flex min-h-11 items-center gap-1 text-xs font-bold text-primary">Tất cả sân<ArrowRight className="h-4 w-4" aria-hidden /></Link>}>
-            {!matches.data ? <CardSkeleton rows={2} /> : !summary.onCourt.length ? <EmptyState title="Chưa có trận đang chiếm sân" desc="Gọi trận vào sân từ trang Điều phối sân để bắt đầu." /> : (
+            {!matchList ? <CardSkeleton rows={2} /> : !summary.onCourt.length ? <EmptyState title="Chưa có trận đang chiếm sân" desc="Gọi trận vào sân từ trang Điều phối sân để bắt đầu." /> : (
               <ul className="divide-y divide-slate-100">
                 {summary.onCourt.slice(0, 5).map((m) => <li key={m.id}>
                   <Link href={`/ref/${m.id}`} className="group flex items-center gap-3 rounded-lg py-4 transition-colors hover:bg-slate-50" aria-label={`Mở bàn điểm: ${m.a?.name ?? "Chưa có đội"} gặp ${m.b?.name ?? "Chưa có đội"}`}>
@@ -114,7 +120,7 @@ export default function AdminOverview() {
       <section aria-label="Cài đặt giải" className="space-y-3">
         <details className="group rounded-xl border border-slate-200 bg-surface">
           <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 p-4 sm:px-5"><Settings2 className="h-5 w-5 shrink-0 text-slate-500" aria-hidden /><span className="min-w-0 flex-1"><span className="block text-sm font-bold text-slate-900">Thông tin & cấu hình giải</span><span className="mt-1 block text-xs text-slate-500">Tên giải, địa điểm, giờ bắt đầu, số sân và thời lượng trận</span></span><ChevronDown className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-open:rotate-180" aria-hidden /></summary>
-          <div className="border-t border-slate-200 p-3 sm:p-5"><TournamentInfoCard key={`${t.id}-${t.slug}-${t.starts_at}-${t.courts}-${t.slot_minutes}-${t.name}-${t.venue}`} matches={matches.data} /></div>
+          <div className="border-t border-slate-200 p-3 sm:p-5"><TournamentInfoCard key={`${t.id}-${t.slug}-${t.starts_at}-${t.courts}-${t.slot_minutes}-${t.name}-${t.venue}`} matches={matchList ?? null} /></div>
         </details>
         {t.canDelete && <details className="group rounded-xl border border-red-200 bg-surface"><summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 sm:px-5"><ShieldAlert className="h-5 w-5 shrink-0 text-red-700" aria-hidden /><span className="flex-1 text-sm font-bold text-red-700">Thao tác nhạy cảm</span><ChevronDown className="h-4 w-4 text-red-700 transition-transform group-open:rotate-180" aria-hidden /></summary><div className="border-t border-red-100 p-3 sm:p-5"><DangerZone /></div></details>}
       </section>

@@ -5,6 +5,8 @@ import { useMemo, useState } from "react";
 import { Clock, FileText, Pencil, PenLine, Swords } from "lucide-react";
 import { api, fmtTime } from "../../../../lib/api";
 import { usePoll } from "../../../../lib/usePoll";
+import { useLive } from "../../../../lib/useLive";
+import { useMatchPatches } from "../../../../lib/useMatchPatches";
 import type { Match, MatchStatus, Staff } from "../../../../lib/types";
 import { Button, Card, CardSkeleton, DqBadge, EmptyState, PageHeader, SearchBox, textInputClass } from "../../../../components/ui";
 import { makeMatcher } from "../../../../lib/playerSearch";
@@ -26,7 +28,11 @@ export default function MatchesPage() {
   const [cat, setCat] = useState("");
   const [status, setStatus] = useState<(typeof FILTERS)[number]["id"]>("all");
   const [query, setQuery] = useState("");
-  const matches = usePoll((s) => api<Match[]>(`/tournaments/${t.id}/matches${cat ? `?categoryId=${cat}` : ""}`, { signal: s }), [t.id, cat, version], 15_000);
+  // Trực tiếp qua SSE; poll chỉ dự phòng.
+  const { tick, matchEvent, live } = useLive(t.id);
+  const matches = usePoll((s) => api<Match[]>(`/tournaments/${t.id}/matches${cat ? `?categoryId=${cat}` : ""}`, { signal: s }), [t.id, cat, version, tick], live ? 60_000 : 15_000);
+  const patch = useMatchPatches(matchEvent);
+  const list = useMemo(() => (matches.data ?? []).map(patch), [matches.data, patch]);
   const staff = usePoll((s) => api<Staff[]>(`/tournaments/${t.id}/staff`, { signal: s }), [t.id, version], 120_000);
   const [moving, setMoving] = useState<Match | null>(null);
   const [correcting, setCorrecting] = useState<Match | null>(null);
@@ -55,10 +61,10 @@ export default function MatchesPage() {
 
   // "Mời ra sân" = đã gọi vào sân, chưa có điểm. "Sắp đánh" không gồm các trận đó (đã ở bộ lọc riêng).
   // "Chưa chọn TT" = trận mở chưa có trọng tài trận lẫn trọng tài sân, hoặc BTC chọn "Chưa có trọng tài".
-  const byStatus = useMemo(() => (matches.data ?? []).filter((m) => m.status !== "bye" && (
+  const byStatus = useMemo(() => list.filter((m) => m.status !== "bye" && (
     status === "all"
     || (status === "unassigned" ? ["pending", "scheduled", "live"].includes(m.status) && !m.referee && (m.noReferee || !(m.court && m.courtReferee))
-      : status === "called" ? Boolean(m.calledAt) : m.status === status && !(status === "scheduled" && m.calledAt)))), [matches.data, status]);
+      : status === "called" ? Boolean(m.calledAt) : m.status === status && !(status === "scheduled" && m.calledAt)))), [list, status]);
   const rows = useMemo(() => {
     const matcher = makeMatcher(query);
     if (!matcher) return byStatus;
@@ -68,7 +74,7 @@ export default function MatchesPage() {
     ].filter(Boolean).join(" ")));
   }, [byStatus, query]);
   /** Sân đang có trận (đang đánh / đã gọi) — làm mờ khi chuyển sân. */
-  const busyCourts = useMemo(() => (matches.data ?? []).filter((m) => m.court && (m.status === "live" || m.calledAt)).map((m) => m.court!), [matches.data]);
+  const busyCourts = useMemo(() => list.filter((m) => m.court && (m.status === "live" || m.calledAt)).map((m) => m.court!), [list]);
 
   return (
     <div className="space-y-6">

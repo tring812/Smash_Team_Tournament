@@ -69,7 +69,8 @@ export default function CourtsPage() {
   const { t, version, busy, act, setError } = useAdmin();
   // Trọng tài nhập điểm / BTC khác gọi trận → bảng sân tải lại ngay (mọi thay đổi); lưới chỉ vá đúng trận vừa đổi.
   const { tick, anyTick, matchEvent, live } = useLive(t.id);
-  const board = usePoll((s) => api<CourtBoard>(`/tournaments/${t.id}/courts`, { signal: s }), [t.id, version, anyTick], live ? 20_000 : 5_000);
+  // Tỉ số mỗi điểm không tải lại bảng sân (anyTick bỏ qua) — vá bằng `patch` bên dưới. Mất SSE: dự phòng 10 giây.
+  const board = usePoll((s) => api<CourtBoard>(`/tournaments/${t.id}/courts`, { signal: s }), [t.id, version, anyTick], live ? 20_000 : 10_000);
   const staff = usePoll((s) => api<Staff[]>(`/tournaments/${t.id}/staff`, { signal: s }), [t.id, version], 120_000);
   const slotsPoll = usePoll((s) => api<ScheduleSlot[]>(`/tournaments/${t.id}/slots`, { signal: s }), [t.id, version, tick], 60_000);
   const matchesPoll = usePoll((s) => api<Match[]>(`/tournaments/${t.id}/matches`, { signal: s }), [t.id, version, tick], live ? 60_000 : 15_000);
@@ -97,7 +98,10 @@ export default function CourtsPage() {
     return m;
   }, [matches]);
 
-  const b = board.data;
+  const b = useMemo(() => board.data && {
+    ...board.data,
+    courts: board.data.courts.map((c) => (c.current ? { ...c, current: patch(c.current) } : c)),
+  }, [board.data, patch]);
   const queueById = useMemo(() => new Map((b?.queue ?? []).map((q) => [q.match.id, q])), [b]);
   /** Bản trận trong bảng sân (cập nhật lạc quan khi đổi trọng tài) — ưu tiên hơn bản trong lưới. */
   const boardMatch = useMemo(() => {
@@ -109,7 +113,8 @@ export default function CourtsPage() {
   const fresh = (m: Match) => boardMatch.get(m.id) ?? m;
 
   // Gọi / rút / chuyển sân chỉ đổi bảng sân + vài trận → tải lại riêng hai thứ đó (không tải lại thông tin giải).
-  const boardOnly = { local: () => { void board.refresh(); void matchesPoll.refresh(); } };
+  // Đang có SSE thì chính thao tác này sẽ báo về (bảng sân + trận đổi) → không tải lại lần nữa.
+  const boardOnly = { local: () => { if (live) return; void board.refresh(); void matchesPoll.refresh(); } };
   const doCall = (m: Match, court: number) =>
     act(() => api(`/matches/${m.id}/call`, { method: "POST", body: { court } }), `Đã gọi ${m.a?.name} – ${m.b?.name} vào sân ${court}`, boardOnly);
   /** Trọng tài sân / trận: đổi ngay trên bảng, chỉ khoá ô đó; lỗi → báo và tải lại bảng sân. */
@@ -245,7 +250,7 @@ export default function CourtsPage() {
               </dl>
             </div>
             <div className="flex items-center gap-3 text-xs text-slate-500">
-              <span className="flex items-center gap-1.5"><span aria-hidden className={`h-1.5 w-1.5 rounded-full ${live ? "bg-emerald-600" : "bg-slate-400"}`} />{live ? "Trực tiếp" : "Tự cập nhật 5 giây"}</span>
+              <span className="flex items-center gap-1.5"><span aria-hidden className={`h-1.5 w-1.5 rounded-full ${live ? "bg-emerald-600" : "bg-slate-400"}`} />{live ? "Trực tiếp" : "Tự cập nhật 10 giây"}</span>
               <Link href={`/t/${t.slug}/admin/schedule`} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-slate-200 bg-surface px-3.5 font-bold text-slate-700 hover:border-slate-400">
                 <CalendarClock className="h-3.5 w-3.5" aria-hidden />Xếp lịch
               </Link>

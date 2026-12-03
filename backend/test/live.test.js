@@ -49,6 +49,16 @@ describe('liveBus.mergeScope', () => {
     assert.deepEqual(live.mergeScope(null, { kind: 'match', matchIds: [] }), { kind: 'structure' }, 'phạm vi trận rỗng = không biết gì đổi → toàn bộ');
   });
 
+  test('chỉ tỉ số (score) giữ cờ khi mọi thay đổi gộp đều là tỉ số; lẫn thay đổi khác thì bỏ cờ', () => {
+    let acc = live.mergeScope(null, { kind: 'match', matchId: M1, score: true });
+    assert.deepEqual(acc, { kind: 'match', matchIds: [M1], score: true });
+    acc = live.mergeScope(acc, { kind: 'match', matchId: M2, score: true });
+    assert.deepEqual(acc, { kind: 'match', matchIds: [M1, M2], score: true });
+    acc = live.mergeScope(acc, { kind: 'match', matchId: M2 });
+    assert.deepEqual(acc, { kind: 'match', matchIds: [M1, M2] });
+    assert.equal(live.mergeScope(acc, { kind: 'match', matchId: M1, score: true }).score, undefined, 'đã có thay đổi khác trong lần gộp');
+  });
+
   test('quá nhiều trận trong một lần gộp → structure', () => {
     let acc = null;
     for (let i = 0; i < 21; i += 1) acc = live.mergeScope(acc, { kind: 'match', matchId: `m${i}` });
