@@ -37,6 +37,8 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  // Android: bàn phím ảo thu nhỏ vùng hiển thị (dvh) → hộp thoại trượt từ đáy và ô nhập không bị bàn phím che.
+  interactiveWidget: "resizes-content",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

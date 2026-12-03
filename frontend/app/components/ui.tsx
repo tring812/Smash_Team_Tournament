@@ -5,6 +5,32 @@ import { Search, X } from "lucide-react";
 
 /* Thẻ, biểu mẫu và banner dùng chung bảng màu Atlas. */
 
+type CloseWatcherLike = { onclose: (() => void) | null; destroy(): void };
+
+/**
+ * Nút / cử chỉ Back của Android đóng hộp đang mở thay vì rời trang (Esc trên máy tính cũng vậy).
+ * Dùng CloseWatcher (Chrome / Samsung Internet trên Android 120+), không thêm mục vào lịch sử nên không vướng điều hướng
+ * của Next. Trình duyệt chưa hỗ trợ (iOS, Firefox) chỉ còn Esc như trước.
+ */
+export function useCloseOnBack(open: boolean, onClose: () => void) {
+  const ref = useRef(onClose);
+  useEffect(() => { ref.current = onClose; });
+  useEffect(() => {
+    if (!open) return;
+    const CW = (window as unknown as { CloseWatcher?: new () => CloseWatcherLike }).CloseWatcher;
+    if (CW) {
+      try {
+        const w = new CW();
+        w.onclose = () => ref.current();
+        return () => w.destroy();
+      } catch { /* tài liệu chưa sẵn sàng → dùng Esc */ }
+    }
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") ref.current(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+}
+
 export function Card({ children, className = "", title, hint, actions, id }: {
   children: ReactNode; className?: string; title?: string; actions?: ReactNode; id?: string;
   /** Một dòng hướng dẫn ngắn dưới tiêu đề. */
@@ -101,8 +127,7 @@ function ModalBase({ open, onClose, title, children, maxWidth = "max-w-md" }: {
   // onClose thường là arrow function mới mỗi lần render (vd `() => setDraft(null)`). Nếu đặt nó vào deps của effect
   // focus bên dưới thì MỖI PHÍM gõ (setState → render lại) sẽ chạy lại effect: trả focus về nút mở rồi focus ô ĐẦU TIÊN
   // → chữ đang gõ ở ô thứ hai "nhảy" sang ô Họ tên, bộ gõ tiếng Việt (Telex/VNI) bị ngắt giữa chừng. Giữ qua ref.
-  const onCloseRef = useRef(onClose);
-  useEffect(() => { onCloseRef.current = onClose; });
+  useCloseOnBack(open, onClose);
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null;
@@ -110,9 +135,7 @@ function ModalBase({ open, onClose, title, children, maxWidth = "max-w-md" }: {
     if (!box.current?.contains(document.activeElement)) {
       box.current?.querySelector<HTMLElement>("input, select, textarea, button:not([aria-label='Đóng'])")?.focus();
     }
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onCloseRef.current(); };
-    window.addEventListener("keydown", onKey);
-    return () => { window.removeEventListener("keydown", onKey); prev?.focus(); };
+    return () => prev?.focus();
   }, [open]);
 
   if (!open) return null;
