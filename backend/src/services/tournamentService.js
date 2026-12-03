@@ -202,7 +202,7 @@ async function assertStatusChange(c, tid, from, to) {
  * Sửa thông tin giải (organizer): tên, đường dẫn (slug), địa điểm, giờ bắt đầu, số sân, phút/trận, trạng thái.
  * Không tự xếp lại lịch — giao diện hỏi BTC có xếp lại các trận chưa đánh không.
  * @param {Pool} pool @param {Viewer} viewer @param {string} tid
- * @param {{ name?: string, slug?: string, venue?: string, startsAt?: string, courts?: number, slotMinutes?: number, maxCategoriesPerAthlete?: number|null, status?: string }} patch
+ * @param {{ name?: string, slug?: string, venue?: string, startsAt?: string, courts?: number, slotMinutes?: number, restMinutes?: number, maxCategoriesPerAthlete?: number|null, status?: string }} patch
  */
 async function updateTournament(pool, viewer, tid, patch) {
   return withTx(pool, async (c) => {
@@ -249,11 +249,12 @@ async function updateTournament(pool, viewer, tid, patch) {
            name = COALESCE($2, name), venue = COALESCE($3, venue), starts_at = COALESCE($4, starts_at),
            courts = COALESCE($5, courts), slot_minutes = COALESCE($6, slot_minutes), status = COALESCE($7, status),
            slug = COALESCE($8, slug),
-           max_categories_per_athlete = CASE WHEN $9::boolean THEN $10 ELSE max_categories_per_athlete END
+           max_categories_per_athlete = CASE WHEN $9::boolean THEN $10 ELSE max_categories_per_athlete END,
+           rest_minutes = COALESCE($11, rest_minutes)
          WHERE id = $1 AND deleted_at IS NULL RETURNING *`,
         [tid, patch.name ?? null, patch.venue ?? null, patch.startsAt ?? null, patch.courts ?? null,
           patch.slotMinutes ?? null, patch.status ?? null, patch.slug ?? null,
-          patch.maxCategoriesPerAthlete !== undefined, patch.maxCategoriesPerAthlete ?? null],
+          patch.maxCategoriesPerAthlete !== undefined, patch.maxCategoriesPerAthlete ?? null, patch.restMinutes ?? null],
       );
       if (!rows[0]) throw notFound('Không tìm thấy giải');
       const fields = Object.keys(patch).filter((k) => patch[k] !== undefined).sort();

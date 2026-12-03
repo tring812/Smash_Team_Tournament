@@ -63,6 +63,8 @@ export interface Category {
 export interface Tournament extends TournamentSummary {
   courts: number;
   slot_minutes: number;
+  /** Phút nghỉ tối thiểu giữa 2 trận của một VĐV (Điều phối sân né gợi ý). */
+  rest_minutes: number;
   max_categories_per_athlete?: number | null;
   /** Chỉ có trong phản hồi PATCH /tournaments/:id: số trận chờ bị gỡ khỏi lưới vì giảm số sân. */
   unplacedMatches?: number;
