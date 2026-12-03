@@ -114,7 +114,7 @@ describe('Mỗi lượt một trọng tài một sân (PGlite)', { skip: hasPgli
   test('"Chưa có trọng tài": trận không theo trọng tài sân, chỉ BTC nhập điểm; gán người thì bỏ cờ', async () => {
     const { t, x } = await fixture();
     await courts.setCourtReferee(pool, ADMIN, t.id, 1, A.id);
-    await matchSvc.assignReferee(pool, ADMIN, x.id, null, true);
+    await matchSvc.assignReferee(pool, ADMIN, x.id, null, { none: true });
     await courts.callMatch(pool, ADMIN, x.id, { court: 1 });
     let m = await matchSvc.getMatch(pool, x.id);
     assert.equal(m.referee, null);
@@ -125,12 +125,26 @@ describe('Mỗi lượt một trọng tài một sân (PGlite)', { skip: hasPgli
     await matchSvc.startMatch(pool, ADMIN, x.id, { version: m.version });
     m = await matchSvc.getMatch(pool, x.id);
     assert.equal(m.referee, null, 'BTC bắt đầu cũng không chốt trọng tài sân');
-    await matchSvc.assignReferee(pool, ADMIN, x.id, A.id);
+    await rejectsWith(matchSvc.assignReferee(pool, ADMIN, x.id, A.id), 409, 'REFEREE_LOCKED');
+    await matchSvc.assignReferee(pool, ADMIN, x.id, A.id, { force: true });
     m = await matchSvc.getMatch(pool, x.id);
     assert.equal(m.referee?.id, A.id);
     assert.equal(m.noReferee, false);
     const ev = (await svc.listEvents(pool, ADMIN, t.id)).filter((e) => e.action === 'assign_referee');
     assert.ok(ev.some((e) => e.details.none === true));
+  });
+
+  test('trận đang đánh khoá người chấm: đổi phải xác nhận (force), giữ nguyên người thì không hỏi; có ghi nhật ký', async () => {
+    const { t, x } = await fixture();
+    await courts.callMatch(pool, ADMIN, x.id, { court: 1, refereeUserId: A.id });
+    await matchSvc.startMatch(pool, ADMIN, x.id, { version: (await matchSvc.getMatch(pool, x.id)).version });
+    await rejectsWith(matchSvc.assignReferee(pool, ADMIN, x.id, B.id), 409, 'REFEREE_LOCKED');
+    await rejectsWith(matchSvc.assignReferee(pool, ADMIN, x.id, null, { none: true }), 409, 'REFEREE_LOCKED');
+    await matchSvc.assignReferee(pool, ADMIN, x.id, A.id); // không đổi người → không khoá
+    await matchSvc.assignReferee(pool, ADMIN, x.id, B.id, { force: true });
+    assert.equal((await matchSvc.getMatch(pool, x.id)).referee?.id, B.id);
+    const ev = (await svc.listEvents(pool, ADMIN, t.id)).find((e) => e.action === 'assign_referee' && e.details.duringMatch);
+    assert.equal(ev?.details.referee, B.full_name);
   });
 
   test('BTC giải khác không gán được trọng tài sân', async () => {

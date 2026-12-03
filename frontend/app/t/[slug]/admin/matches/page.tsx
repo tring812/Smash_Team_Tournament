@@ -14,7 +14,7 @@ import { StatusBadge, matchTitle } from "../../../../components/MatchViews";
 import { useAdmin } from "../AdminContext";
 import { CorrectResultModal } from "../CorrectResultModal";
 import { MoveMatchModal } from "../MoveMatchModal";
-import { MatchRefBaseOptions, NO_REFEREE, NoRefereeHint, RefereeOptions, matchRefBody, matchRefValue } from "../RefereeOptions";
+import { MatchRefBaseOptions, NO_REFEREE, NoRefereeHint, RefereeOptions, matchListNotes, matchRefValue, saveMatchReferee, useRefLockConfirm } from "../RefereeOptions";
 
 const FILTERS: { id: "all" | "unassigned" | "called" | MatchStatus; label: string }[] = [
   { id: "all", label: "Tất cả" }, { id: "unassigned", label: "Chưa chọn TT" }, { id: "called", label: "Mời ra sân" }, { id: "live", label: "Đang đánh" }, { id: "scheduled", label: "Sắp đánh" },
@@ -45,12 +45,14 @@ export default function MatchesPage() {
    * Không tải lại danh sách trận / giải (trước đây ô chọn nhảy về tên cũ 1–2 giây chờ tải lại cả giải).
    * Lỗi → báo ở đầu trang và tải lại để hiện đúng trạng thái.
    */
+  const lock = useRefLockConfirm();
   async function assignReferee(m: Match, refereeUserId: string) {
     const who = (staff.data ?? []).find((s) => s.user_id === refereeUserId);
     matches.mutate((list) => list.map((x) => (x.id === m.id ? { ...x, referee: who ? { id: who.user_id, name: who.full_name } : null, noReferee: refereeUserId === NO_REFEREE } : x)));
     setSaving((s) => new Set(s).add(m.id));
     try {
-      replace(await api<Match>(`/matches/${m.id}/referee`, { method: "PUT", body: matchRefBody(refereeUserId) }));
+      const updated = await saveMatchReferee(m, refereeUserId, lock.confirm);
+      if (updated) replace(updated); else void matches.refresh();
     } catch (e) {
       setError(`Phân công trọng tài trận ${m.a?.name ?? "?"} – ${m.b?.name ?? "?"} thất bại: ${(e as Error).message}`);
       void matches.refresh();
@@ -131,7 +133,7 @@ export default function MatchesPage() {
                       aria-busy={saving.has(m.id)} onChange={(e) => void assignReferee(m, e.target.value)}
                       className={`${textInputClass} cursor-pointer`}>
                       <MatchRefBaseOptions courtLabel={courtRefLabel(m)} />
-                      <RefereeOptions staff={staff.data ?? []} />
+                      <RefereeOptions staff={staff.data ?? []} notes={matchListNotes(list, m)} disableBusy={m.status === "live" || Boolean(m.calledAt)} />
                     </select>
                   </label>
                   <div className="flex flex-wrap gap-2 pt-0.5">
@@ -192,7 +194,7 @@ export default function MatchesPage() {
                         aria-busy={saving.has(m.id)} onChange={(e) => void assignReferee(m, e.target.value)}
                         className={`${textInputClass} min-w-40 cursor-pointer`}>
                         <MatchRefBaseOptions courtLabel={courtRefLabel(m)} />
-                        <RefereeOptions staff={staff.data ?? []} />
+                        <RefereeOptions staff={staff.data ?? []} notes={matchListNotes(list, m)} disableBusy={m.status === "live" || Boolean(m.calledAt)} />
                       </select>
                     </td>
                     <td className="whitespace-nowrap py-3 pr-5 text-right">
@@ -226,6 +228,7 @@ export default function MatchesPage() {
           </>
         )}
       </Card>
+      {lock.dialog}
       <MoveMatchModal key={moving?.id ?? "none"} match={moving} courts={t.courts} busyCourts={busyCourts} onClose={() => setMoving(null)} onDone={replace} />
       {correcting && <CorrectResultModal key={correcting.id} match={correcting} onClose={() => setCorrecting(null)} />}
     </div>

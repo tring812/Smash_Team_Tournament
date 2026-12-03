@@ -16,7 +16,7 @@ import { useAdmin } from "../AdminContext";
 import { CorrectResultModal } from "../CorrectResultModal";
 import { MoveMatchModal } from "../MoveMatchModal";
 import { CourtFocusBar, focusCourts, useCourtFocus } from "../CourtFocus";
-import { MatchRefBaseOptions, NO_REFEREE, NoRefereeHint, RefereeOptions, matchRefBody, matchRefValue, refereeNotes, type RefNote } from "../RefereeOptions";
+import { MatchRefBaseOptions, NO_REFEREE, NoRefereeHint, RefereeOptions, matchRefValue, refereeNotes, saveMatchReferee, useRefLockConfirm, type RefNote } from "../RefereeOptions";
 
 type QueueItem = CourtBoard["queue"][number];
 type CourtRow = CourtBoard["courts"][number];
@@ -140,6 +140,7 @@ export default function CourtsPage() {
       setSavingCourt(null);
     }
   }
+  const lock = useRefLockConfirm();
   async function assignMatchReferee(m: Match, refereeUserId: string) {
     const who = (staff.data ?? []).find((s) => s.user_id === refereeUserId);
     const patchRef = who ? { id: who.user_id, name: who.full_name } : null;
@@ -152,7 +153,8 @@ export default function CourtsPage() {
     applyBoard();
     setSavingMatch(m.id);
     try {
-      applyBoard(await api<Match>(`/matches/${m.id}/referee`, { method: "PUT", body: matchRefBody(refereeUserId) }));
+      const updated = await saveMatchReferee(m, refereeUserId, lock.confirm);
+      if (updated) applyBoard(updated); else void board.refresh();
     } catch (e) {
       setError(`Chọn trọng tài trận ${m.a?.name ?? "?"} – ${m.b?.name ?? "?"} thất bại: ${(e as Error).message}`);
       void board.refresh();
@@ -351,6 +353,7 @@ export default function CourtsPage() {
         </>
       )}
 
+      {lock.dialog}
       <Modal open={Boolean(sheet && sc)} onClose={closeSheet} maxWidth="max-w-lg"
         title={sheet ? `Sân ${sheet.court}${sheetSlot ? ` · ${timeOf(sheetSlot.startsAt)}` : ""}` : ""}>
         {sheet && sc && (
@@ -361,7 +364,7 @@ export default function CourtsPage() {
                   {!sc.current ? "Trống" : sc.current.status === "live" ? "Đang đánh" : "Đã gọi"}{sc.current?.courtSince && <> · {since(sc.current.courtSince, now)}</>}
                 </span>
                 <label className="flex min-w-0 flex-1 items-center gap-1.5 text-xs font-bold text-slate-500">
-                  <UserCheck className="h-4 w-4 shrink-0" aria-hidden /><span className="sr-only">Trọng tài sân {sc.court}</span>
+                  <UserCheck className="h-4 w-4 shrink-0" aria-hidden /><span className="shrink-0">TT sân<span className="sr-only"> {sc.court}</span></span>
                   <select value={sc.referee?.id ?? ""} disabled={savingCourt === sc.court} aria-busy={savingCourt === sc.court}
                     onChange={(e) => void setCourtReferee(sc.court, e.target.value)}
                     className={`${textInputClass} min-h-11 cursor-pointer py-1.5 text-xs sm:text-xs`}>
@@ -567,7 +570,7 @@ function MatchRefSelect({ m, courtRef, staff, saving, onAssign, notes }: {
 }) {
   return (
     <label className="mt-2 flex items-center gap-2 text-xs font-semibold text-slate-600">
-      <span className="shrink-0 text-slate-500">TT trận:</span>
+      <span className="shrink-0 text-slate-500">TT trận{m.referee && courtRef && m.referee.id === courtRef.id && !m.noReferee ? " (theo sân)" : " (ghi đè)"}:</span>
       <select value={matchRefValue(m, Boolean(courtRef))} disabled={saving} aria-busy={saving}
         aria-label={`Trọng tài trận ${m.a?.name ?? "?"} gặp ${m.b?.name ?? "?"}`}
         onChange={(e) => void onAssign(m, e.target.value)}

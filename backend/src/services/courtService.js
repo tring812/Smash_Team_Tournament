@@ -517,6 +517,6 @@ async function setCourtReferee(pool, viewer, tid, court, userId, move = false) {
 }
 
 module.exports = {
-  REST_MINUTES, courtBoard, callMatch, uncallMatch, moveMatch, setCourtReferee, findRefereeClash,
+  REST_MINUTES, courtBoard, callMatch, uncallMatch, moveMatch, setCourtReferee, findRefereeClash, courtRefereeOf,
   lockMatch, checkCourt, assertCourtFree, assertPlayersFree, findScheduleConflict, assertBracketOrder,
 };
