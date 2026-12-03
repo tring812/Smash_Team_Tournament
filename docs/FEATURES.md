@@ -138,7 +138,7 @@ Dành cho TV / máy chiếu tại nhà thi đấu (nền tối, chữ lớn, kh�
 ### Tab Lịch thi đấu
 Cho biết **trận nào, đánh ở sân nào, lúc mấy giờ, tỉ số bao nhiêu**:
 
-- Một kiểu xem duy nhất — **lưới theo sân**: cột = sân, hàng = khung giờ — giống bảng phân sân dán tại nhà thi đấu; ô trống = sân rảnh. Trận chưa xếp lịch nằm cuối trang.
+- Một kiểu xem duy nhất — **lưới theo sân**: cột = sân (chỉ các sân có trận trong lịch đang xem), hàng = khung giờ — giống bảng phân sân dán tại nhà thi đấu; ô trống = sân rảnh. Trận **chưa đấu** chưa xếp lịch nằm cuối trang (trận đã đấu / huỷ không qua lưới thì không nằm ở đây). Trên điện thoại, chip nội dung cuộn ngang một hàng.
 - Lọc theo **nội dung**, **ngày** (khi giải kéo dài nhiều ngày).
 - Bộ lọc nằm trên URL (vd `/t/<slug>?cat=MS&day=2026-11-26`, `/t/<slug>/bracket?cat=WS&view=table`) → gửi link là mở đúng màn hình, dùng chiếu màn hình lớn tại sân.
 - Trận đang đánh: viền đỏ + nhãn "Đang đánh"; đội bị truất quyền: nhãn "Bị truất quyền"; trận bị huỷ không hiển thị.
