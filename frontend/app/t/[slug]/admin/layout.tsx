@@ -120,7 +120,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         <p role="alert" className="font-bold text-slate-800">Bạn không phải Ban tổ chức của giải này.</p>
         <div className="flex gap-2">
           <Link href={`/t/${slug}`} className="min-h-11 content-center rounded-full bg-slate-100 px-5 text-sm font-bold">Xem trang giải</Link>
-          <a href={loginUrl(base)} className="min-h-11 content-center rounded-full bg-black px-5 text-sm font-bold text-white">Đăng nhập</a>
+          <a href={loginUrl(base)} className="min-h-11 content-center rounded-full bg-primary text-on-primary hover:bg-primary-hover px-5 text-sm font-bold">Đăng nhập</a>
         </div>
       </Centered>
     );
