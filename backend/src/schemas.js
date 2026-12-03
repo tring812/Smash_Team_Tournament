@@ -170,6 +170,7 @@ const schemas = {
   referee: z.object({ refereeUserId: z.uuid().nullable(), none: z.boolean().optional(), force: z.boolean().optional() })
     .refine((b) => !(b.none && b.refereeUserId), { message: 'Chọn "Chưa có trọng tài" thì không gửi kèm trọng tài' }),
   courtReferee: z.object({ refereeUserId: z.uuid().nullable(), move: z.boolean().optional() }),
+  noShow: z.object({ side: z.enum(['a', 'b', 'both']) }),
   callMatch: z.object({ court: z.number().int().min(1).max(50), refereeUserId: z.uuid().nullable().optional() }),
   roundRules: z.object({
     // stage 'group' = vòng bảng; 'knockout' + fromEnd (1 = chung kết, 2 = bán kết, 3 = tứ kết…), fromEnd null = mọi vòng loại.

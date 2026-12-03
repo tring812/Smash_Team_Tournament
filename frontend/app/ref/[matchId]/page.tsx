@@ -316,6 +316,23 @@ export default function ScoringPage() {
     }
   }
 
+  /** Báo BTC: trận đã gọi mà VĐV bên `side` chưa vào sân (BTC thấy ngay trên Điều phối sân). */
+  async function reportNoShow(side: "a" | "b" | "both") {
+    if (!match || actionLock.current) return;
+    actionLock.current = true;
+    setActionBusy(true);
+    try {
+      const m = await api<Match>(`/matches/${matchId}/no-show`, { method: "POST", body: { side } });
+      setMatch((prev) => (prev ? { ...prev, ...m } : prev));
+      setMessage("Đã báo BTC. Khi VĐV vào sân, bấm giao cầu đầu tiên để bắt đầu như bình thường.");
+    } catch (e) {
+      setMessage((e as Error).message);
+    } finally {
+      actionLock.current = false;
+      setActionBusy(false);
+    }
+  }
+
   const sides: Side[] = swapped ? ["b", "a"] : ["a", "b"];
   const deuce = current[0] >= rules.pointsToWin - 1 && current[1] >= rules.pointsToWin - 1 && current[0] === current[1];
   const name = (s: Slot) => (doubles ? slotName(match, s) : match[sideOf(s)]?.name ?? s);
@@ -495,6 +512,24 @@ export default function ScoringPage() {
             Xác nhận bỏ cuộc
           </button>
         </fieldset>
+      )}
+
+      {match.calledAt && !closed && !locked && !denied && (
+        <section aria-label="Báo VĐV chưa vào sân" className="rounded-2xl border border-amber-300 bg-amber-50 p-3.5 sm:p-4">
+          <p className="text-sm font-semibold text-amber-900">
+            {match.noShow
+              ? `Đã báo BTC: ${match.noShow.side === "both" ? "cả hai bên" : match[match.noShow.side]?.name ?? "?"} chưa vào sân.`
+              : "VĐV được gọi mà chưa có mặt? Báo BTC:"}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {(["a", "b", "both"] as const).map((side) => (
+              <button key={side} type="button" disabled={actionBusy} onClick={() => void reportNoShow(side)}
+                className="min-h-11 rounded-full border border-amber-400 bg-surface px-3.5 text-sm font-bold text-amber-900 touch-manipulation disabled:opacity-50">
+                {side === "both" ? "Cả hai" : match[side]?.name ?? side.toUpperCase()} chưa vào
+              </button>
+            ))}
+          </div>
+        </section>
       )}
 
       <section aria-labelledby="sheet-h" className="rounded-2xl border border-line-soft bg-surface/60 px-3 py-2">

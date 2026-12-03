@@ -43,7 +43,7 @@ export const ACTION_LABEL: Record<TournamentEvent["action"], string> = {
   entries_add: "Thêm đội", entry_remove: "Xoá đội", knockout_create: "Tạo nhánh", match_reopen: "Mở lại trận",
   staff_upsert: "Thêm / đổi nhân sự", staff_remove: "Gỡ nhân sự",
   tournament_update: "Sửa thông tin giải", tournament_delete: "Xoá giải", tournament_restore: "Khôi phục giải",
-  group_rename: "Đổi tên bảng", slot_edit: "Sửa khung giờ", match_place: "Xếp trận vào ô",
+  group_rename: "Đổi tên bảng", slot_edit: "Sửa khung giờ", match_place: "Xếp trận vào ô", no_show_report: "Báo VĐV chưa vào sân",
 };
 
 const STAFF_ROLE: Record<string, string> = { organizer: "BTC", referee: "trọng tài" };
@@ -86,6 +86,7 @@ export function describeEvent(ev: TournamentEvent): string {
       ? `${d.from?.at ? `Sân ${d.from.court} · ${fmtTime(String(d.from.at))}` : "Chưa xếp"} → Sân ${d.to.court} · ${fmtTime(String(d.to.at))}${d.swappedWith ? " (đổi chỗ)" : ""}`
       : `Gỡ khỏi lưới (Sân ${d.from?.court ?? "—"} · ${d.from?.at ? fmtTime(String(d.from.at)) : "—"})`;
     case "uncall_match": return `Rút khỏi sân ${d.court}, về hàng chờ`;
+    case "no_show_report": return `Sân ${d.court ?? "?"}: ${d.side === "both" ? "cả hai bên" : `bên ${String(d.side).toUpperCase()}`} chưa vào sân`;
     case "move_match": return `Sân ${d.from?.court ?? "—"} · ${d.from?.at ? fmtTime(String(d.from.at)) : "chưa xếp"} → Sân ${d.to?.court ?? "—"} · ${d.to?.at ? fmtTime(String(d.to.at)) : "chưa xếp"}`;
     case "assign_referee": return d.referee ? `Giao trận cho trọng tài ${d.referee}` : d.none ? "Trận chưa có trọng tài (chỉ BTC chấm)" : "Trận theo trọng tài sân";
     case "court_referee": return `Sân ${d.court}: ${d.referee ?? "bỏ trọng tài"}`;

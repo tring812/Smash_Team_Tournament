@@ -8,6 +8,7 @@
 const { conflict, unprocessable } = require('../errors');
 const { withTx, logEvent } = require('./tournamentService');
 const { lockScorable, matchSelectFrom, presentMatch } = require('./matchService');
+const { CLEAR_NO_SHOW } = require('./shared');
 const store = require('./rallyStore');
 const { replay, applyEvent, RallyError } = require('../domain/rally');
 
@@ -47,7 +48,7 @@ async function saveGames(c, m, games, role, viewer, change) {
   const { rows } = await c.query(
     `WITH ${change.cte},
      upd AS (
-       UPDATE matches SET games = $2::jsonb, status = 'live', called_at = COALESCE(called_at, now()),
+       UPDATE matches SET games = $2::jsonb, status = 'live', called_at = COALESCE(called_at, now()), ${CLEAR_NO_SHOW},
               referee_user_id = COALESCE(referee_user_id, $3::uuid), version = version + 1, updated_at = now()
         WHERE id = $1 RETURNING *
      ), tour AS (

@@ -11,7 +11,7 @@ const { effectiveRules } = require('../domain/roundRules');
 const { notFound, forbidden, conflict, unprocessable } = require('../errors');
 const rallies = require('./rallyStore');
 const { withTx, roleIn, requireOrganizer, logEvent, groupStandings, FINAL_STATUSES } = require('./tournamentService');
-const { loadCategory, requireStaffName, matchSelectFrom, MATCH_SELECT, presentMatch } = require('./shared');
+const { loadCategory, requireStaffName, matchSelectFrom, MATCH_SELECT, presentMatch, CLEAR_NO_SHOW } = require('./shared');
 const courts = require('./courtService');
 
 /** @typedef {import('./tournamentService').Pool} Pool */
@@ -189,7 +189,7 @@ async function startMatch(pool, viewer, matchId, input) {
     if (m.status === 'live') throw conflict('MATCH_ALREADY_STARTED', 'Trận đã bắt đầu');
     await claimMatchCourt(c, m, role, { requireCourt: true });
     const { rows } = await c.query(
-      `UPDATE matches SET status = 'live', called_at = COALESCE(called_at, now()),
+      `UPDATE matches SET status = 'live', called_at = COALESCE(called_at, now()), ${CLEAR_NO_SHOW},
               referee_user_id = COALESCE(referee_user_id, $2), version = version + 1, updated_at = now()
         WHERE id = $1 RETURNING *`,
       [m.id, role === 'referee' ? viewer.id : null],
@@ -246,7 +246,7 @@ async function recordScore(pool, viewer, matchId, input) {
     const { rows: upd } = await c.query(
       `UPDATE matches SET games = $2::jsonb, status = $3, winner_entry_id = $4,
                called_at = CASE WHEN $3 = 'live' THEN COALESCE(called_at, now()) ELSE called_at END,
-              referee_user_id = COALESCE(referee_user_id, $5),
+              referee_user_id = COALESCE(referee_user_id, $5), ${CLEAR_NO_SHOW},
               finished_at = CASE WHEN $4::uuid IS NULL THEN NULL ELSE now() END,
               version = version + 1, updated_at = now()
         WHERE id = $1 RETURNING *`,
@@ -407,6 +407,25 @@ async function reopenMatch(pool, viewer, matchId, input = {}) {
 // ───────────────────────────── Đọc (công khai) ─────────────────────────────
 
 /**
+ * Trọng tài (người chấm của trận) hoặc BTC báo: trận đã gọi ra sân nhưng VĐV bên `side` chưa có mặt.
+ * Chỉ trận đã gọi, chưa bắt đầu. Cờ tự xoá khi trận bắt đầu / bị rút về / được gọi lại / có kết quả.
+ * @param {Pool} pool @param {Viewer} viewer @param {string} matchId @param {{ side: 'a'|'b'|'both' }} input
+ */
+async function reportNoShow(pool, viewer, matchId, input) {
+  return withTx(pool, async (c) => {
+    const { m } = await lockScorable(c, matchId, viewer, { claim: false });
+    if (m.status === 'live') throw conflict('MATCH_ALREADY_STARTED', 'Trận đã bắt đầu');
+    if (!m.called_at) throw conflict('NOT_CALLED', 'Trận chưa được gọi vào sân');
+    await c.query(
+      `UPDATE matches SET no_show_side = $2, no_show_reported_at = now(), version = version + 1, updated_at = now() WHERE id = $1`,
+      [m.id, input.side],
+    );
+    await logEvent(c, m.tournament_id, m.category_id, viewer.id, 'no_show_report', { matchId, court: m.court, side: input.side });
+    return { tournamentId: m.tournament_id };
+  });
+}
+
+/**
  * Phân công trọng tài cho trận (null = theo trọng tài sân; `none` = "Chưa có trọng tài": không theo trọng tài sân, chỉ BTC nhập điểm).
  * Trận ĐANG ĐÁNH được khoá: đổi người chấm phải gửi `force` (BTC đã xác nhận), không thì 409 REFEREE_LOCKED.
  * @param {Pool} pool @param {Viewer} viewer @param {string} matchId @param {string|null} refereeUserId
@@ -522,5 +541,5 @@ async function refereeQueue(db, viewer) {
 
 module.exports = {
   MATCH_SELECT, matchSelectFrom, presentMatch, getMatch, listMatches, getBracket, refereeQueue,
-  startMatch, recordScore, correctResult, reopenMatch, assignReferee, requireStaffName, lockScorable, advanceWinner, settleDisqualifiedMatch,
+  startMatch, recordScore, correctResult, reopenMatch, assignReferee, reportNoShow, requireStaffName, lockScorable, advanceWinner, settleDisqualifiedMatch,
 };
