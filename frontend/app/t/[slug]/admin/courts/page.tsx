@@ -10,7 +10,7 @@ import { useMatchPatches } from "../../../../lib/useMatchPatches";
 import { makeMatcher, shortTeamName } from "../../../../lib/playerSearch";
 import { LATE_MINUTES, isOnCourt, projectSchedule, since, type Projection } from "../../../../lib/projection";
 import type { CourtBoard, Match, ScheduleSlot, Side, Staff } from "../../../../lib/types";
-import { isDone, scoreLine } from "../../../../lib/match";
+import { NO_SHOW_WARN_MINUTES, isDone, noShowMinutes, scoreLine } from "../../../../lib/match";
 import { Button, Card, CardSkeleton, Modal, PageHeader, textInputClass } from "../../../../components/ui";
 import { matchTitle } from "../../../../components/MatchViews";
 import { useAdmin } from "../AdminContext";
@@ -379,7 +379,8 @@ export default function CourtsPage() {
                   {sc.current.games.length > 0 && <p className="tabular mt-1 text-lg font-bold text-red-700">{scoreLine(sc.current)}</p>}
                   {sc.current.noShow && sc.current.status !== "live" && (
                     <div role="status" className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">
-                      <span className="min-w-0 flex-[1_1_12rem]">Trọng tài báo <strong>{noShowWho(sc.current)}</strong> chưa vào sân (gọi {since(sc.current.courtSince, now)} trước).</span>
+                      <span className="min-w-0 flex-[1_1_12rem]">Trọng tài báo <strong>{noShowWho(sc.current)}</strong> chưa vào sân (gọi {since(sc.current.courtSince, now)} trước).
+                        {(noShowMinutes(sc.current, now) ?? 0) >= NO_SHOW_WARN_MINUTES && <> <strong>Đã vắng {noShowMinutes(sc.current, now)}′ — quá {NO_SHOW_WARN_MINUTES}′, BTC cân nhắc xử W.O. ở Bàn điểm.</strong></>}</span>
                       <Button variant="outline" className="px-3" disabled={busy} onClick={() => { const m = sc.current!; closeSheet(); void doCall(m, sc.court); }}>
                         <Megaphone className="h-4 w-4" aria-hidden />Gọi lại
                       </Button>
@@ -552,8 +553,8 @@ function NowCell({ c, sug, now, onOpen }: { c: CourtRow; sug: Match | undefined;
         <>
           <CompactCell m={m} tone={tone} statusLabel={statusLabel} />
           {m.noShow && m.status !== "live" && (
-            <span className="mt-1 inline-flex items-center rounded-full bg-red-600 px-2.5 py-0.5 text-xs font-bold text-white">
-              {noShowWho(m)} chưa vào sân · +{since(m.courtSince, now)}
+            <span className={`mt-1 inline-flex items-center rounded-full bg-red-600 px-2.5 py-0.5 text-xs font-bold text-white ${(noShowMinutes(m, now) ?? 0) >= NO_SHOW_WARN_MINUTES ? "ring-2 ring-warn" : ""}`}>
+              {noShowWho(m)} chưa vào sân · +{since(m.courtSince, now)}{(noShowMinutes(m, now) ?? 0) >= NO_SHOW_WARN_MINUTES && ` · vắng ${noShowMinutes(m, now)}′, xử W.O.?`}
             </span>
           )}
         </>
