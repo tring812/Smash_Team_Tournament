@@ -6,7 +6,7 @@
 
 const { notFound, conflict, unprocessable } = require('../errors');
 const { withTx, requireOrganizer, logEvent, entryLabel, assertNoCalledMatch } = require('./tournamentService');
-const { STARTED_SQL, DISQUALIFIABLE_ENTRY_SQL, insertRoundRobin, loadCategory, pruneAthletes } = require('./shared');
+const { STARTED_SQL, DISQUALIFIABLE_ENTRY_SQL, insertRoundRobin, loadCategory, pruneAthletes, isOccupying } = require('./shared');
 const { settleDisqualifiedMatch } = require('./matchService');
 const courts = require('./courtService');
 const { resolveAthlete, nameKeyOf } = require('./athleteService');
@@ -283,7 +283,7 @@ async function reinstateEntry(pool, viewer, entryId) {
     // trận chờ đã xếp giờ mà khung giờ/sân cũ bị chiếm hoặc sân bị xoá thì trả về hàng chờ chưa xếp giờ.
     for (const restored of rows) {
       const m = await courts.lockMatch(c, restored.id);
-      if (restored.status === 'live' || (restored.called_at && ['pending', 'scheduled'].includes(restored.status))) {
+      if (isOccupying(restored)) {
         if (m.court !== null) await courts.assertCourtFree(c, m.tournament_id, m.court, m.id);
         await courts.assertPlayersFree(c, m);
       } else if (restored.status === 'scheduled' && restored.scheduled_at) {
