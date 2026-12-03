@@ -210,6 +210,12 @@ Màn hình BTC dùng suốt ngày thi đấu — **lịch giờ chỉ là dự k
 | **Trận chờ** | Ô **tìm** theo mã đội (MS-A1) / tên VĐV / bảng; gợi ý của sân lên đầu, rồi trận dự kiến ở sân này; **Gọi** vào sân · **Dời** |
 
 - Mỗi sân có ô **Trọng tài sân**: giao một trọng tài phụ trách cả sân — mọi trận vào sân đó (chưa gán trọng tài riêng) thuộc người này. **Trọng tài trận** chọn trực tiếp cho trận trên sân / trận của ô (ưu tiên cao hơn trọng tài sân).
+- **Mỗi lượt một trọng tài chỉ cầm một sân** (migration 023):
+  - Một người chỉ **phụ trách một sân** (`409 REFEREE_BUSY` kèm `fromCourt`); BTC xác nhận **Chuyển** (`move: true`) thì người đó rời sân cũ.
+  - **Ra sân thì chốt người chấm**: gọi trận / bắt đầu trận ghi trọng tài hiệu lực (gán riêng, không thì trọng tài sân) vào trận. Đổi trọng tài sân hay chuyển sân sau đó **không** đổi người chấm giữa trận. Rút trận về: người được chốt theo trọng tài sân (sân chưa đổi người) thì trận lại *theo sân*.
+  - Gọi trận / gán trọng tài trận cho trận đang ở sân mà người đó đang chấm trận khác → `409 REFEREE_BUSY`.
+  - Xếp lịch (đặt ô, gán trọng tài trận đã xếp): cùng khung giờ, khác sân, cùng trọng tài hiệu lực → `409 REFEREE_TAKEN`.
+  - Ô chọn trọng tài ở Điều phối sân ghi *"đang chấm sân N"* / *"phụ trách sân N"*; ô trọng tài trận khoá người đang chấm sân khác.
 - Trận chờ có nhãn đỏ "X đang ở sân N" (không gọi được), nhãn vàng "Nghỉ thêm ~N′". Sân đang có trận thì nút Gọi khoá, kèm nhắc rút về / chờ xong.
 - Lỗi (sân đang bận, VĐV đang ở sân khác…) hiện ở thông báo đầu trang (bảng thao tác đóng khi bấm Gọi).
 - Khán giả thấy trận đã gọi với nhãn vàng **"Mời ra sân"** trên lịch thi đấu.
@@ -519,7 +525,7 @@ Tiền tố `/api`. Request ghi phải có header `X-Requested-With: fetch`. L�
 | DELETE | `/matches/:id/rallies/last?expectedSeq=N` | Trọng tài / BTC | Hoàn tác sự kiện cuối (chỉ khi trận chưa xác nhận) |
 | POST · PUT | `/matches/:id/reopen` · `/matches/:id/referee` | BTC | Mở lại trận · phân công trọng tài cho trận (ghi nhật ký `assign_referee`, migration 016) |
 | GET | `/tournaments/:id/courts` | BTC | Bảng điều phối: từng sân (trọng tài, trận đang chiếm, gợi ý) + hàng chờ |
-| PUT | `/tournaments/:id/courts/:court/referee` `{refereeUserId}` | BTC | Giao / bỏ trọng tài phụ trách sân |
+| PUT | `/tournaments/:id/courts/:court/referee` `{refereeUserId, move?}` | BTC | Giao / bỏ trọng tài phụ trách sân. Người đang phụ trách sân khác → `409 REFEREE_BUSY {fromCourt}`; `move: true` = chuyển sang sân này |
 | POST | `/matches/:id/call` `{court, refereeUserId?}` · `/matches/:id/uncall` | BTC | Gọi trận vào sân (tuỳ chọn phân công trọng tài trận) · rút về hàng chờ |
 | PATCH | `/matches/:id` `{court}` | BTC | Chỉ đổi sân (trận đang ở sân: sân mới phải trống). Đổi giờ dùng `PUT /matches/:id/placement`; gửi `scheduledAt` → `422` |
 | GET | `/users?q=` | BTC | Tìm tài khoản (tên / tên đăng nhập) để thêm vào giải — BTC không thấy tài khoản quản trị viên |

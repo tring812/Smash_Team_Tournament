@@ -8,23 +8,52 @@ import type { Staff } from "../../../lib/types";
  * Chỉ người đã là trọng tài / BTC CỦA GIẢI mới được phân công (máy chủ kiểm lại) — tài khoản mới tạo ở trang
  * Tài khoản phải được thêm vào giải trước (chọn giải khi tạo, hoặc ở Ban tổ chức & trọng tài).
  */
-export function RefereeOptions({ staff }: { staff: Staff[] }) {
+export function RefereeOptions({ staff, notes, disableBusy = false }: {
+  staff: Staff[];
+  /** Người đang bận trong lượt này: nhãn ("đang chấm sân 2") và có đang chấm trận không. */
+  notes?: ReadonlyMap<string, RefNote>;
+  /** Khoá người đang chấm trận ở sân khác (mỗi lượt một trọng tài chỉ cầm một sân). */
+  disableBusy?: boolean;
+}) {
   const refs = staff.filter((s) => s.role === "referee");
   const orgs = staff.filter((s) => s.role === "organizer");
+  const option = (r: Staff) => {
+    const n = notes?.get(r.user_id);
+    return <option key={r.user_id} value={r.user_id} disabled={disableBusy && n?.scoring}>{r.full_name}{n ? ` · ${n.label}` : ""}</option>;
+  };
   return (
     <>
       {refs.length > 0 && (
         <optgroup label="Trọng tài">
-          {refs.map((r) => <option key={r.user_id} value={r.user_id}>{r.full_name}</option>)}
+          {refs.map(option)}
         </optgroup>
       )}
       {orgs.length > 0 && (
         <optgroup label="Ban tổ chức">
-          {orgs.map((r) => <option key={r.user_id} value={r.user_id}>{r.full_name}</option>)}
+          {orgs.map(option)}
         </optgroup>
       )}
     </>
   );
+}
+
+export type RefNote = { label: string; scoring: boolean };
+
+/**
+ * Ai đang bận trong lượt này, tính từ bảng sân: người chấm trận đang ở sân (gán riêng hoặc theo sân) và trọng tài sân.
+ * `exceptCourt`: bỏ qua sân đang thao tác (người của chính sân đó không tính là bận).
+ */
+export function refereeNotes(courts: { court: number; referee: { id: string } | null; current: { referee?: { id: string } | null } | null }[], exceptCourt?: number) {
+  const notes = new Map<string, RefNote>();
+  for (const c of courts) {
+    if (c.court === exceptCourt) continue;
+    if (c.referee && !notes.has(c.referee.id)) notes.set(c.referee.id, { label: `phụ trách sân ${c.court}`, scoring: false });
+  }
+  for (const c of courts) {
+    const scorer = c.current ? (c.current.referee ?? c.referee) : null;
+    if (scorer && c.court !== exceptCourt) notes.set(scorer.id, { label: `đang chấm sân ${c.court}`, scoring: true });
+  }
+  return notes;
 }
 
 /** Nhắc khi giải chưa có trọng tài nào: tài khoản tạo ở trang Tài khoản chưa tự thuộc giải. */

@@ -166,6 +166,7 @@ const schemas = {
   }),
   rallyUndo: z.object({ expectedSeq: z.coerce.number().int().min(1).max(10_000) }),
   referee: z.object({ refereeUserId: z.uuid().nullable() }),
+  courtReferee: z.object({ refereeUserId: z.uuid().nullable(), move: z.boolean().optional() }),
   callMatch: z.object({ court: z.number().int().min(1).max(50), refereeUserId: z.uuid().nullable().optional() }),
   roundRules: z.object({
     // stage 'group' = vòng bảng; 'knockout' + fromEnd (1 = chung kết, 2 = bán kết, 3 = tứ kết…), fromEnd null = mọi vòng loại.

@@ -173,7 +173,10 @@ describe('Điều phối sân (PGlite)', { skip: hasPglite ? false : 'chưa cài
     await rejectsWith(matchSvc.recordScore(pool, REF, m2.id, { action: 'save', version: m2.version, games: [[1, 0]] }), 403);
     await rejectsWith(rallies.addRally(pool, REF, m2.id, { type: 'start', server: 'a1', expectedSeq: 1 }), 403);
 
-    await courts.setCourtReferee(pool, ADMIN, t.id, 3, REF.id);
+    // REF đang phụ trách sân 2: một người chỉ phụ trách một sân → phải chọn "chuyển".
+    await rejectsWith(courts.setCourtReferee(pool, ADMIN, t.id, 3, REF.id), 409, 'REFEREE_BUSY');
+    await courts.setCourtReferee(pool, ADMIN, t.id, 3, REF.id, true);
+    assert.deepEqual((await board()).courts.filter((c) => c.referee?.id === REF.id).map((c) => c.court), [3]);
     await courts.callMatch(pool, ADMIN, m2.id, { court: 3, refereeUserId: REF2.id });
     const loaded = await matchSvc.getMatch(pool, m2.id);
     assert.equal(loaded.referee?.id, REF2.id);
@@ -184,7 +187,7 @@ describe('Điều phối sân (PGlite)', { skip: hasPglite ? false : 'chưa cài
 
     // Trả lại sạch trạng thái cho các test sau.
     await courts.uncallMatch(pool, ADMIN, m2.id);
-    await courts.setCourtReferee(pool, ADMIN, t.id, 3, null);
+    await courts.setCourtReferee(pool, ADMIN, t.id, 2, REF.id, true);
     await matchSvc.assignReferee(pool, ADMIN, m2.id, null);
     const evs = await svc.listEvents(pool, ADMIN, t.id);
     assert.ok(evs.some((e) => e.action === 'assign_referee'));

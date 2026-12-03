@@ -94,7 +94,8 @@ module.exports = function registerMatchesRoutes(api, { pool, id, me, touch }) {
   api.put('/tournaments/:id/courts/:court/referee', auth.requireAuth, async (req, res) => {
     const court = schemas.courtParam.parse(req.params.court);
     touch(res, req.params.id);
-    res.json(await courts.setCourtReferee(pool, me(req), id(req.params.id), court, schemas.referee.parse(req.body).refereeUserId));
+    const body = schemas.courtReferee.parse(req.body);
+    res.json(await courts.setCourtReferee(pool, me(req), id(req.params.id), court, body.refereeUserId, body.move));
   });
   api.post('/matches/:id/call', auth.requireAuth, async (req, res) => {
     const mid = id(req.params.id);
