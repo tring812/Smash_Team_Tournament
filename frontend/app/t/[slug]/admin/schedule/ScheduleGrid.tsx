@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type DragEvent, type FormEvent, type ReactNode } from "react";
-import { CalendarDays, CalendarPlus, Coffee, Hourglass, Pencil, Plus, Search, Trash2, TriangleAlert, Undo2, X } from "lucide-react";
+import { CalendarDays, CalendarPlus, Coffee, Hourglass, ListChecks, Pencil, Plus, Search, Trash2, TriangleAlert, Undo2, X } from "lucide-react";
 import { api, isoToVnLocal, vnLocalToIso } from "../../../../lib/api";
 import { usePoll } from "../../../../lib/usePoll";
 import { useLive } from "../../../../lib/useLive";
@@ -61,6 +61,10 @@ export function ScheduleGrid() {
 
   const [selected, setSelected] = useState<string | null>(null);
   const [focus, setFocus] = useCourtFocus();
+  /** Chọn nhiều trận (gỡ khỏi lịch / rút về hàng chờ cả lô). */
+  const [multi, setMulti] = useState(false);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [bulkAsk, setBulkAsk] = useState<null | "unplace" | "uncall">(null);
   const [picker, setPicker] = useState<{ slot: ScheduleSlot; court: number } | null>(null);
   const [edit, setEdit] = useState<{ slot: ScheduleSlot; form: SlotForm } | null>(null);
   const [adding, setAdding] = useState<null | "slots" | "day">(null);
@@ -103,6 +107,19 @@ export function ScheduleGrid() {
     () => api<Match>(`/matches/${m.id}/placement`, { method: "PUT", body: slot ? { slotId: slot.id, court } : { slotId: null } }),
     slot ? `Đã xếp ${short(m.a)} – ${short(m.b)} vào sân ${court} lúc ${timeOf(slot.startsAt)}` : `Đã gỡ ${short(m.a)} – ${short(m.b)} khỏi lưới`,
   ).then((ok) => { if (ok) { setSelected(null); setPicker(null); } return ok; });
+
+  /** Trận đã gọi mà chưa đánh — rút về hàng chờ được. */
+  const isCalledWaiting = (m: Match) => Boolean(m.calledAt) && m.status !== "live";
+  const togglePick = (id: string) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const pickedMatches = matches.filter((m) => picked.has(m.id));
+  const bulkTargets = (action: "unplace" | "uncall") => pickedMatches.filter(action === "unplace" ? isWaiting : isCalledWaiting);
+  const runBulk = (action: "unplace" | "uncall") => {
+    const list = bulkTargets(action);
+    return act(
+      () => api(`/tournaments/${t.id}/matches/bulk`, { method: "POST", body: { action, matchIds: list.map((m) => m.id) } }),
+      action === "unplace" ? `Đã gỡ ${list.length} trận khỏi lịch` : `Đã rút ${list.length} trận về hàng chờ`,
+    ).then((ok) => { setBulkAsk(null); if (ok) setPicked(new Set()); return ok; });
+  };
 
   const onDrop = (e: DragEvent, slot: ScheduleSlot, court: number) => {
     e.preventDefault();
@@ -154,11 +171,12 @@ export function ScheduleGrid() {
     return (
       <div key={m.id} draggable={waiting}
         onDragStart={(e) => { e.dataTransfer.setData("text/plain", m.id); e.dataTransfer.effectAllowed = "move"; }}
-        className={`rounded-lg border px-2 py-1.5 text-left text-xs ${m.id === selected ? "border-primary ring-2 ring-primary/40" : "border-slate-200"}
+        className={`rounded-lg border px-2 py-1.5 text-left text-xs ${m.id === selected || picked.has(m.id) ? "border-primary ring-2 ring-primary/40" : "border-slate-200"}
           ${isDone(m) ? "bg-slate-50 opacity-60" : m.status === "live" ? "bg-red-50" : m.calledAt ? "bg-amber-50" : "bg-surface"}
           ${dim ? "opacity-35" : ""} ${waiting ? "cursor-grab" : ""}`}>
-        <button type="button" disabled={!waiting} onClick={() => setSelected(m.id === selected ? null : m.id)}
-          aria-pressed={m.id === selected} aria-label={`${waiting ? "Chọn" : "Trận"} ${short(m.a)} – ${short(m.b)}`}
+        <button type="button" disabled={multi ? !(waiting || isCalledWaiting(m)) : !waiting}
+          onClick={() => (multi ? togglePick(m.id) : setSelected(m.id === selected ? null : m.id))}
+          aria-pressed={multi ? picked.has(m.id) : m.id === selected} aria-label={`${waiting || multi ? "Chọn" : "Trận"} ${short(m.a)} – ${short(m.b)}`}
           className="block w-full cursor-pointer text-left disabled:cursor-default">
           <span className="flex items-center gap-1.5">
             <span className="font-mono text-[13px] font-bold text-slate-900">{short(m.a)} – {short(m.b)}</span>
@@ -225,6 +243,9 @@ export function ScheduleGrid() {
             <Button variant="ghost" onClick={() => { setAddForm({ ...addForm, kind: "play", startAt: "" }); setAdding("day"); }}><Plus className="h-4 w-4" aria-hidden />Thêm ngày</Button>
           </div>
           <div className="ml-auto flex flex-wrap gap-2">
+            <Button variant={multi ? "primary" : "ghost"} aria-pressed={multi} onClick={() => { setMulti(!multi); setPicked(new Set()); setSelected(null); }}>
+              <ListChecks className="h-4 w-4" aria-hidden />{multi ? "Xong chọn nhiều" : "Chọn nhiều"}
+            </Button>
             <Button variant="black" onClick={() => setAdding("slots")}><CalendarPlus className="h-4 w-4" aria-hidden />Thêm khung</Button>
           </div>
           <p className="basis-full text-xs text-slate-500">Chọn ngày, kéo trận từ cột Chưa xếp vào ô giờ × sân; bấm giờ ở cột trái để sửa / chèn / xoá khung.</p>
@@ -323,6 +344,39 @@ export function ScheduleGrid() {
             </table>
           </div>
       </Card>
+
+      {multi && (
+        <div role="toolbar" aria-label="Thao tác với trận đã chọn"
+          className="sticky bottom-[calc(env(safe-area-inset-bottom,0px)+4.5rem)] z-30 flex flex-wrap items-center gap-2 rounded-2xl border border-primary/40 bg-surface px-4 py-3 text-sm shadow-lg md:bottom-4">
+          <span className="min-w-0 flex-1 font-semibold">Đã chọn {picked.size} trận{picked.size ? "" : " — bấm vào trận chờ / đã gọi trên lưới"}</span>
+          <Button variant="outline" disabled={busy || !bulkTargets("unplace").length} onClick={() => setBulkAsk("unplace")}>
+            <Undo2 className="h-4 w-4" aria-hidden />Gỡ khỏi lịch ({bulkTargets("unplace").length})
+          </Button>
+          <Button variant="outline" disabled={busy || !bulkTargets("uncall").length} onClick={() => setBulkAsk("uncall")}>
+            Rút về hàng chờ ({bulkTargets("uncall").length})
+          </Button>
+          <Button variant="ghost" disabled={!picked.size} onClick={() => setPicked(new Set())}><X className="h-4 w-4" aria-hidden />Bỏ chọn</Button>
+        </div>
+      )}
+
+      <Modal open={bulkAsk !== null} onClose={() => setBulkAsk(null)} title={bulkAsk === "unplace" ? "Gỡ các trận khỏi lịch?" : "Rút các trận về hàng chờ?"}>
+        {bulkAsk && (
+          <div className="space-y-3 text-sm">
+            <p className="text-slate-600">{bulkAsk === "unplace"
+              ? "Các trận về cột Chưa xếp; trận, kết quả và trọng tài giữ nguyên."
+              : "Các trận rời sân, về hàng chờ ở ô lịch cũ (chỉ trận đã gọi mà chưa có điểm)."} Một trận không làm được thì không trận nào bị đổi.</p>
+            <ul className="max-h-60 space-y-1 overflow-y-auto rounded-lg border border-slate-200 p-2">
+              {bulkTargets(bulkAsk).map((m) => <li key={m.id} className="font-mono text-xs">{short(m.a)} – {short(m.b)} · {m.category.code} · {where(m)}</li>)}
+            </ul>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="ghost" onClick={() => setBulkAsk(null)}>Huỷ</Button>
+              <Button variant="primary" disabled={busy} onClick={() => void runBulk(bulkAsk)}>
+                {bulkAsk === "unplace" ? `Gỡ ${bulkTargets(bulkAsk).length} trận` : `Rút ${bulkTargets(bulkAsk).length} trận`}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       <Modal open={picker !== null} onClose={() => setPicker(null)} title={picker ? `Sân ${picker.court} · ${timeOf(picker.slot.startsAt)}` : ""}>
         {picker && (
