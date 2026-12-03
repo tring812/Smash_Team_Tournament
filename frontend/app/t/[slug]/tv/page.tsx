@@ -166,11 +166,15 @@ export default function TvPage() {
               {!m ? <p className="mt-auto text-2xl text-neutral-400">Sân trống</p> : (
                 <>
                   <p className="text-lg text-neutral-300">{matchTitle(m)}</p>
-                  {(["a", "b"] as const).map((side, i) => (
+                  {(["a", "b"] as const).map((side, i) => {
+                    // Trọng tài báo bên này chưa vào sân → tên nhấp nháy đỏ để VĐV thấy trên màn chiếu.
+                    const absent = called && Boolean(m.noShow) && (m.noShow?.side === side || m.noShow?.side === "both");
+                    return (
                     <div key={side} className="mt-2 flex items-center justify-between gap-4">
-                      <span className={`min-w-0 break-words text-lg sm:text-2xl font-bold leading-tight lg:text-3xl ${m.winner === side ? "text-emerald-400" : ""}`}>
+                      <span className={`min-w-0 break-words text-lg sm:text-2xl font-bold leading-tight lg:text-3xl ${m.winner === side ? "text-emerald-400" : ""} ${absent ? "animate-pulse text-red-400" : ""}`}>
                         <span className="sm:hidden">{shortTeamName(m[side] ?? null, "—")}</span>
                         <span className="hidden sm:inline">{m[side]?.name}</span>
+                        {absent && <span className="block text-sm font-black uppercase tracking-widest">Chưa có mặt — mời ra sân {court}</span>}
                       </span>
                       {!called && (
                         <span className="flex shrink-0 items-baseline gap-3 tabular">
@@ -179,7 +183,8 @@ export default function TvPage() {
                         </span>
                       )}
                     </div>
-                  ))}
+                    );
+                  })}
                 </>
               )}
               {next && (

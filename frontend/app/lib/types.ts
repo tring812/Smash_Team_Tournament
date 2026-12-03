@@ -167,6 +167,8 @@ export interface Match {
   courtReferee?: { id: string; name: string } | null;
   /** BTC chọn "Chưa có trọng tài": không theo trọng tài sân, chỉ BTC nhập điểm. */
   noReferee?: boolean;
+  /** Trọng tài báo VĐV đã được gọi mà chưa vào sân (bên vắng + lúc báo); tự xoá khi trận bắt đầu / rút về / gọi lại. */
+  noShow?: { side: "a" | "b" | "both"; at: string } | null;
   a: Side | null;
   b: Side | null;
   winner: "a" | "b" | null;
@@ -271,7 +273,7 @@ export interface TournamentEvent {
     | "rally_fix_server" | "rally_undo" | "score_confirm" | "start_match" | "score_correct" | "assign_referee"
     | "entries_add" | "entry_remove" | "knockout_create" | "match_reopen" | "staff_upsert" | "staff_remove"
     | "tournament_update" | "tournament_delete" | "tournament_restore" | "group_rename"
-    | "slot_edit" | "match_place";
+    | "slot_edit" | "match_place" | "no_show_report";
   details: Record<string, unknown>;
   created_at: string;
   actor: string;

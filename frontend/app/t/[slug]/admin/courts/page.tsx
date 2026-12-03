@@ -378,6 +378,14 @@ export default function CourtsPage() {
                   <p className="text-xs text-slate-500">{matchTitle(sc.current)}</p>
                   <p className="font-bold text-slate-900">{sc.current.a?.name} <span className="font-normal text-slate-400">vs</span> {sc.current.b?.name}</p>
                   {sc.current.games.length > 0 && <p className="tabular mt-1 text-lg font-bold text-red-700">{scoreLine(sc.current)}</p>}
+                  {sc.current.noShow && sc.current.status !== "live" && (
+                    <div role="status" className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">
+                      <span className="min-w-0 flex-1">Trọng tài báo <strong>{noShowWho(sc.current)}</strong> chưa vào sân (gọi {since(sc.current.courtSince, now)} trước).</span>
+                      <Button variant="outline" className="px-3" disabled={busy} onClick={() => { const m = sc.current!; closeSheet(); void doCall(m, sc.court); }}>
+                        <Megaphone className="h-4 w-4" aria-hidden />Gọi lại
+                      </Button>
+                    </div>
+                  )}
                   <MatchRefSelect m={sc.current} courtRef={sc.referee} staff={staff.data ?? []} saving={savingMatch === sc.current.id} onAssign={assignMatchReferee}
                     notes={refereeNotes(b?.courts ?? [], sc.court)} />
                   <div className="mt-3 flex flex-wrap gap-2">
@@ -529,6 +537,9 @@ function CompactCell({ m, tone, statusLabel, extra = 0 }: { m: Match; tone: Tone
 }
 
 /** Ô hàng "Trên sân": trận đang ở sân hoặc "Trống" + gợi ý trận kế tiếp. */
+/** Bên trọng tài báo chưa vào sân. */
+const noShowWho = (m: Match) => (m.noShow?.side === "both" ? "Cả hai bên" : m.noShow ? shortTeamName(m[m.noShow.side]) : "");
+
 function NowCell({ c, sug, now, onOpen }: { c: CourtRow; sug: Match | undefined; now: number; onOpen: () => void }) {
   const m = c.current;
   const last = m?.games[m.games.length - 1];
@@ -536,10 +547,17 @@ function NowCell({ c, sug, now, onOpen }: { c: CourtRow; sug: Match | undefined;
   const statusLabel = m ? `${m.status === "live" ? `${last ? `${last[0]}-${last[1]}` : "Đang đánh"}` : "Đã gọi"} · ${since(m.courtSince, now)}` : "";
   return (
     <button type="button" onClick={onOpen}
-      aria-label={`Sân ${c.court} hiện tại: ${m ? `${m.category.code} ${pair(m)} (${pairNames(m)}), ${m.status === "live" ? "đang đánh" : "đã gọi"}` : `trống${sug ? `, gợi ý ${pair(sug)} (${pairNames(sug)})` : ""}`}`}
+      aria-label={`Sân ${c.court} hiện tại: ${m ? `${m.category.code} ${pair(m)} (${pairNames(m)}), ${m.status === "live" ? "đang đánh" : "đã gọi"}${m.noShow && m.status !== "live" ? `, trọng tài báo ${noShowWho(m)} chưa vào sân` : ""}` : `trống${sug ? `, gợi ý ${pair(sug)} (${pairNames(sug)})` : ""}`}`}
       className="flex min-h-18 w-full min-w-0 cursor-pointer flex-col justify-start rounded-none! px-4 py-3 text-left transition-colors hover:bg-surface-2/70">
       {m && tone ? (
-        <CompactCell m={m} tone={tone} statusLabel={statusLabel} />
+        <>
+          <CompactCell m={m} tone={tone} statusLabel={statusLabel} />
+          {m.noShow && m.status !== "live" && (
+            <span className="mt-1 inline-flex items-center rounded-full bg-red-600 px-2.5 py-0.5 text-xs font-bold text-white">
+              {noShowWho(m)} chưa vào sân · +{since(m.courtSince, now)}
+            </span>
+          )}
+        </>
       ) : (
         <>
           <span className="tabular flex w-full min-w-0 items-center gap-1.5 truncate text-xs text-slate-500">
