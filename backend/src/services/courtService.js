@@ -6,7 +6,7 @@
  *  - Sân BẬN khi có trận đang đánh (status 'live') hoặc trận đã gọi vào sân mà chưa có điểm
  *    (called_at IS NOT NULL, status 'pending'/'scheduled').
  *  - VĐV BẬN khi đang ở một trận như trên (kể cả nội dung khác) → không gọi trận khác của họ.
- *  - VĐV vừa đánh xong < `rest_minutes` phút (cài đặt giải, mặc định 10) được ưu tiên nghỉ (gợi ý né, BTC vẫn gọi được).
+ *  - VĐV vừa đánh xong (hoặc vừa cầm còi, nếu kiêm trọng tài) < `rest_minutes` phút (cài đặt giải, mặc định 10) được ưu tiên nghỉ (gợi ý né, BTC vẫn gọi được).
  *  - Gợi ý "trận kế tiếp" cho từng sân trống: tham lam, ưu tiên trận lịch dự kiến ở chính sân đó,
  *    rồi trận có giờ dự kiến sớm nhất, rồi theo vòng — giống cách trọng tài bàn chính gọi trận.
  */
@@ -129,7 +129,7 @@ async function courtBoard(db, viewer, tid, opts = {}) {
         FROM (${MATCH_SELECT} WHERE m.tournament_id = $1 AND m.status IN ('pending', 'scheduled', 'live')) sel
         LEFT JOIN entries ea ON ea.id = sel.entry_a_id
         LEFT JOIN entries eb ON eb.id = sel.entry_b_id`, [tid]],
-    [`SELECT m.finished_at, ${PLAYER_COLS} FROM matches m
+    [`SELECT m.finished_at, m.referee_user_id, ${PLAYER_COLS} FROM matches m
         LEFT JOIN entries ea ON ea.id = m.entry_a_id LEFT JOIN entries eb ON eb.id = m.entry_b_id
        WHERE m.tournament_id = $1 AND m.status IN ('finished', 'walkover')
          AND m.finished_at > now() - make_interval(mins => (SELECT rest_minutes FROM tournaments WHERE id = $1))`,
@@ -142,8 +142,12 @@ async function courtBoard(db, viewer, tid, opts = {}) {
   const rows = openRes.rows;
   /** @type {Map<string, Date>} */
   const lastFinished = new Map();
+  /** Người kiêm trọng tài: tài khoản → khoá VĐV. */
+  const athleteKeyOf = new Map(linkRes.rows.map((a) => [a.user_id, { key: `a:${a.id}`, name: a.full_name }]));
   for (const d of doneRes.rows) {
-    for (const p of playersOf(d)) {
+    // Vừa cầm còi xong cũng cần nghỉ trước khi thi đấu (người chấm đã chốt vào trận lúc gọi ra sân).
+    const scorer = athleteKeyOf.get(d.referee_user_id);
+    for (const p of [...playersOf(d), ...(scorer ? [scorer] : [])]) {
       const prev = lastFinished.get(p.key);
       if (!prev || prev < d.finished_at) lastFinished.set(p.key, d.finished_at);
     }
@@ -152,8 +156,6 @@ async function courtBoard(db, viewer, tid, opts = {}) {
 
   /** @type {Map<string, { court: number|null, label: string }>} người chơi → trận đang chiếm */
   const busy = new Map();
-  /** Người kiêm trọng tài: tài khoản → khoá VĐV. */
-  const athleteKeyOf = new Map(linkRes.rows.map((a) => [a.user_id, { key: `a:${a.id}`, name: a.full_name }]));
   /** Người kiêm trọng tài đang THI ĐẤU (trận đang chiếm sân) → BTC biết không giao chấm được. */
   const playing = [];
   const userOfAthlete = new Map(linkRes.rows.map((a) => [`a:${a.id}`, a.user_id]));
