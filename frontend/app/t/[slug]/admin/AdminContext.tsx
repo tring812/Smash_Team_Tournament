@@ -44,6 +44,7 @@ export const ACTION_LABEL: Record<TournamentEvent["action"], string> = {
   staff_upsert: "Thêm / đổi nhân sự", staff_remove: "Gỡ nhân sự",
   tournament_update: "Sửa thông tin giải", tournament_delete: "Xoá giải", tournament_restore: "Khôi phục giải",
   group_rename: "Đổi tên bảng", slot_edit: "Sửa khung giờ", match_place: "Xếp trận vào ô", no_show_report: "Báo VĐV chưa vào sân",
+  sponsor_add: "Thêm nhà tài trợ", sponsor_remove: "Xoá nhà tài trợ", sponsor_reorder: "Xếp nhà tài trợ",
 };
 
 const STAFF_ROLE: Record<string, string> = { organizer: "BTC", referee: "trọng tài" };
@@ -96,6 +97,8 @@ export function describeEvent(ev: TournamentEvent): string {
       const parts = [a.group ? "vòng bảng" : null, ...Object.keys(a.knockout ?? {}).map((k) => (k === "*" ? "mọi vòng loại" : k === "1" ? "chung kết" : k === "2" ? "bán kết" : k === "3" ? "tứ kết" : `vòng 1/${2 ** (Number(k) - 1)}`))].filter(Boolean);
       return `${d.code}: ${parts.length ? `luật riêng cho ${parts.join(", ")}` : "bỏ mọi luật riêng (dùng mặc định)"}`;
     }
+    case "sponsor_add": case "sponsor_remove": return String(d.name ?? "");
+    case "sponsor_reorder": return `${d.count} logo`;
     case "referee_create": return `${d.name} (@${d.username})`;
     case "referee_update": return `${d.name}: ${(d.fields as string[] | undefined)?.map((f) => ({ fullName: "đổi tên", password: "đặt lại mật khẩu", disabled: d.disabled ? "khoá" : "mở khoá" } as Record<string, string>)[f] ?? f).join(", ") ?? ""}`;
     case "referee_remove": return `${d.name}${d.disabled ? " (đã khoá tài khoản)" : ""}${d.unassignedMatches ? ` · bỏ phân công ${d.unassignedMatches} trận` : ""}`;

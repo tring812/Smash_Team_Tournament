@@ -134,6 +134,7 @@ Dành cho TV / máy chiếu tại nhà thi đấu (nền tối, chữ lớn, kh�
 - Mỗi sân một ô: **ĐANG ĐÁNH** (tỉ số game hiện tại cỡ lớn + các game đã xong) · **MỜI RA SÂN** (nhấp nháy, tên 2 đội) · Sân trống.
 - Dải dưới: 8 trận **sắp tới** xếp theo **giờ dự kiến** (sân, nội dung, 2 đội); lệch kế hoạch ≥ 5′ thì hiện giờ kế hoạch gạch ngang + nhãn **"trễ +N′"**. Đồng hồ giờ Việt Nam; cập nhật trực tiếp như trang giải, giờ dự kiến tính lại mỗi 15 giây.
 - Mỗi ô sân có dòng **Kế tiếp** (trận tiếp theo của sân theo lưới, giờ dự kiến); trận đang đánh quá thời lượng khung hiện **"QUÁ GIỜ +N′"**. Cách tính giờ dự kiến: [7.5](#75-xếp-lịch-sân).
+- **Logo nhà tài trợ** giữa đầu màn hình (giữa tên giải và đồng hồ; điện thoại: một hàng dưới tên giải), mỗi logo trên nền sáng; hơn 4 logo thì xoay vòng 4 logo / 8 giây. BTC thêm / xoá / xếp ở *Tổng quan → Nhà tài trợ*; màn hình cập nhật ngay, không cần tải lại.
 
 ### Tab Lịch thi đấu
 Cho biết **trận nào, đánh ở sân nào, lúc mấy giờ, tỉ số bao nhiêu**:
@@ -169,6 +170,7 @@ Cho biết **trận nào, đánh ở sân nào, lúc mấy giờ, tỉ số bao 
 - Đổi **trạng thái giải**: Nháp (chỉ BTC thấy) → Công bố → Đang diễn ra (tự chuyển khi có điểm đầu tiên) → Đã kết thúc (khoá nhập điểm). Chọn *Đã kết thúc* hoặc *Nháp* phải xác nhận trong hộp thoại. Không kết thúc được khi còn trận đang đánh / đã gọi vào sân (`409 MATCHES_IN_PROGRESS`); không về Nháp được khi đã có trận được gọi vào sân hoặc nhập điểm (`409 TOURNAMENT_STARTED`). Đã kết thúc → Đang diễn ra vẫn được (mở lại giải).
 - Danh sách nội dung kèm giai đoạn; 6 thao tác gần nhất trong nhật ký.
 - **Thông tin giải**: sửa tên, đường dẫn (slug — link cũ không mở được nữa), địa điểm, giờ bắt đầu, số sân, phút/trận. Giảm số sân: trận chờ đang xếp ở sân bị bỏ về *Chưa xếp* (thông báo số trận); không giảm được khi sân bị bỏ đang có trận (`409 COURT_BUSY`). Đổi số sân hoặc phút/trận mà còn trận đã xếp lịch chưa đánh → hỏi **"Xếp lại lịch N trận chưa đánh?"** (sang trang Xếp lịch; trận đã gọi / đang đánh giữ nguyên).
+- **Nhà tài trợ**: thêm logo (PNG / JPEG / WebP / SVG — trình duyệt thu nhỏ vừa 320×128 và nén thành WebP dưới 45 KB, máy chủ không nhận tệp) kèm tên, đưa lên / xuống, xoá; tối đa 12 logo / giải (`409 SPONSOR_LIMIT`). Hiện trên [Màn hình chiếu](#màn-hình-chiếu-tslugtv).
 - **Vùng nguy hiểm — Xoá giải** (chỉ quản trị viên hoặc người tạo giải): gõ lại đường dẫn để xác nhận; không xoá được giải **Đang diễn ra**. Xoá **mềm**: giải biến khỏi mọi danh sách, đường dẫn, hàng đợi trọng tài và mọi thao tác ngay; **khôi phục trong 7 ngày** ở trang chủ (mục "Giải đã xoá", chỉ người có quyền xoá thấy). Quá 7 ngày máy chủ **xoá hẳn** dây chuyền: nội dung, đội, VĐV, trận, biên bản, nhật ký, phân công trọng tài.
 
 ### 6.2 Nội dung & VĐV
@@ -452,7 +454,7 @@ Mỗi giải có danh sách **hồ sơ VĐV** riêng. Khi thêm đội (dán, Ex
 
 | Nhật ký | Ghi gì | Tính chất |
 |---|---|---|
-| **Nhật ký thao tác BTC** (`tournament_events`) | Tạo / sửa / xoá nội dung, thêm đội (số lượng, không ghi MSSV / SĐT), xoá đội, bốc thăm, bốc thăm lại, tạo nhánh, truất quyền, huỷ truất quyền, đổi bảng, sửa đội, xếp lịch, mở lại trận, thêm / gỡ nhân sự, sửa / xoá / khôi phục giải — kèm người làm, thời gian, chi tiết | Append-only (trigger chặn sửa/xoá); xoá nội dung **không** xoá nhật ký của nó |
+| **Nhật ký thao tác BTC** (`tournament_events`) | Tạo / sửa / xoá nội dung, thêm đội (số lượng, không ghi MSSV / SĐT), xoá đội, bốc thăm, bốc thăm lại, tạo nhánh, truất quyền, huỷ truất quyền, đổi bảng, sửa đội, xếp lịch, mở lại trận, thêm / gỡ nhân sự, sửa / xoá / khôi phục giải, thêm / xoá / xếp nhà tài trợ — kèm người làm, thời gian, chi tiết | Append-only (trigger chặn sửa/xoá); xoá nội dung **không** xoá nhật ký của nó |
 | **Biên bản** (`match_rallies`) | Mỗi pha cầu, chọn người giao/nhận, sửa người giao, BTC sửa tay tỉ số (`seq` tăng dần, khoá chính `(match_id, seq)`) | Chỉ thêm vào cuối; Hoàn tác xoá sự kiện cuối. Nhật ký BTC chỉ ghi **sửa người giao**, **hoàn tác pha cầu**, **xác nhận kết quả** — không ghi từng điểm |
 | **Nhật ký điểm** (`match_score_events`) | Mỗi lần lưu điểm, xác nhận, bỏ cuộc, đính chính, mở lại, phân công trọng tài | Append-only — dùng giải quyết tranh chấp tỉ số; lý do đính chính nằm ở nhật ký BTC |
 
@@ -506,6 +508,10 @@ Tiền tố `/api`. Request ghi phải có header `X-Requested-With: fetch`. L�
 | POST | `/tournaments/:id/matches/bulk` | BTC | Chọn nhiều trận trên lưới: `{action: 'unplace' \| 'uncall', matchIds}` (≤ 100). Cả lô một giao dịch; một trận vướng → không đổi trận nào, lỗi kèm `matchId` |
 | PUT | `/matches/:id/placement` `{slotId, court}` · `{slotId: null}` | BTC | Đặt trận chờ vào ô / đổi chỗ / gỡ khỏi lưới. `409 PLAYER_TAKEN` · `CELL_TAKEN` · `MATCH_NOT_WAITING` |
 | GET | `/tournaments/:id/events` | BTC | Nhật ký thao tác |
+| GET | `/tournaments/:id/sponsors` | Ai xem được giải | Nhà tài trợ theo thứ tự `[{id, name, logo, position}]`; `logo` là data URL ảnh |
+| POST | `/tournaments/:id/sponsors` `{name, logo}` | BTC | Thêm nhà tài trợ; `logo` là data URL `image/png·jpeg·webp` ≤ 60 000 ký tự; tối đa 12 (`409 SPONSOR_LIMIT`) |
+| PUT | `/tournaments/:id/sponsors/order` `{ids}` | BTC | Xếp lại thứ tự; `ids` phải đúng danh sách hiện có (`422 SPONSOR_ORDER_MISMATCH`) |
+| DELETE | `/sponsors/:id` | BTC của giải đó | Xoá nhà tài trợ |
 | GET · PUT · DELETE | `/tournaments/:id/staff[/:userId]` | BTC | BTC & trọng tài |
 | GET · POST | `/tournaments/:id/referees` `{username, fullName, password}` | BTC | Danh sách trọng tài kèm tài khoản (`can_manage`) · tạo tài khoản trọng tài + thêm vào giải |
 | PATCH · DELETE | `/tournaments/:id/referees/:userId` `{fullName?, password?, disabled?}` | BTC | Đổi tên / đặt lại mật khẩu / khoá – mở khoá · gỡ khỏi giải (khoá tài khoản nếu không còn làm giải nào) |

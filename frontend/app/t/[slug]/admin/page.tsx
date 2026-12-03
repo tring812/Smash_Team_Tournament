@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowRight, ArrowUpRight, CalendarClock, CheckCircle2, ChevronDown, Flag, Layers, MonitorPlay, Radio, Settings2, ShieldAlert, Users } from "lucide-react";
+import { ArrowRight, ArrowUpRight, CalendarClock, CheckCircle2, ChevronDown, Flag, HeartHandshake, Layers, MonitorPlay, Radio, Settings2, ShieldAlert, Users } from "lucide-react";
 import { api, fmtTime } from "../../../lib/api";
 import { adminOverview, remainingByCategory } from "../../../lib/adminOverview";
 import { usePoll } from "../../../lib/usePoll";
@@ -14,6 +14,7 @@ import { Button, Card, CardSkeleton, EmptyState, Modal, Notice, Select } from ".
 import { StatusBadge, matchTitle } from "../../../components/MatchViews";
 import { ACTION_LABEL, STAGE_LABEL, describeEvent, useAdmin } from "./AdminContext";
 import { DangerZone, TournamentInfoCard } from "./TournamentSettings";
+import { SponsorsCard } from "./SponsorsCard";
 
 export default function AdminOverview() {
   const { slug } = useParams<{ slug: string }>();
@@ -121,6 +122,10 @@ export default function AdminOverview() {
         <details className="group rounded-xl border border-slate-200 bg-surface">
           <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 p-4 sm:px-5"><Settings2 className="h-5 w-5 shrink-0 text-slate-500" aria-hidden /><span className="min-w-0 flex-1"><span className="block text-sm font-bold text-slate-900">Thông tin & cấu hình giải</span><span className="mt-1 block text-xs text-slate-500">Tên giải, địa điểm, giờ bắt đầu, số sân và thời lượng trận</span></span><ChevronDown className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-open:rotate-180" aria-hidden /></summary>
           <div className="border-t border-slate-200 p-3 sm:p-5"><TournamentInfoCard key={`${t.id}-${t.slug}-${t.starts_at}-${t.courts}-${t.slot_minutes}-${t.rest_minutes}-${t.name}-${t.venue}`} matches={matchList ?? null} /></div>
+        </details>
+        <details className="group rounded-xl border border-slate-200 bg-surface">
+          <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 p-4 sm:px-5"><HeartHandshake className="h-5 w-5 shrink-0 text-slate-500" aria-hidden /><span className="min-w-0 flex-1"><span className="block text-sm font-bold text-slate-900">Nhà tài trợ</span><span className="mt-1 block text-xs text-slate-500">Logo hiện giữa đầu Màn hình TV</span></span><ChevronDown className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-open:rotate-180" aria-hidden /></summary>
+          <div className="border-t border-slate-200 p-3 sm:p-5"><SponsorsCard /></div>
         </details>
         {t.canDelete && <details className="group rounded-xl border border-red-200 bg-surface"><summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 sm:px-5"><ShieldAlert className="h-5 w-5 shrink-0 text-red-700" aria-hidden /><span className="flex-1 text-sm font-bold text-red-700">Thao tác nhạy cảm</span><ChevronDown className="h-4 w-4 text-red-700 transition-transform group-open:rotate-180" aria-hidden /></summary><div className="border-t border-red-100 p-3 sm:p-5"><DangerZone /></div></details>}
       </section>

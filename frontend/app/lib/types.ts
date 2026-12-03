@@ -266,6 +266,14 @@ export type AthleteDisqualification = { reason: string } & (
   { scope: "category"; categoryId: string } | { scope: "tournament" }
 );
 
+/** Nhà tài trợ của giải; `logo` là data URL ảnh (PNG / JPEG / WebP) đã thu nhỏ. */
+export interface Sponsor {
+  id: string;
+  name: string;
+  logo: string;
+  position: number;
+}
+
 export interface TournamentEvent {
   id: string;
   action: "draw" | "redraw" | "disqualify" | "reinstate" | "swap" | "edit_entry" | "schedule"
@@ -275,7 +283,8 @@ export interface TournamentEvent {
     | "rally_fix_server" | "rally_undo" | "score_confirm" | "start_match" | "score_correct" | "assign_referee"
     | "entries_add" | "entry_remove" | "knockout_create" | "match_reopen" | "staff_upsert" | "staff_remove"
     | "tournament_update" | "tournament_delete" | "tournament_restore" | "group_rename"
-    | "slot_edit" | "match_place" | "no_show_report";
+    | "slot_edit" | "match_place" | "no_show_report"
+    | "sponsor_add" | "sponsor_remove" | "sponsor_reorder";
   details: Record<string, unknown>;
   created_at: string;
   actor: string;
