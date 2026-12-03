@@ -368,7 +368,7 @@ Thua một trận vòng bảng không loại đội khỏi các trận còn lạ
 
 ### 7.6 Tính điểm
 - Luật gồm: điểm thắng game (21 / 15 / 11 hoặc tuỳ chỉnh 5–50), trần (30 / 21 / 15, tuỳ chỉnh tới 60; thắng cách 2 điểm cho tới trần), số game: 1 game, thắng 2/3 hoặc thắng 3/5.
-- **Luật mặc định** đặt khi tạo / sửa nội dung. **Luật theo vòng** (thẻ *Luật điểm theo vòng* ở Quản trị › Nội dung & VĐV) ghi đè cho từng giai đoạn/vòng, ví dụ vòng bảng 11 điểm 1 game cho nhanh, loại trực tiếp 15 điểm, hoặc bật **Tuỳ chỉnh từng vòng** (chỉ hiện các vòng Tứ kết, Bán kết, Tranh hạng Ba–Tư, Chung kết khi chọn chế độ này để tránh chồng chéo với dòng chung):
+- **Luật mặc định** đặt khi tạo / sửa nội dung. **Luật theo vòng** (thẻ *Luật điểm theo vòng* ở Quản trị › Nội dung & VĐV) ghi đè cho từng giai đoạn/vòng, ví dụ vòng bảng 11 điểm 1 game cho nhanh, loại trực tiếp 15 điểm, hoặc bật **Tuỳ chỉnh từng vòng** (chỉ hiện các vòng sẽ đánh — tính từ số bảng × số đội đi tiếp khi chưa có nhánh, vd 8 bảng × 2 đội → từ Vòng 1/8, 16 bảng × 2 đội → từ Vòng 1/16 — cùng Tranh hạng Ba–Tư nếu bật; ẩn dòng chung để tránh chồng chéo):
 
 | Hàng | Áp cho | Bỏ trống thì dùng |
 |---|---|---|

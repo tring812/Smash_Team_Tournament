@@ -16,6 +16,8 @@ interface Draft { mode: Mode; points: number; cap: number; games: number }
 const PRESET: Record<Exclude<Mode, "default" | "custom">, [number, number]> = {
   25: [25, 31], 21: [21, 30], 15: [15, 21], "15_cap": [15, 15], 11: [11, 15],
 };
+/** Vòng sớm nhất có thể đặt luật riêng: 6 = Vòng 1/32 (64 đội), khớp MAX_FROM_END ở máy chủ. */
+const MAX_FROM_END = 6;
 const fromEndLabel = (n: number) => (n === 1 ? "Chung kết" : n === 2 ? "Bán kết" : n === 3 ? "Tứ kết" : `Vòng 1/${2 ** (n - 1)}`);
 const fromEndOf = (m: Match, rounds: number) => (m.isThirdPlace ? "third" : String(rounds - m.round + 1));
 export const rulesText = (r: ScoringRules) => `${r.pointsToWin} điểm${r.maxPoints > r.pointsToWin ? `, trần ${r.maxPoints}` : " (tối đa)"} · ${r.gamesToWin === 1 ? "1 game" : `thắng ${r.gamesToWin}/${r.gamesToWin * 2 - 1} game`}`;
@@ -49,14 +51,26 @@ export function RoundRulesCard({ cat, matches }: { cat: Category; matches: Match
   );
   const [perRound, setPerRound] = useState<boolean>(hasSavedPerRound);
 
+  // Chưa có nhánh: chỉ hiện các vòng sẽ đánh theo số đội vào nhánh (8 bảng × 2 = 16 đội → từ Vòng 1/8; 16 bảng × 2 = 32 đội → từ Vòng 1/16).
+  const groupCount = useMemo(() => {
+    const names = new Set(matches.filter((m) => m.stage === "group" && m.groupName).map((m) => m.groupName));
+    return names.size || cat.group_count;
+  }, [matches, cat.group_count]);
+  const plannedTeams = cat.format === "knockout"
+    ? cat.entry_count
+    : Math.max(groupCount * cat.advance_per_group, cat.third_place && groupCount > 1 ? 4 : 0);
+  const plannedRounds = plannedTeams >= 2 ? Math.min(MAX_FROM_END, Math.ceil(Math.log2(plannedTeams))) : 0;
+
   // Danh sách các vòng loại trực tiếp cụ thể (khi bật Tuỳ chỉnh từng vòng).
   const koRoundRows: Row[] = useMemo(() => {
-    const ends = koRounds ? Array.from({ length: koRounds }, (_, i) => koRounds - i) : [3, 2, 1];
+    const deepest = koRounds || (plannedRounds || 3);
+    const ends = Array.from({ length: deepest }, (_, i) => deepest - i);
     const list: Row[] = [];
     for (const n of ends) {
       list.push({
         scope: `ko:${n}`, label: fromEndLabel(n),
-        hint: koRounds ? `${ko.filter((m) => !m.isThirdPlace && fromEndOf(m, koRounds) === String(n)).length} trận` : "Áp dụng khi tạo nhánh",
+        hint: koRounds ? `${ko.filter((m) => !m.isThirdPlace && fromEndOf(m, koRounds) === String(n)).length} trận`
+          : n <= plannedRounds ? `Dự kiến ${2 ** (n - 1)} trận · áp dụng khi tạo nhánh` : "Áp dụng khi tạo nhánh",
       });
       if (n === 2 && cat.third_place) {
         list.push({
@@ -66,7 +80,7 @@ export function RoundRulesCard({ cat, matches }: { cat: Category; matches: Match
       }
     }
     return list;
-  }, [koRounds, ko, cat.third_place]);
+  }, [koRounds, ko, cat.third_place, plannedRounds]);
 
   const rows: Row[] = useMemo(() => {
     const list: Row[] = [];
@@ -185,8 +199,9 @@ export function RoundRulesCard({ cat, matches }: { cat: Category; matches: Match
           <p className="font-semibold text-slate-800">Vòng loại trực tiếp</p>
           <p className="text-xs text-slate-500">
             {perRound
-              ? "Đang tuỳ chỉnh riêng cho từng vòng (Tứ kết, Bán kết, Chung kết…)."
+              ? "Đang tuỳ chỉnh riêng cho từng vòng."
               : "Đang áp dụng một luật chung cho mọi vòng loại trực tiếp."}
+            {!koRounds && plannedRounds > 0 && <> Dự kiến {plannedTeams} đội vào nhánh → bắt đầu từ <strong className="text-slate-700">{fromEndLabel(plannedRounds)}</strong>.</>}
           </p>
         </div>
         <label className={`flex items-center gap-2 text-xs font-semibold sm:text-sm ${toggleDisabled ? "cursor-not-allowed text-slate-400" : "cursor-pointer text-slate-700"}`}
