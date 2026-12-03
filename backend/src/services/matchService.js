@@ -340,10 +340,10 @@ async function correctResult(pool, viewer, matchId, input) {
 }
 
 /**
- * BTC mở lại trận đã kết thúc để sửa tỉ số — chỉ khi trận kế tiếp chưa bắt đầu.
- * @param {Pool} pool @param {Viewer} viewer @param {string} matchId
+ * BTC mở lại trận đã kết thúc (vd trọng tài bấm nhầm "Kết thúc" / W.O.) để đánh tiếp — chỉ khi trận kế tiếp chưa bắt đầu.
+ * @param {Pool} pool @param {Viewer} viewer @param {string} matchId @param {{ reason?: string }} [input]
  */
-async function reopenMatch(pool, viewer, matchId) {
+async function reopenMatch(pool, viewer, matchId, input = {}) {
   return withTx(pool, async (c) => {
     const m = (await c.query('SELECT * FROM matches WHERE id = $1 FOR UPDATE', [matchId])).rows[0];
     if (!m) throw notFound('Không tìm thấy trận');
@@ -384,6 +384,7 @@ async function reopenMatch(pool, viewer, matchId) {
     );
     await logEvent(c, m.tournament_id, m.category_id, viewer.id, 'match_reopen', {
       matchId, before: { status: m.status, games: m.games, winner: m.winner_entry_id === m.entry_a_id ? 'a' : 'b' },
+      ...(input.reason ? { reason: input.reason } : {}),
     });
     return rows[0];
   });

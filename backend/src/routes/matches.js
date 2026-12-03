@@ -69,7 +69,7 @@ module.exports = function registerMatchesRoutes(api, { pool, id, me, touch }) {
   });
   api.post('/matches/:id/reopen', auth.requireAuth, async (req, res) => {
     const mid = id(req.params.id);
-    await matchSvc.reopenMatch(pool, me(req), mid);
+    await matchSvc.reopenMatch(pool, me(req), mid, schemas.reopenMatch.parse(req.body ?? {}));
     const m = await matchSvc.getMatch(pool, mid);
     touch(res, m.tournamentId);
     res.json(m);
