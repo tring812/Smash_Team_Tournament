@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRightLeft, CalendarClock, Clock, Coffee, FileText, Megaphone, PenLine, Pencil, Search, Sparkles, Undo2, UserCheck } from "lucide-react";
-import { api, fmtTime, isoToVnLocal } from "../../../../lib/api";
+import { api, ApiError, fmtTime, isoToVnLocal } from "../../../../lib/api";
 import { usePoll } from "../../../../lib/usePoll";
 import { useLive } from "../../../../lib/useLive";
 import { useMatchPatches } from "../../../../lib/useMatchPatches";
@@ -15,7 +15,7 @@ import { matchTitle } from "../../../../components/MatchViews";
 import { useAdmin } from "../AdminContext";
 import { CorrectResultModal } from "../CorrectResultModal";
 import { MoveMatchModal } from "../MoveMatchModal";
-import { NoRefereeHint, RefereeOptions } from "../RefereeOptions";
+import { NoRefereeHint, RefereeOptions, refereeNotes, type RefNote } from "../RefereeOptions";
 
 type QueueItem = CourtBoard["queue"][number];
 type CourtRow = CourtBoard["courts"][number];
@@ -114,14 +114,21 @@ export default function CourtsPage() {
   /** Trọng tài sân / trận: đổi ngay trên bảng, chỉ khoá ô đó; lỗi → báo và tải lại bảng sân. */
   const [savingCourt, setSavingCourt] = useState<number | null>(null);
   const [savingMatch, setSavingMatch] = useState<string | null>(null);
-  async function setCourtReferee(court: number, refereeUserId: string) {
+  /** Người được chọn đang phụ trách sân khác → hỏi có chuyển sang sân này không (mỗi trọng tài một sân). */
+  const [moveRef, setMoveRef] = useState<{ court: number; refereeUserId: string; name: string; from: number } | null>(null);
+  async function setCourtReferee(court: number, refereeUserId: string, move = false) {
     const who = (staff.data ?? []).find((s) => s.user_id === refereeUserId);
     board.mutate((bd) => ({ ...bd, courts: bd.courts.map((c) => (c.court === court ? { ...c, referee: who ? { id: who.user_id, name: who.full_name } : null } : c)) }));
     setSavingCourt(court);
     try {
-      await api(`/tournaments/${t.id}/courts/${court}/referee`, { method: "PUT", body: { refereeUserId: refereeUserId || null } });
+      await api(`/tournaments/${t.id}/courts/${court}/referee`, { method: "PUT", body: { refereeUserId: refereeUserId || null, ...(move ? { move } : {}) } });
+      if (move) void board.refresh();
     } catch (e) {
-      setError(`Giao trọng tài sân ${court} thất bại: ${(e as Error).message}`);
+      if (e instanceof ApiError && e.code === "REFEREE_BUSY" && typeof e.body.fromCourt === "number") {
+        setMoveRef({ court, refereeUserId, name: who?.full_name ?? "Trọng tài", from: e.body.fromCourt });
+      } else {
+        setError(`Giao trọng tài sân ${court} thất bại: ${(e as Error).message}`);
+      }
       void board.refresh();
     } finally {
       setSavingCourt(null);
@@ -350,7 +357,7 @@ export default function CourtsPage() {
                     onChange={(e) => void setCourtReferee(sc.court, e.target.value)}
                     className={`${textInputClass} min-h-10 cursor-pointer py-1.5 text-xs sm:text-xs`}>
                     <option value="">— Chưa có trọng tài sân —</option>
-                    <RefereeOptions staff={staff.data ?? []} />
+                    <RefereeOptions staff={staff.data ?? []} notes={refereeNotes(b?.courts ?? [], sc.court)} />
                   </select>
                 </label>
               </div>
@@ -359,7 +366,8 @@ export default function CourtsPage() {
                   <p className="text-xs text-slate-500">{matchTitle(sc.current)}</p>
                   <p className="font-bold text-slate-900">{sc.current.a?.name} <span className="font-normal text-slate-400">vs</span> {sc.current.b?.name}</p>
                   {sc.current.games.length > 0 && <p className="tabular mt-1 text-lg font-bold text-red-700">{scoreLine(sc.current)}</p>}
-                  <MatchRefSelect m={sc.current} courtRef={sc.referee} staff={staff.data ?? []} saving={savingMatch === sc.current.id} onAssign={assignMatchReferee} />
+                  <MatchRefSelect m={sc.current} courtRef={sc.referee} staff={staff.data ?? []} saving={savingMatch === sc.current.id} onAssign={assignMatchReferee}
+                    notes={refereeNotes(b?.courts ?? [], sc.court)} />
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Link href={`/ref/${sc.current.id}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-black px-4 text-sm font-bold text-white hover:bg-black/85">
                       <PenLine className="h-4 w-4" aria-hidden />Bàn điểm
@@ -424,6 +432,23 @@ export default function CourtsPage() {
 
       {correcting && <CorrectResultModal key={correcting.id} match={correcting} onClose={() => setCorrecting(null)}
         onDone={() => { void board.refresh(); void matchesPoll.refresh(); }} />}
+
+      <Modal open={Boolean(moveRef)} onClose={() => setMoveRef(null)} title="Trọng tài đang phụ trách sân khác">
+        {moveRef && (
+          <div className="space-y-4">
+            <p className="text-sm text-slate-700">
+              <strong>{moveRef.name}</strong> đang phụ trách sân {moveRef.from}. Mỗi trọng tài chỉ phụ trách một sân — chuyển sang sân {moveRef.court}?
+              Trận đang đánh ở sân {moveRef.from} vẫn do người đó chấm tới hết trận.
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setMoveRef(null)}>Huỷ</Button>
+              <Button variant="primary" disabled={savingCourt !== null} onClick={() => { const m = moveRef; setMoveRef(null); void setCourtReferee(m.court, m.refereeUserId, true); }}>
+                Chuyển sang sân {moveRef.court}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       <Modal open={Boolean(early)} onClose={() => setEarly(null)} title="Giải chưa khai mạc">
         {early && (
@@ -526,9 +551,10 @@ function NowCell({ c, sug, now, onOpen }: { c: CourtRow; sug: Match | undefined;
 }
 
 /** Ô chọn trọng tài trận (trống = theo trọng tài sân). */
-function MatchRefSelect({ m, courtRef, staff, saving, onAssign }: {
+function MatchRefSelect({ m, courtRef, staff, saving, onAssign, notes }: {
   m: Match; courtRef: { id: string; name: string } | null | undefined; staff: Staff[]; saving: boolean;
   onAssign: (m: Match, refereeUserId: string) => Promise<void>;
+  notes?: ReadonlyMap<string, RefNote>;
 }) {
   return (
     <label className="mt-2 flex items-center gap-2 text-xs font-semibold text-slate-600">
@@ -538,7 +564,7 @@ function MatchRefSelect({ m, courtRef, staff, saving, onAssign }: {
         onChange={(e) => void onAssign(m, e.target.value)}
         className={`${textInputClass} min-h-10 cursor-pointer py-1.5 text-xs sm:text-xs`}>
         <option value="">{courtRef ? `— Theo TT sân (${courtRef.name}) —` : "— Chưa chọn TT (chỉ BTC) —"}</option>
-        <RefereeOptions staff={staff} />
+        <RefereeOptions staff={staff} notes={notes} disableBusy />
       </select>
     </label>
   );

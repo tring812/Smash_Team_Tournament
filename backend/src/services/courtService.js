@@ -40,6 +40,48 @@ function playersOf(r) {
 
 const isOccupying = (r) => r.status === 'live' || (r.called_at && ['pending', 'scheduled'].includes(r.status));
 
+/** Trọng tài hiệu lực của trận (SQL, alias m): gán riêng, không thì trọng tài sân. */
+const EFFECTIVE_REF = `COALESCE(m.referee_user_id,
+  (SELECT cr.user_id FROM court_referees cr WHERE cr.tournament_id = m.tournament_id AND cr.court = m.court))`;
+
+/** @param {Queryable} c @param {string} tid @param {number|null} court @returns {Promise<string|null>} */
+async function courtRefereeOf(c, tid, court) {
+  if (court === null || court === undefined) return null;
+  return (await c.query('SELECT user_id FROM court_referees WHERE tournament_id = $1 AND court = $2', [tid, court])).rows[0]?.user_id ?? null;
+}
+
+/**
+ * Mỗi lượt một trọng tài chỉ cầm một sân: `userId` có đang là trọng tài hiệu lực của trận KHÁC cùng lượt với trận `m` không.
+ *  - `live`: trận m đang / sắp ở sân → so với các trận đang chiếm sân (`REFEREE_BUSY`).
+ *  - không `live`: so với các trận có khung giờ giao với (`at`, thời lượng của m) ở sân khác (`REFEREE_TAKEN`).
+ * @param {Queryable} c @param {any} m @param {string|null} userId
+ * @param {{ live: boolean, at?: string|Date|null, court?: number|null }} opts
+ * @returns {Promise<{ code: 'REFEREE_BUSY'|'REFEREE_TAKEN', message: string } | null>}
+ */
+async function findRefereeClash(c, m, userId, opts) {
+  if (!userId) return null;
+  if (opts.live) {
+    const r = (await c.query(
+      `SELECT m.court FROM matches m WHERE m.tournament_id = $1 AND m.id <> $2 AND ${OCCUPYING} AND ${EFFECTIVE_REF} = $3 LIMIT 1`,
+      [m.tournament_id, m.id, userId],
+    )).rows[0];
+    return r ? { code: 'REFEREE_BUSY', message: `Trọng tài này đang chấm trận ở sân ${r.court ?? '?'} — mỗi lượt một trọng tài chỉ cầm một sân` } : null;
+  }
+  const at = opts.at === undefined ? m.scheduled_at : opts.at;
+  if (!at) return null;
+  const court = opts.court === undefined ? m.court : opts.court;
+  const r = (await c.query(
+    `SELECT m.court FROM matches m JOIN tournaments t ON t.id = m.tournament_id
+      WHERE m.tournament_id = $1 AND m.id <> $2 AND m.status IN ('pending', 'scheduled', 'live')
+        AND m.scheduled_at IS NOT NULL AND m.court IS DISTINCT FROM $4::int
+        AND m.scheduled_at < $3::timestamptz + make_interval(mins => COALESCE($5::int, t.slot_minutes))
+        AND m.scheduled_at + make_interval(mins => COALESCE(m.slot_minutes, t.slot_minutes)) > $3::timestamptz
+        AND ${EFFECTIVE_REF} = $6 LIMIT 1`,
+    [m.tournament_id, m.id, new Date(at).toISOString(), court, m.slot_minutes ?? null, userId],
+  )).rows[0];
+  return r ? { code: 'REFEREE_TAKEN', message: `Trọng tài của trận đã được phân công ở sân ${r.court ?? '?'} cùng khung giờ — mỗi lượt một trọng tài chỉ cầm một sân` } : null;
+}
+
 /**
  * Bảng điều phối: từng sân (trọng tài, trận đang chiếm sân, gợi ý trận kế tiếp) + hàng chờ.
  * @param {Queryable} db @param {Viewer} viewer @param {string} tid
@@ -203,8 +245,11 @@ async function callMatch(pool, viewer, matchId, input) {
     await assertCourtFree(c, m.tournament_id, input.court, m.id);
     await assertPlayersFree(c, m);
     const changeRef = input.refereeUserId !== undefined;
-    const refId = changeRef ? input.refereeUserId : m.referee_user_id;
+    // Ra sân thì chốt trọng tài hiệu lực vào trận: đổi trọng tài sân / chuyển sân sau đó không đổi người chấm giữa trận.
+    const refId = (changeRef ? input.refereeUserId : m.referee_user_id) ?? await courtRefereeOf(c, m.tournament_id, input.court);
     const refName = changeRef && refId ? await requireStaffName(c, m.tournament_id, refId) : null;
+    const refClash = await findRefereeClash(c, m, refId, { live: true });
+    if (refClash) throw conflict(refClash.code, refClash.message);
     const now = input.now ?? new Date();
     const { rows } = await c.query(
       `UPDATE matches SET planned_court = CASE WHEN called_at IS NULL THEN court ELSE planned_court END,
@@ -216,7 +261,7 @@ async function callMatch(pool, viewer, matchId, input) {
       matchId: m.id, court: input.court, fromCourt: m.court, plannedAt: m.scheduled_at,
       ...(changeRef ? { referee: refName } : {}),
     });
-    if (changeRef && refId !== m.referee_user_id) {
+    if (changeRef && input.refereeUserId !== m.referee_user_id) {
       await c.query(
         `INSERT INTO match_score_events (match_id, actor_user_id, action, games) VALUES ($1, $2, 'assign_referee', $3::jsonb)`,
         [m.id, viewer.id, JSON.stringify(m.games)],
@@ -240,9 +285,13 @@ async function uncallMatch(pool, viewer, matchId) {
     }
     // Trả về đúng giờ (không đổi) và SÂN DỰ KIẾN ban đầu → trận về lại vị trí cũ trong hàng chờ.
     await c.query(
-      `UPDATE matches SET called_at = NULL, court = planned_court, planned_court = NULL, version = version + 1, updated_at = now()
+      `UPDATE matches SET called_at = NULL, court = planned_court, planned_court = NULL,
+              referee_user_id = CASE WHEN referee_user_id = $2 THEN NULL ELSE referee_user_id END,
+              version = version + 1, updated_at = now()
         WHERE id = $1`,
-      [m.id],
+      // shortcut: chỉ nhận ra người được chốt theo sân khi trọng tài sân chưa đổi; đổi rồi thì trận giữ người đó (vẫn có người chấm).
+      // Cần chính xác hơn thì lưu cờ "chốt tự động" (cột mới).
+      [m.id, await courtRefereeOf(c, m.tournament_id, m.court)],
     );
     await logEvent(c, m.tournament_id, m.category_id, viewer.id, 'uncall_match', { matchId: m.id, court: m.court, toCourt: m.planned_court });
     return { id: m.id };
@@ -253,7 +302,7 @@ async function uncallMatch(pool, viewer, matchId) {
  * Kiểm tra trận chờ tại `(court, at)` có trùng sân hoặc VĐV với trận nào đang mở cùng khung giờ không
  * (tính theo `slot_minutes` thực tế từng trận, mặc định `t_slot_minutes`).
  * @param {Queryable} c @param {any} m @param {number|null} court @param {string|Date} at
- * @returns {Promise<{ code: 'COURT_TAKEN'|'PLAYER_TAKEN', message: string } | null>}
+ * @returns {Promise<{ code: 'COURT_TAKEN'|'PLAYER_TAKEN'|'REFEREE_TAKEN', message: string } | null>}
  */
 async function findScheduleConflict(c, m, court, at) {
   const atMs = new Date(at).getTime();
@@ -282,7 +331,7 @@ async function findScheduleConflict(c, m, court, at) {
       return { code: 'PLAYER_TAKEN', message: `${clash.name} đã có trận khác trong khung giờ này (sân ${r.court ?? '?'})` };
     }
   }
-  return null;
+  return findRefereeClash(c, m, m.referee_user_id ?? await courtRefereeOf(c, m.tournament_id, court), { live: false, at, court });
 }
 
 /**
@@ -378,16 +427,25 @@ async function moveMatch(pool, viewer, matchId, input) {
 }
 
 /**
- * Gán / bỏ trọng tài phụ trách một sân.
+ * Gán / bỏ trọng tài phụ trách một sân. Một người chỉ phụ trách một sân: đang ở sân khác thì `409 REFEREE_BUSY`,
+ * trừ khi `move` = chuyển người đó từ sân cũ sang (trận đang đánh ở sân cũ giữ người chấm đã chốt).
  * @param {Pool} pool @param {Viewer} viewer @param {string} tid @param {number} court @param {string|null} userId
+ * @param {boolean} [move]
  */
-async function setCourtReferee(pool, viewer, tid, court, userId) {
+async function setCourtReferee(pool, viewer, tid, court, userId, move = false) {
   return withTx(pool, async (c) => {
     await requireOrganizer(c, tid, viewer);
     const t = (await c.query('SELECT courts FROM tournaments WHERE id = $1', [tid])).rows[0];
     if (!t) throw notFound('Không tìm thấy giải');
     checkCourt(court, t.courts);
     const name = userId ? await requireStaffName(c, tid, userId) : null;
+    const from = userId
+      ? (await c.query('SELECT court FROM court_referees WHERE tournament_id = $1 AND user_id = $2 AND court <> $3', [tid, userId, court])).rows[0]?.court ?? null
+      : null;
+    if (from !== null && !move) {
+      throw conflict('REFEREE_BUSY', `${name} đang phụ trách sân ${from} — mỗi trọng tài chỉ phụ trách một sân`, { fromCourt: from });
+    }
+    if (from !== null) await c.query('DELETE FROM court_referees WHERE tournament_id = $1 AND court = $2', [tid, from]);
     if (userId) {
       await c.query(
         `INSERT INTO court_referees (tournament_id, court, user_id) VALUES ($1, $2, $3)
@@ -397,12 +455,12 @@ async function setCourtReferee(pool, viewer, tid, court, userId) {
     } else {
       await c.query('DELETE FROM court_referees WHERE tournament_id = $1 AND court = $2', [tid, court]);
     }
-    await logEvent(c, tid, null, viewer.id, 'court_referee', { court, referee: name });
+    await logEvent(c, tid, null, viewer.id, 'court_referee', { court, referee: name, ...(from !== null ? { fromCourt: from } : {}) });
     return { court, referee: userId ? { id: userId, name } : null };
   });
 }
 
 module.exports = {
-  REST_MINUTES, courtBoard, callMatch, uncallMatch, moveMatch, setCourtReferee,
+  REST_MINUTES, courtBoard, callMatch, uncallMatch, moveMatch, setCourtReferee, findRefereeClash,
   lockMatch, checkCourt, assertCourtFree, assertPlayersFree, findScheduleConflict, assertBracketOrder,
 };
