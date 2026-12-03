@@ -18,6 +18,8 @@ const STARTED_SQL = `(status IN ('live', 'finished', 'walkover') OR games <> '[]
 
 /** Trận đã gọi vào sân nhưng chưa có điểm ("Mời ra sân") — chưa "bắt đầu" nhưng đang chiếm sân / VĐV. */
 const CALLED_SQL = `(called_at IS NOT NULL AND status IN ('pending', 'scheduled'))`;
+/** Xoá cờ "VĐV chưa vào sân" (SET …) khi trận bắt đầu / có điểm / có kết quả / bị rút về / được gọi lại. */
+const CLEAR_NO_SHOW = 'no_show_side = NULL, no_show_reported_at = NULL';
 
 /** Đội (e) thuộc nội dung (c) vẫn còn trong phạm vi thi đấu. */
 const DISQUALIFIABLE_ENTRY_SQL = `(e.disqualified_at IS NULL AND (
@@ -135,6 +137,7 @@ const matchSelectFrom = (source) => `
          m.stage, g.name AS group_name, m.round, m.position, m.is_third_place, m.status, m.games, m.court, m.scheduled_at, m.called_at,
          m.slot_id, m.planned_court, m.slot_minutes,
          m.version, m.updated_at, m.referee_user_id, ru.full_name AS referee_name, m.no_referee,
+         m.no_show_side, m.no_show_reported_at,
          cr.user_id AS court_referee_id, cru.full_name AS court_referee_name,
          m.entry_a_id, m.entry_b_id, m.winner_entry_id,
          ga.name AS a_group, gma.position AS a_pos, gb.name AS b_group, gmb.position AS b_pos,
@@ -192,6 +195,8 @@ function presentMatch(r) {
     courtReferee: r.court_referee_id ? { id: r.court_referee_id, name: r.court_referee_name } : null,
     // BTC chọn "Chưa có trọng tài": không theo trọng tài sân, chỉ BTC nhập điểm.
     noReferee: Boolean(r.no_referee),
+    // Trọng tài báo VĐV đã được gọi mà chưa vào sân: bên vắng + lúc báo.
+    noShow: r.no_show_side ? { side: r.no_show_side, at: r.no_show_reported_at } : null,
     a: r.entry_a_id ? {
       id: r.entry_a_id, name: label(r.a_p1, r.a_p2), club: r.a_club, disqualified: Boolean(r.a_dq),
       code: entryCode(r.category_code, r.a_group, r.a_pos),
@@ -208,6 +213,6 @@ function presentMatch(r) {
 }
 
 module.exports = {
-  STARTED_SQL, CALLED_SQL, DISQUALIFIABLE_ENTRY_SQL, runQueries, insertRoundRobin, playersOfEntry, entryPlayers, entryCode,
+  STARTED_SQL, CALLED_SQL, CLEAR_NO_SHOW, DISQUALIFIABLE_ENTRY_SQL, runQueries, insertRoundRobin, playersOfEntry, entryPlayers, entryCode,
   loadCategory, pruneAthletes, clearStaffAssignments, requireStaffName, matchSelectFrom, MATCH_SELECT, presentMatch,
 };

@@ -80,6 +80,13 @@ module.exports = function registerMatchesRoutes(api, { pool, id, me, touch }) {
     touch(res, tournament_id);
     res.json(await matchSvc.getMatch(pool, mid));
   });
+  // Trọng tài / BTC báo VĐV đã được gọi mà chưa vào sân → bảng điều phối sân của BTC nhận ngay qua kênh trực tiếp.
+  api.post('/matches/:id/no-show', auth.requireAuth, async (req, res) => {
+    const mid = id(req.params.id);
+    const out = await matchSvc.reportNoShow(pool, me(req), mid, schemas.noShow.parse(req.body));
+    touch(res, out.tournamentId, mid);
+    res.json(await matchSvc.getMatch(pool, mid));
+  });
   api.put('/matches/:id/referee', auth.requireAuth, async (req, res) => {
     const mid = id(req.params.id);
     const body = schemas.referee.parse(req.body);

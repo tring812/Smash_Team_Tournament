@@ -218,6 +218,7 @@ Màn hình BTC dùng suốt ngày thi đấu — **lịch giờ chỉ là dự k
   - Gọi trận / gán trọng tài trận cho trận đang ở sân mà người đó đang chấm trận khác → `409 REFEREE_BUSY`.
   - Xếp lịch (đặt ô, gán trọng tài trận đã xếp): cùng khung giờ, khác sân, cùng trọng tài hiệu lực → `409 REFEREE_TAKEN`.
   - Ô chọn trọng tài ở Điều phối sân ghi *"đang chấm sân N"* / *"phụ trách sân N"*; ô trọng tài trận khoá người đang chấm sân khác.
+- **VĐV được gọi mà chưa vào sân** (migration 026): trên *Bàn điểm*, trận đã gọi mà chưa bắt đầu có nút *A / B / Cả hai chưa vào* → `POST /matches/:id/no-show {side}` (người chấm của trận hoặc BTC; `409 NOT_CALLED` / `MATCH_ALREADY_STARTED`; nhật ký `no_show_report`). *Điều phối sân* hiện nhãn đỏ *"… chưa vào sân · +N′"* (tính từ lúc gọi) và nút **Gọi lại**; màn chiếu nhấp nháy tên bên vắng. Cờ tự xoá khi trận bắt đầu / có điểm / có kết quả / bị rút về / được gọi lại. Trận trả thêm `noShow: {side, at} | null`. Hệ thống không tự xử W.O.: BTC quyết định.
 - Trận chờ có nhãn đỏ "X đang ở sân N" (không gọi được), nhãn vàng "Nghỉ thêm ~N′". Sân đang có trận thì nút Gọi khoá, kèm nhắc rút về / chờ xong.
 - Lỗi (sân đang bận, VĐV đang ở sân khác…) hiện ở thông báo đầu trang (bảng thao tác đóng khi bấm Gọi).
 - Khán giả thấy trận đã gọi với nhãn vàng **"Mời ra sân"** trên lịch thi đấu.
@@ -529,6 +530,7 @@ Tiền tố `/api`. Request ghi phải có header `X-Requested-With: fetch`. L�
 | PUT | `/matches/:id/result` `{action, version, reason, games?, walkoverWinner?}` | BTC | Đính chính kết quả đã chốt: `finish` cần `games`, `walkover` cần `walkoverWinner`; ghi `score_correct` (migration 013) |
 | POST | `/matches/:id/rallies` `{type: start\|point\|fix_server, side?, server?, receiver?, expectedSeq}` | Trọng tài / BTC | Thêm 1 sự kiện biên bản; máy chủ tự tính tỉ số + người giao, cập nhật `games` cùng giao dịch; lệch `expectedSeq` → `409 RALLY_CONFLICT` |
 | DELETE | `/matches/:id/rallies/last?expectedSeq=N` | Trọng tài / BTC | Hoàn tác sự kiện cuối (chỉ khi trận chưa xác nhận) |
+| POST | `/matches/:id/no-show` | Người chấm của trận, BTC | Báo VĐV đã được gọi mà chưa vào sân (`{side: 'a'|'b'|'both'}`, migration 026) |
 | POST · PUT | `/matches/:id/reopen` · `/matches/:id/referee` | BTC | Mở lại trận · phân công trọng tài cho trận (`refereeUserId`, hoặc `none: true` = *Chưa có trọng tài*; trận đang đánh cần `force: true` để đổi người chấm, không thì `409 REFEREE_LOCKED`; ghi nhật ký `assign_referee`, migration 016, 025) |
 | GET | `/tournaments/:id/courts` | BTC | Bảng điều phối: từng sân (trọng tài, trận đang chiếm, gợi ý) + hàng chờ |
 | PUT | `/tournaments/:id/courts/:court/referee` `{refereeUserId, move?}` | BTC | Giao / bỏ trọng tài phụ trách sân. Người đang phụ trách sân khác → `409 REFEREE_BUSY {fromCourt}`; `move: true` = chuyển sang sân này |

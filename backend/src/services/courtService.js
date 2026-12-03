@@ -14,7 +14,7 @@ const { notFound, conflict, unprocessable } = require('../errors');
 const {
   withTx, requireOrganizer, logEvent, participantKey, FINAL_STATUSES,
 } = require('./tournamentService');
-const { presentMatch, MATCH_SELECT, requireStaffName, runQueries } = require('./shared');
+const { presentMatch, MATCH_SELECT, requireStaffName, runQueries, CLEAR_NO_SHOW } = require('./shared');
 
 /** @typedef {import('./tournamentService').Pool} Pool */
 /** @typedef {import('./tournamentService').Queryable} Queryable */
@@ -305,7 +305,7 @@ async function callMatch(pool, viewer, matchId, input) {
     const now = input.now ?? new Date();
     const { rows } = await c.query(
       `UPDATE matches SET planned_court = CASE WHEN called_at IS NULL THEN court ELSE planned_court END,
-              court = $2, called_at = $3, referee_user_id = $4, no_referee = $5, version = version + 1, updated_at = now()
+              court = $2, called_at = $3, referee_user_id = $4, no_referee = $5, ${CLEAR_NO_SHOW}, version = version + 1, updated_at = now()
         WHERE id = $1 RETURNING id`,
       [m.id, input.court, now.toISOString(), refId, noRef],
     );
@@ -337,7 +337,7 @@ async function uncallMatch(pool, viewer, matchId) {
     }
     // Trả về đúng giờ (không đổi) và SÂN DỰ KIẾN ban đầu → trận về lại vị trí cũ trong hàng chờ.
     await c.query(
-      `UPDATE matches SET called_at = NULL, court = planned_court, planned_court = NULL,
+      `UPDATE matches SET called_at = NULL, court = planned_court, planned_court = NULL, ${CLEAR_NO_SHOW},
               referee_user_id = CASE WHEN referee_user_id = $2 THEN NULL ELSE referee_user_id END,
               version = version + 1, updated_at = now()
         WHERE id = $1`,
