@@ -271,7 +271,8 @@ async function recordScore(pool, viewer, matchId, input) {
       );
       changed = [...new Set([matchId, ...touched.map((r) => r.id)])];
     }
-    return { ...upd[0], changed_match_ids: changed, tournament_started: m.tournament_status === 'published' };
+    // score_only: trận đã đang đánh, chỉ lưu tỉ số (không đổi trạng thái / sân) → bảng điều phối sân chỉ vá tỉ số.
+    return { ...upd[0], changed_match_ids: changed, tournament_started: m.tournament_status === 'published', score_only: m.status === 'live' && status === 'live' };
   });
 }
 

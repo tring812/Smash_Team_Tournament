@@ -32,9 +32,11 @@ const MAX_MATCH_IDS = 20;
  *    rút về, dời trận, bắt đầu → client chỉ tải lại các trận đó (`GET /matches/:id`).
  *    Thêm `categoryId` khi kết quả của nội dung đó đổi (xác nhận / bỏ cuộc) → client tải lại bảng xếp hạng / nhánh
  *    của nội dung, KHÔNG tải lại cả lịch.
+ *    Thêm `score: true` khi CHỈ tỉ số của trận đang đánh đổi (không đổi sân / trạng thái) → bảng điều phối sân chỉ vá
+ *    tỉ số, khỏi tải lại cả bảng sân. Tín hiệu gộp chỉ giữ `score` khi mọi thay đổi trong lần gộp đều là tỉ số.
  *  - `{ kind: 'structure' }` (mặc định): bốc thăm, xếp lịch, sửa đội / nội dung / giải… → client tải lại toàn bộ như cũ.
- * @typedef {{ kind: 'match', matchId?: string, matchIds?: string[], categoryId?: string } | { kind: 'structure' }} Scope
- * @typedef {{ kind: 'match', matchIds: string[], categoryIds?: string[] } | { kind: 'structure' }} Signal
+ * @typedef {{ kind: 'match', matchId?: string, matchIds?: string[], categoryId?: string, score?: boolean } | { kind: 'structure' }} Scope
+ * @typedef {{ kind: 'match', matchIds: string[], categoryIds?: string[], score?: true } | { kind: 'structure' }} Signal
  */
 
 const isId = (v) => typeof v === 'string' && v.length > 0;
@@ -55,7 +57,9 @@ function mergeScope(acc, scope) {
   }
   const cats = acc?.categoryIds ?? [];
   if (isId(scope.categoryId) && !cats.includes(scope.categoryId)) cats.push(scope.categoryId);
-  return cats.length ? { kind: 'match', matchIds: ids, categoryIds: cats } : { kind: 'match', matchIds: ids };
+  /** @type {Signal} */
+  const out = cats.length ? { kind: 'match', matchIds: ids, categoryIds: cats } : { kind: 'match', matchIds: ids };
+  return scope.score === true && (!acc || acc.score === true) ? { ...out, score: true } : out;
 }
 
 /** Báo giải `tid` vừa thay đổi. @param {string|undefined} tid @param {Scope} [scope] */

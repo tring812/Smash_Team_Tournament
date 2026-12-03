@@ -72,7 +72,8 @@ describe('Biên bản diễn biến điểm (PGlite)', { skip: hasPglite ? false
 
   test('chọn người giao / nhận rồi bấm điểm: máy chủ tính tỉ số, người giao; games cập nhật cùng lúc', async () => {
     await add(REF, { type: 'start', server: 'a2', receiver: 'b2', expectedSeq: 1 });
-    await add(REF, { type: 'point', side: 'a', expectedSeq: 2 });
+    const next = await add(REF, { type: 'point', side: 'a', expectedSeq: 2 });
+    assert.equal(next.score_only, true, 'trận đã đang đánh → chỉ tỉ số đổi');
     await add(REF, { type: 'point', side: 'b', expectedSeq: 3 });
     const m = await matchSvc.getMatch(pool, match.id);
     assert.deepEqual(m.games, [[1, 1]]);

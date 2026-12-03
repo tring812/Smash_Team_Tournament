@@ -106,7 +106,7 @@ async function addRally(pool, viewer, matchId, input) {
     // Biên bản sau khi thêm = đã đọc + sự kiện mới (đúng như loadEvents sẽ trả) → khỏi đọc lại.
     // created_at mặc định now() = thời điểm giao dịch, trùng updated_at của trận vừa ghi.
     const added = { seq, game, type: input.type, side: ev.side, server: st.server, receiver: st.receiver, score, games: null, at: row.updated_at };
-    return { seq, tournament_started: m.tournament_status === 'published', view: view(row, [...events, /** @type {any} */ (added)]) };
+    return { seq, tournament_started: m.tournament_status === 'published', score_only: m.status === 'live', view: view(row, [...events, /** @type {any} */ (added)]) };
   });
 }
 
@@ -131,7 +131,7 @@ async function undoRally(pool, viewer, matchId, expectedSeq) {
     });
     await logEvent(c, m.tournament_id, m.category_id, viewer.id, 'rally_undo',
       { matchId, seq: last.seq, type: last.type, side: last.side ?? null, score: last.score ?? null });
-    return { seq: last.seq, tournament_started: m.tournament_status === 'published', view: view(row, rest) };
+    return { seq: last.seq, tournament_started: m.tournament_status === 'published', score_only: m.status === 'live', view: view(row, rest) };
   });
 }
 
