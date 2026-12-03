@@ -24,8 +24,11 @@ function groupBySlot(matches: Match[]) {
   return [...map.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
+/** Trận đã đấu / huỷ / miễn đấu không còn là "chưa xếp lịch" (đánh không qua lưới lịch thì xem ở kết quả). */
+const PLAYED = new Set(["finished", "walkover", "cancelled", "bye"]);
+
 function Unscheduled({ matches }: { matches: Match[] }) {
-  const list = matches.filter((m) => !m.scheduledAt);
+  const list = matches.filter((m) => !m.scheduledAt && !PLAYED.has(m.status));
   if (!list.length) return null;
   return (
     <section className="mt-8">
@@ -38,8 +41,9 @@ function Unscheduled({ matches }: { matches: Match[] }) {
 /** Theo sân: cột = sân, hàng = khung giờ — đọc như bảng phân sân dán tại nhà thi đấu. */
 export function CourtView({ matches, courts, eta }: { matches: Match[]; courts: number; eta?: Eta }) {
   const slots = groupBySlot(matches);
-  const maxCourt = Math.max(courts, ...matches.map((m) => m.court ?? 0));
-  const cols = Array.from({ length: maxCourt }, (_, i) => i + 1);
+  // Chỉ các sân có trận trong lịch đang xem: sân trống cả ngày chỉ tốn chỗ (nhất là trên điện thoại).
+  const used = new Set(slots.flatMap(([, ms]) => ms.map((m) => m.court ?? 0)).filter((c) => c > 0));
+  const cols = Array.from({ length: Math.max(courts, ...used) }, (_, i) => i + 1).filter((c) => used.has(c));
   if (!slots.length) return <div className="atlas-empty"><EmptyState icon={<LayoutGrid className="w-10 h-10" />} title="Chưa có trận nào được xếp sân" /></div>;
   return (
     <>

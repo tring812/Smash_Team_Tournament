@@ -329,7 +329,7 @@ function LookupPicker({ lookup, tournaments, currentSlug, sheet = false, trigger
       {trigger({ "aria-expanded": open, "aria-controls": id, onClick: () => onOpenChange(!open), ref: btnRef })}
       {open && !sheet && (
         <div ref={panelRef} id={id} role="region" aria-label={lookup.hint}
-           className="absolute left-1/2 top-[calc(100%+12px)] w-[360px] -translate-x-1/2 animate-fade-up rounded-3xl border border-line bg-surface p-2 shadow-2xl">
+           className="absolute left-1/2 top-[calc(100%+12px)] w-[min(360px,calc(100vw-2rem))] -translate-x-1/2 animate-fade-up rounded-3xl border border-line bg-surface p-2 shadow-2xl">
           {list}
         </div>
       )}

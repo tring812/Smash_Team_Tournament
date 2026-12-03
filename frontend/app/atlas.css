@@ -270,7 +270,7 @@ body:has([data-ref-scoring]) .atlas-content {
 .atlas-tabbar :is([aria-current="page"], [aria-expanded="true"]) { color: var(--atlas-accent); }
 .atlas-tabbar :is([aria-current="page"], [aria-expanded="true"]) > span { background: #33191c; }
 
-.atlas-glow { position: relative; isolation: isolate; overflow: clip; border-radius: var(--atlas-panel-radius); background: #070709; }
+.atlas-glow { position: relative; isolation: isolate; overflow: hidden; overflow: clip; border-radius: var(--atlas-panel-radius); background: #070709; }
 .atlas-glow::before {
   content: "";
   position: absolute;

@@ -247,7 +247,7 @@ export function TournamentHub({ tab }: { tab: HubTab }) {
             <Search className="atlas-muted pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2" aria-hidden />
             <input id="player-q" type="search" value={q} onChange={(e) => onType(e.target.value)} autoComplete="off" enterKeyHint="search"
               onFocus={() => setWarm(true)} onPointerEnter={() => setWarm(true)}
-              placeholder="Tìm tên của bạn (vd: nguyen an, hoặc tên CLB / trường)"
+              placeholder="Tìm tên bạn hoặc CLB (vd: nguyen an)"
               className={`${textInputClass} min-h-12 rounded-full pl-12 pr-12 sm:pl-12 sm:pr-12 text-base`} />
             {q && (
               <button type="button" onClick={clearSearch} aria-label="Xoá tìm kiếm"
@@ -296,7 +296,9 @@ export function TournamentHub({ tab }: { tab: HubTab }) {
           {tab === "bracket" && <BracketViewToggle view={bracketView} onChange={(v) => setParam("view", v === "tree" ? "" : v)} />}
 
           <div className="flex flex-wrap items-end gap-3">
-            <div role="group" aria-label="Chọn nội dung" className="flex flex-wrap gap-2">
+            {/* Điện thoại: chip nội dung cuộn ngang một hàng (như tab) thay vì xuống nhiều dòng đẩy lịch xuống dưới. */}
+            <div role="group" aria-label="Chọn nội dung"
+              className="flex w-full min-w-0 gap-2 overflow-x-auto pb-1 sm:w-auto sm:flex-wrap sm:overflow-visible sm:pb-0 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
               {tab !== "bracket" && <button type="button" aria-pressed={!cat} onClick={() => setParam("cat", "")} className={pill}>Tất cả nội dung</button>}
               {cats.map((c) => {
                 const active = tab !== "bracket" ? c.id === cat?.id : c.id === focusCat?.id;

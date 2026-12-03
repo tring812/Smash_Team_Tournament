@@ -83,6 +83,8 @@ failures as they are; never skip or weaken a test to make it pass.
 - Must work on a phone (referees and spectators are mobile-first). The site uses one dark theme based on the Atlas
   template (`atlas-studio.html`); there is no light mode. Style with the theme tokens (`bg-surface`, `text-fg`,
   `primary`, `.atlas-*`), not hard-coded `bg-black` / `bg-white` or hex colours on interactive elements.
+- Phone layout: no fixed width over 320px (`w-[min(…,calc(100vw-2rem))]` instead); horizontal scrolling only inside its
+  own `overflow-x-auto` box whose flex/grid parents have `min-w-0`; tap targets ≥ 44px.
 
 ## Tests
 
