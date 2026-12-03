@@ -68,6 +68,10 @@
   color-scheme: dark;
 }
 
+/* iOS Safari: phần tử tràn ngang làm rộng tài liệu ở <html> rồi thu nhỏ cả trang. Đặt ở html (áp lên viewport,
+   không phá position: sticky như khi đặt hidden ở body); hidden là dự phòng cho Safari < 16 chưa có clip. */
+html { overflow-x: hidden; overflow-x: clip; }
+
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
