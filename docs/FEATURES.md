@@ -503,6 +503,7 @@ Tiền tố `/api`. Request ghi phải có header `X-Requested-With: fetch`. L�
 | GET | `/tournaments/:id/slots` | Như xem lịch | Khung giờ của lưới lịch sân `[{id, startsAt, minutes, kind, label}]` |
 | POST | `/tournaments/:id/slots` `{count, minutes, kind?, label?, afterSlotId? \| startAt?}` | BTC | Thêm khung (sau một khung / lúc `startAt` / nối cuối lịch; giải chưa có khung → giờ khai mạc); khung sau lùi đủ chỗ |
 | PATCH · DELETE | `/slots/:id` `{startAt?, minutes?, kind?, label?}` | BTC | Sửa khung (khung sau trong ngày dời theo) · xoá khung trống (khung sau kéo lên). `409 SLOT_OVERLAP` · `SLOT_NOT_EMPTY` |
+| POST | `/tournaments/:id/matches/bulk` | BTC | Chọn nhiều trận trên lưới: `{action: 'unplace' | 'uncall', matchIds}` (≤ 100). Cả lô một giao dịch; một trận vướng → không đổi trận nào, lỗi kèm `matchId` |
 | PUT | `/matches/:id/placement` `{slotId, court}` · `{slotId: null}` | BTC | Đặt trận chờ vào ô / đổi chỗ / gỡ khỏi lưới. `409 PLAYER_TAKEN` · `CELL_TAKEN` · `MATCH_NOT_WAITING` |
 | GET | `/tournaments/:id/events` | BTC | Nhật ký thao tác |
 | GET · PUT · DELETE | `/tournaments/:id/staff[/:userId]` | BTC | BTC & trọng tài |

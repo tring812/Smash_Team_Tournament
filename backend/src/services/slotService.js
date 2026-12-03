@@ -11,7 +11,7 @@
  *    đã xong vẫn thuộc khung nhưng giữ nguyên giờ đã ghi.
  *  - Đặt trận vào ô: ô đã có trận chờ thì hai trận đổi chỗ; VĐV không được ở hai sân trong cùng khung giờ.
  */
-const { notFound, conflict, unprocessable } = require('../errors');
+const { HttpError, notFound, conflict, unprocessable } = require('../errors');
 const { withTx, requireOrganizer, logEvent } = require('./tournamentService');
 const courts = require('./courtService');
 
@@ -303,4 +303,41 @@ async function placeMatch(pool, viewer, matchId, input) {
   });
 }
 
-module.exports = { listSlots, createSlots, updateSlot, deleteSlot, placeMatch, vnDay };
+/**
+ * Thao tác hàng loạt trên lưới (chọn nhiều trận), một giao dịch cho cả lô: một trận vướng thì không đổi trận nào và
+ * lỗi nêu rõ trận đó (`details.matchId`).
+ *  - `unplace`: gỡ các trận chờ khỏi lịch (về *Chưa xếp*, giữ trận và kết quả).
+ *  - `uncall`: rút các trận đã gọi mà chưa đánh về hàng chờ (dọn trận kẹt "Mời ra sân").
+ * @param {Pool} pool @param {Viewer} viewer @param {string} tid
+ * @param {{ action: 'unplace'|'uncall', matchIds: string[] }} input
+ */
+async function bulkMatches(pool, viewer, tid, input) {
+  return withTx(pool, async (c) => {
+    await lockTournament(c, tid, viewer);
+    const ids = [...new Set(input.matchIds)];
+    for (const id of ids) {
+      const m = await courts.lockMatch(c, id);
+      if (m.tournament_id !== tid) throw notFound('Có trận không thuộc giải này');
+      try {
+        if (input.action === 'unplace') {
+          assertWaiting(m);
+          if (!m.slot_id && !m.scheduled_at) continue;
+          await unplace(c, m.id);
+          await logEvent(c, m.tournament_id, m.category_id, viewer.id, 'match_place',
+            { matchId: m.id, from: { slotId: m.slot_id, court: m.court, at: m.scheduled_at }, to: null, bulk: true });
+        } else {
+          await courts.uncallLocked(c, viewer, m);
+        }
+      } catch (e) {
+        if (!(e instanceof HttpError)) throw e;
+        throw new HttpError(e.status, e.code, `${matchLabel(m)}: ${e.message}`, { ...e.details, matchId: m.id });
+      }
+    }
+    return { tournamentId: tid, matchIds: ids };
+  });
+}
+
+/** Tên ngắn của trận trong thông báo lỗi hàng loạt. @param {any} m */
+const matchLabel = (m) => `Trận ${m.a1n ?? '?'}${m.a2n ? ` / ${m.a2n}` : ''} – ${m.b1n ?? '?'}${m.b2n ? ` / ${m.b2n}` : ''}`;
+
+module.exports = { listSlots, createSlots, updateSlot, deleteSlot, placeMatch, bulkMatches, vnDay };

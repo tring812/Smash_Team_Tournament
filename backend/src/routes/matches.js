@@ -148,6 +148,11 @@ module.exports = function registerMatchesRoutes(api, { pool, id, me, touch }) {
     touch(res, out.tournamentId);
     res.json(out.slots);
   });
+  api.post('/tournaments/:id/matches/bulk', auth.requireAuth, async (req, res) => {
+    const out = await slots.bulkMatches(pool, me(req), id(req.params.id), schemas.bulkMatches.parse(req.body));
+    touch(res, out.tournamentId, out.matchIds);
+    res.json(out);
+  });
   api.put('/matches/:id/placement', auth.requireAuth, async (req, res) => {
     const mid = id(req.params.id);
     const out = await slots.placeMatch(pool, me(req), mid, schemas.placeMatch.parse(req.body));

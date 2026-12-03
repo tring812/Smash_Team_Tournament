@@ -332,22 +332,30 @@ async function uncallMatch(pool, viewer, matchId) {
   return withTx(pool, async (c) => {
     const m = await lockMatch(c, matchId);
     await requireOrganizer(c, m.tournament_id, viewer);
-    if (!m.called_at || !['pending', 'scheduled'].includes(m.status)) {
-      throw conflict('NOT_CALLED', m.status === 'live' ? 'Trận đã có điểm — dùng "Chuyển sân" thay vì rút' : 'Trận chưa được gọi vào sân');
-    }
-    // Trả về đúng giờ (không đổi) và SÂN DỰ KIẾN ban đầu → trận về lại vị trí cũ trong hàng chờ.
-    await c.query(
-      `UPDATE matches SET called_at = NULL, court = planned_court, planned_court = NULL, ${CLEAR_NO_SHOW},
-              referee_user_id = CASE WHEN referee_user_id = $2 THEN NULL ELSE referee_user_id END,
-              version = version + 1, updated_at = now()
-        WHERE id = $1`,
-      // shortcut: chỉ nhận ra người được chốt theo sân khi trọng tài sân chưa đổi; đổi rồi thì trận giữ người đó (vẫn có người chấm).
-      // Cần chính xác hơn thì lưu cờ "chốt tự động" (cột mới).
-      [m.id, await courtRefereeOf(c, m.tournament_id, m.court)],
-    );
-    await logEvent(c, m.tournament_id, m.category_id, viewer.id, 'uncall_match', { matchId: m.id, court: m.court, toCourt: m.planned_court });
+    await uncallLocked(c, viewer, m);
     return { id: m.id };
   });
+}
+
+/**
+ * Rút trận `m` (đã khoá bằng lockMatch, đã kiểm quyền) về hàng chờ — dùng chung cho rút một trận và rút hàng loạt.
+ * @param {Queryable} c @param {Viewer} viewer @param {any} m
+ */
+async function uncallLocked(c, viewer, m) {
+  if (!m.called_at || !['pending', 'scheduled'].includes(m.status)) {
+    throw conflict('NOT_CALLED', m.status === 'live' ? 'Trận đã có điểm — dùng "Chuyển sân" thay vì rút' : 'Trận chưa được gọi vào sân');
+  }
+  // Trả về đúng giờ (không đổi) và SÂN DỰ KIẾN ban đầu → trận về lại vị trí cũ trong hàng chờ.
+  await c.query(
+    `UPDATE matches SET called_at = NULL, court = planned_court, planned_court = NULL, ${CLEAR_NO_SHOW},
+            referee_user_id = CASE WHEN referee_user_id = $2 THEN NULL ELSE referee_user_id END,
+            version = version + 1, updated_at = now()
+      WHERE id = $1`,
+    // shortcut: chỉ nhận ra người được chốt theo sân khi trọng tài sân chưa đổi; đổi rồi thì trận giữ người đó (vẫn có người chấm).
+    // Cần chính xác hơn thì lưu cờ "chốt tự động" (cột mới).
+    [m.id, await courtRefereeOf(c, m.tournament_id, m.court)],
+  );
+  await logEvent(c, m.tournament_id, m.category_id, viewer.id, 'uncall_match', { matchId: m.id, court: m.court, toCourt: m.planned_court });
 }
 
 /**
@@ -517,6 +525,6 @@ async function setCourtReferee(pool, viewer, tid, court, userId, move = false) {
 }
 
 module.exports = {
-  REST_MINUTES, courtBoard, callMatch, uncallMatch, moveMatch, setCourtReferee, findRefereeClash, courtRefereeOf,
+  REST_MINUTES, courtBoard, callMatch, uncallMatch, uncallLocked, moveMatch, setCourtReferee, findRefereeClash, courtRefereeOf,
   lockMatch, checkCourt, assertCourtFree, assertPlayersFree, findScheduleConflict, assertBracketOrder,
 };
