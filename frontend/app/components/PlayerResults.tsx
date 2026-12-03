@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ChevronRight, LayoutGrid, MapPin, X } from "lucide-react";
 import type { Category, GroupStanding, Match, StandingRow } from "../lib/types";
+import { isDone } from "../lib/match";
 import { nextMatch, peopleOf, shortTeamName, type Appearance, type Person } from "../lib/playerSearch";
 import { StandingsTables, StatusBadge } from "./MatchViews";
 
@@ -20,7 +21,6 @@ const sideOf = (m: Match, key: string): "a" | "b" | null =>
   m.a && peopleOf(m.a).some((p) => p.key === key) ? "a"
     : m.b && peopleOf(m.b).some((p) => p.key === key) ? "b" : null;
 
-const isDone = (m: Match) => m.status === "finished" || m.status === "walkover";
 
 function MatchRow({ m, personKey }: { m: Match; personKey: string }) {
   const me = sideOf(m, personKey);
