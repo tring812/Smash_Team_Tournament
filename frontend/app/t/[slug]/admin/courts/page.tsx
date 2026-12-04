@@ -177,7 +177,8 @@ export default function CourtsPage() {
   const openSheet = (court: number, slotId: string | null) => { setQuery(""); setSheet({ court, slotId }); };
   const closeSheet = () => setSheet(null);
   const onCall = (m: Match, court: number) => { closeSheet(); if (beforeOpening) setEarly({ m, court }); else void doCall(m, court); };
-  const onUncall = (m: Match, court: number) => { closeSheet(); if (hasPoints(m)) setUncalling({ m, court }); else void uncall(m, court); };
+  /** Trận đang đánh (0-0) hoặc đã có điểm → hỏi lại trước khi rút. */
+  const onUncall = (m: Match, court: number) => { closeSheet(); if (m.status === "live" || hasPoints(m)) setUncalling({ m, court }); else void uncall(m, court); };
   const onMove = (m: Match) => { closeSheet(); setMoving(m); };
   const onCorrect = (m: Match) => { closeSheet(); setCorrecting(m); };
 
@@ -400,9 +401,9 @@ export default function CourtsPage() {
                     <Button variant="outline" className="px-3" disabled={busy} onClick={() => onMove(sc.current!)}>
                       <ArrowRightLeft className="h-4 w-4" aria-hidden />Chuyển sân
                     </Button>
-                    {sc.current.status !== "live" && (
+                    {(sc.current.status !== "live" || !hasPoints(sc.current)) && (
                       <Button variant="ghost" className="px-3" disabled={busy} onClick={() => onUncall(sc.current!, sc.court)}>
-                        <Undo2 className="h-4 w-4" aria-hidden />Rút về
+                        <Undo2 className="h-4 w-4" aria-hidden />{sc.current.status === "live" ? "Huỷ gọi" : "Rút về"}
                       </Button>
                     )}
                   </div>
@@ -491,11 +492,16 @@ export default function CourtsPage() {
         )}
       </Modal>
 
-      <Modal open={Boolean(uncalling)} onClose={() => setUncalling(null)} title="Rút trận đã có điểm?">
+      <Modal open={Boolean(uncalling)} onClose={() => setUncalling(null)}
+        title={uncalling?.m.status === "live" ? "Huỷ gọi trận đang đánh?" : "Rút trận đã có điểm?"}>
         {uncalling && (
           <>
             <p className="text-sm text-slate-600">
-              Trận <strong>{uncalling.m.a?.name} – {uncalling.m.b?.name}</strong> đã có điểm ({scoreLine(uncalling.m)}). Rút về hàng chờ thì sân {uncalling.court} trống, điểm vẫn giữ.
+              {uncalling.m.status === "live" ? (
+                <>Trận <strong>{uncalling.m.a?.name} – {uncalling.m.b?.name}</strong> đã bắt đầu nhưng tỉ số còn 0-0. Huỷ gọi thì trận trở về hàng chờ, sân {uncalling.court} trống; trọng tài phải bắt đầu lại (chọn giao cầu lại) khi gọi lần sau.</>
+              ) : (
+                <>Trận <strong>{uncalling.m.a?.name} – {uncalling.m.b?.name}</strong> đã có điểm ({scoreLine(uncalling.m)}). Rút về hàng chờ thì sân {uncalling.court} trống, điểm vẫn giữ.</>
+              )}
             </p>
             <div className="mt-5 flex justify-end gap-2">
               <Button variant="ghost" onClick={() => setUncalling(null)}>Huỷ</Button>

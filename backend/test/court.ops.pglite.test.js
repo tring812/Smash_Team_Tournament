@@ -127,6 +127,43 @@ describe('Điều phối sân (PGlite)', { skip: hasPglite ? false : 'chưa cài
     await courts.moveMatch(pool, ADMIN, m.id, { scheduledAt: null, court: null }); // trả lại như cũ cho các test sau
   });
 
+  test('huỷ gọi trận đang đánh khi tỉ số còn 0-0; đã có điểm thì không rút được', async () => {
+    const m = (await board()).queue.find((q) => !q.busyWith.length).match;
+    await courts.callMatch(pool, ADMIN, m.id, { court: 1 });
+    await beginMatch(pool, ADMIN, ADMIN, m);
+    await rallies.addRally(pool, ADMIN, m.id, { type: 'start', server: 'a1', expectedSeq: 1 });
+    assert.equal((await matchSvc.getMatch(pool, m.id)).status, 'live');
+    await courts.uncallMatch(pool, ADMIN, m.id);
+    const back = await matchSvc.getMatch(pool, m.id);
+    assert.equal(back.status, m.status, 'về lại trạng thái chờ');
+    assert.equal(back.calledAt, null);
+    assert.equal(back.court, m.court);
+    assert.deepEqual(back.games, []);
+    const { rows } = await pool.query('SELECT count(*)::int AS n FROM match_rallies WHERE match_id = $1', [m.id]);
+    assert.equal(rows[0].n, 0, 'biên bản chọn giao cầu bị xoá');
+    assert.equal((await board()).courts[0].current, null, 'sân 1 trống');
+    const ev = (await svc.listEvents(pool, ADMIN, t.id)).find((e) => e.action === 'uncall_match' && e.details.matchId === m.id);
+    assert.equal(ev.details.wasLive, true);
+
+    // Bắt đầu thẳng ở sân dự kiến (không bấm gọi) rồi huỷ → giữ sân dự kiến.
+    const planned = await plannedMatch(4, 2);
+    await beginMatch(pool, ADMIN, ADMIN, planned);
+    await courts.uncallMatch(pool, ADMIN, planned.id);
+    const p2 = await matchSvc.getMatch(pool, planned.id);
+    assert.equal(p2.status, 'scheduled');
+    assert.equal(p2.court, 2);
+
+    // Có điểm → không rút.
+    const scored = await beginMatch(pool, ADMIN, ADMIN, p2);
+    await matchSvc.recordScore(pool, ADMIN, scored.id, { action: 'save', version: scored.version, games: [[1, 0]] });
+    await rejectsWith(courts.uncallMatch(pool, ADMIN, scored.id), 409, 'NOT_CALLED');
+    // Trả lại 0-0 rồi huỷ để các test sau thấy sân trống.
+    const s2 = await matchSvc.getMatch(pool, scored.id);
+    await matchSvc.recordScore(pool, ADMIN, s2.id, { action: 'save', version: s2.version, games: [[0, 0]] });
+    await courts.uncallMatch(pool, ADMIN, s2.id);
+    await courts.moveMatch(pool, ADMIN, s2.id, { scheduledAt: null, court: null });
+  });
+
   test('migration 009 sửa trận đã bị gọi ghi đè giờ / sân (dữ liệu cũ)', async () => {
     const planned = await plannedMatch(6, 3);
     const m = planned;
