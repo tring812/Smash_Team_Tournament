@@ -10,8 +10,8 @@ import { AtlasBrand } from "./AtlasBrand";
 /** Trang công khai dùng chung khung Atlas. Quản trị và TV giữ khung thao tác riêng. */
 export default function SiteShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? "/";
-  // Quản trị có sidebar riêng; màn hình TV chiếu toàn màn hình, không thanh điều hướng.
-  if (/^\/t\/[^/]+\/(admin|tv)(\/|$)/.test(pathname)) return <>{children}</>;
+  // Quản trị có sidebar riêng; màn hình TV chiếu toàn màn hình, khung OBS chỉ có bảng tỉ số — không thanh điều hướng.
+  if (/^\/t\/[^/]+\/(admin|tv|obs)(\/|$)/.test(pathname)) return <>{children}</>;
   return (
     <div className="atlas-site flex min-w-0 flex-1 flex-col">
       <SiteNav />

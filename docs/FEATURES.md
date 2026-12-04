@@ -84,6 +84,7 @@ Quyền **luôn kiểm tra ở server** (đọc lại vai trò từ DB mỗi req
 | `/t/<slug>/bracket` | Trang giải — tab **Loại trực tiếp** (dạng cây / dạng bảng) | Mọi người |
 | `/t/<slug>/schedule` | Đường dẫn cũ → tự chuyển về `/t/<slug>` (giữ bộ lọc hợp lệ; `?view=tree` → tab Loại trực tiếp) | Mọi người |
 | `/login` | Đăng nhập (tên đăng nhập + mật khẩu) | Mọi người |
+| `/t/<slug>/obs/<sân>` | **Khung tỉ số livestream (OBS)** của một sân: nền trong suốt, tự theo trận đang ở sân | Mọi người |
 | `/t/<slug>/tv` | **Màn hình chiếu** tại nhà thi đấu (TV / máy chiếu): tỉ số từng sân, "MỜI RA SÂN", trận sắp tới | Mọi người |
 | `/accounts` | Tài khoản: đổi mật khẩu; quản trị viên thấy thêm danh sách tài khoản | Đã đăng nhập |
 | `/ref` | Bàn trọng tài: danh sách trận được nhập điểm | Đã đăng nhập |
@@ -135,6 +136,13 @@ Dành cho TV / máy chiếu tại nhà thi đấu (nền tối, chữ lớn, kh�
 - Dải dưới: 8 trận **sắp tới** xếp theo **giờ dự kiến** (sân, nội dung, 2 đội); lệch kế hoạch ≥ 5′ thì hiện giờ kế hoạch gạch ngang + nhãn **"trễ +N′"**. Đồng hồ giờ Việt Nam; cập nhật trực tiếp như trang giải, giờ dự kiến tính lại mỗi 15 giây.
 - Mỗi ô sân có dòng **Kế tiếp** (trận tiếp theo của sân theo lưới, giờ dự kiến); trận đang đánh quá thời lượng khung hiện **"QUÁ GIỜ +N′"**. Cách tính giờ dự kiến: [7.5](#75-xếp-lịch-sân).
 - **Logo nhà tài trợ** giữa đầu màn hình (giữa tên giải và đồng hồ; điện thoại: một hàng dưới tên giải), mỗi logo trên nền sáng, cả dải **chạy ngang liên tục** (~3 giây / logo, mờ dần ở hai mép; người xem bật *giảm chuyển động* thì đứng yên). BTC thêm / xoá / xếp ở *Tổng quan → Nhà tài trợ*; màn hình cập nhật ngay, không cần tải lại.
+
+### Khung tỉ số livestream `/t/<slug>/obs/<sân>`
+Dành cho người phát trực tiếp bằng OBS: *Sources › Browser*, dán link, kích thước 1920×1080. Trang không có thanh điều hướng, **nền trong suốt**, bảng tỉ số rộng 600px ở góc trái trên:
+- Dòng trên: tên nội dung · vòng (bảng / vòng loại trực tiếp), **LIVE · SÂN N**, nhãn **GAME POINT** / **MATCH POINT** khi một bên còn 1 điểm (tính theo luật điểm của trận: điểm thắng, cách 2, điểm trần, số game cần thắng).
+- Mỗi đội một hàng: tên VĐV, dòng dưới là **CLB/đơn vị** (ẩn nếu trống); điểm các game đã xong (game thắng chữ sáng); ô điểm game hiện tại — **đỏ kèm quả cầu** = bên đang giao (theo biên bản của trọng tài), **trắng** = bên nhận; ô nháy khi vừa ghi điểm.
+- Gắn theo **sân**, không theo trận: hiện trận đang đánh (hoặc đã gọi) ở sân đó; BTC gọi trận mới thì khung tự chuyển. Sân trống → không hiện gì. Cập nhật trực tiếp như màn hình chiếu (SSE, polling dự phòng); chỉ tải biên bản của trận đang ở sân.
+- Lấy link: **Điều phối sân** → bấm một sân → ô *Khung tỉ số livestream (OBS)* với nút *Sao chép* / *Mở khung*.
 
 ### Tab Lịch thi đấu
 Cho biết **trận nào, đánh ở sân nào, lúc mấy giờ, tỉ số bao nhiêu**:
