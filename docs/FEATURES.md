@@ -134,7 +134,7 @@ Dành cho TV / máy chiếu tại nhà thi đấu (nền tối, chữ lớn, kh�
 - Mỗi sân một ô: **ĐANG ĐÁNH** (tỉ số game hiện tại cỡ lớn + các game đã xong) · **MỜI RA SÂN** (nhấp nháy, tên 2 đội) · Sân trống.
 - Dải dưới: 8 trận **sắp tới** xếp theo **giờ dự kiến** (sân, nội dung, 2 đội); lệch kế hoạch ≥ 5′ thì hiện giờ kế hoạch gạch ngang + nhãn **"trễ +N′"**. Đồng hồ giờ Việt Nam; cập nhật trực tiếp như trang giải, giờ dự kiến tính lại mỗi 15 giây.
 - Mỗi ô sân có dòng **Kế tiếp** (trận tiếp theo của sân theo lưới, giờ dự kiến); trận đang đánh quá thời lượng khung hiện **"QUÁ GIỜ +N′"**. Cách tính giờ dự kiến: [7.5](#75-xếp-lịch-sân).
-- **Logo nhà tài trợ** giữa đầu màn hình (giữa tên giải và đồng hồ; điện thoại: một hàng dưới tên giải), mỗi logo trên nền sáng; hơn 4 logo thì xoay vòng 4 logo / 8 giây. BTC thêm / xoá / xếp ở *Tổng quan → Nhà tài trợ*; màn hình cập nhật ngay, không cần tải lại.
+- **Logo nhà tài trợ** giữa đầu màn hình (giữa tên giải và đồng hồ; điện thoại: một hàng dưới tên giải), mỗi logo trên nền sáng, cả dải **chạy ngang liên tục** (~3 giây / logo, mờ dần ở hai mép; người xem bật *giảm chuyển động* thì đứng yên). BTC thêm / xoá / xếp ở *Tổng quan → Nhà tài trợ*; màn hình cập nhật ngay, không cần tải lại.
 
 ### Tab Lịch thi đấu
 Cho biết **trận nào, đánh ở sân nào, lúc mấy giờ, tỉ số bao nhiêu**:
