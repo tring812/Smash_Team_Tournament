@@ -135,4 +135,14 @@ describe('VĐV kiêm trọng tài (PGlite)', { skip: hasPglite ? false : 'chưa 
     await rejectsWith(courts.callMatch(pool, ADMIN, other.id, { court: 1 }), 409, 'REFEREE_BUSY');
     await courts.callMatch(pool, ADMIN, other.id, { court: 1, refereeUserId: R.id }).then(() => assert.fail('R đang chấm sân 2'), (e) => assert.equal(e.code, 'REFEREE_BUSY'));
   });
+
+  test('vừa cầm còi xong: trận thi đấu của người kiêm trọng tài được tính là đang nghỉ', async () => {
+    const { t, an, withAn, other } = await fixture();
+    await athleteSvc.updateAthlete(pool, ADMIN, an, { userId: U.id });
+    let q = (await courts.courtBoard(pool, ADMIN, t.id)).queue.find((x) => x.match.id === withAn.id);
+    assert.equal(q.restingMinutes, 0);
+    await pool.query(`UPDATE matches SET status = 'finished', winner_entry_id = entry_a_id, referee_user_id = $2, finished_at = now() - interval '2 minutes' WHERE id = $1`, [other.id, U.id]);
+    q = (await courts.courtBoard(pool, ADMIN, t.id)).queue.find((x) => x.match.id === withAn.id);
+    assert.equal(q.restingMinutes, 8, 'nghỉ 10′ mặc định, đã qua 2′');
+  });
 });
