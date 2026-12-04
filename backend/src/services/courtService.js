@@ -333,29 +333,43 @@ async function callMatch(pool, viewer, matchId, input) {
 }
 
 /**
- * RÚT trận đã gọi về hàng chờ (chưa có điểm). Trận đang đánh thì dùng "chuyển sân".
+ * RÚT trận đã gọi về hàng chờ (chưa có điểm). Trận đã bấm "Bắt đầu" mà tỉ số còn 0-0 cũng rút được (huỷ gọi).
+ * Đã có điểm thì dùng "chuyển sân".
  * @param {Pool} pool @param {Viewer} viewer @param {string} matchId
  */
 async function uncallMatch(pool, viewer, matchId) {
   return withTx(pool, async (c) => {
     const m = await lockMatch(c, matchId);
     await requireOrganizer(c, m.tournament_id, viewer);
-    await uncallLocked(c, viewer, m);
+    await uncallLocked(c, viewer, m, { allowScorelessLive: true });
     return { id: m.id };
   });
 }
 
+/** Tỉ số còn 0-0 (chưa ai ghi điểm nào). @param {unknown} games */
+const isScoreless = (games) => !Array.isArray(games) || games.every((g) => Array.isArray(g) && g.every((x) => !x));
+
 /**
  * Rút trận `m` (đã khoá bằng lockMatch, đã kiểm quyền) về hàng chờ — dùng chung cho rút một trận và rút hàng loạt.
- * @param {Queryable} c @param {Viewer} viewer @param {any} m
+ * `allowScorelessLive`: nhận cả trận đang đánh mà tỉ số còn 0-0 → về lại trạng thái chờ, tỉ số rỗng, xoá biên bản
+ * (chỉ có chọn giao cầu); trọng tài bắt đầu lại khi gọi lần sau.
+ * @param {Queryable} c @param {Viewer} viewer @param {any} m @param {{ allowScorelessLive?: boolean }} [opts]
  */
-async function uncallLocked(c, viewer, m) {
-  if (!m.called_at || !['pending', 'scheduled'].includes(m.status)) {
-    throw conflict('NOT_CALLED', m.status === 'live' ? 'Trận đã có điểm — dùng "Chuyển sân" thay vì rút' : 'Trận chưa được gọi vào sân');
+async function uncallLocked(c, viewer, m, { allowScorelessLive = false } = {}) {
+  const started = m.status === 'live';
+  if (started) {
+    if (!allowScorelessLive || !isScoreless(m.games)) {
+      throw conflict('NOT_CALLED', 'Trận đã có điểm — dùng "Chuyển sân" thay vì rút');
+    }
+  } else if (!m.called_at || !['pending', 'scheduled'].includes(m.status)) {
+    throw conflict('NOT_CALLED', 'Trận chưa được gọi vào sân');
   }
   // Trả về đúng giờ (không đổi) và SÂN DỰ KIẾN ban đầu → trận về lại vị trí cũ trong hàng chờ.
+  // Trận đang đánh 0-0: về lại "chờ" (có giờ → scheduled), tỉ số rỗng.
   await c.query(
     `UPDATE matches SET called_at = NULL, court = planned_court, planned_court = NULL, ${CLEAR_NO_SHOW},
+            status = CASE WHEN status = 'live' THEN (CASE WHEN scheduled_at IS NULL THEN 'pending' ELSE 'scheduled' END) ELSE status END,
+            games = CASE WHEN status = 'live' THEN '[]'::jsonb ELSE games END,
             -- Người chấm chốt từ trọng tài sân → trận lại "theo sân". Dữ liệu trước migration 028 (cờ false):
             -- vẫn nhận ra khi người chấm đang là trọng tài sân.
             referee_user_id = CASE WHEN referee_from_court OR referee_user_id = $2 THEN NULL ELSE referee_user_id END,
@@ -363,7 +377,10 @@ async function uncallLocked(c, viewer, m) {
       WHERE id = $1`,
     [m.id, await courtRefereeOf(c, m.tournament_id, m.court)],
   );
-  await logEvent(c, m.tournament_id, m.category_id, viewer.id, 'uncall_match', { matchId: m.id, court: m.court, toCourt: m.planned_court });
+  if (started) await c.query('DELETE FROM match_rallies WHERE match_id = $1', [m.id]);
+  await logEvent(c, m.tournament_id, m.category_id, viewer.id, 'uncall_match', {
+    matchId: m.id, court: m.court, toCourt: m.planned_court, ...(started ? { wasLive: true } : {}),
+  });
 }
 
 /**

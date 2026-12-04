@@ -191,6 +191,7 @@ async function startMatch(pool, viewer, matchId, input) {
     await claimMatchCourt(c, m, role, { requireCourt: true });
     const { rows } = await c.query(
       `UPDATE matches SET status = 'live', called_at = COALESCE(called_at, now()), ${CLEAR_NO_SHOW},
+              planned_court = CASE WHEN called_at IS NULL THEN court ELSE planned_court END,
               referee_user_id = COALESCE(referee_user_id, $2), version = version + 1, updated_at = now()
         WHERE id = $1 RETURNING *`,
       [m.id, role === 'referee' ? viewer.id : null],
