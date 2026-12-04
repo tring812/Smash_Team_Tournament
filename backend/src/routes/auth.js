@@ -37,7 +37,13 @@ module.exports = function registerAuthRoutes(api, { pool, config, id, me }) {
     await auth.revokeSession(pool, config, auth.parseCookies(req.headers.cookie)[auth.SESSION_COOKIE]);
     res.status(204).end();
   });
-  api.get('/me', (req, res) => res.json({ user: req.viewer, devLogin: config.devLogin }));
+  api.get('/me', async (req, res) => {
+    // isAthlete: tài khoản gắn hồ sơ VĐV ở một giải chưa xoá (người kiêm VĐV + trọng tài) → Bàn trọng tài ghi "Trọng tài / Vận động viên".
+    const isAthlete = req.viewer ? (await pool.query(
+      `SELECT EXISTS (SELECT 1 FROM athletes a JOIN tournaments t ON t.id = a.tournament_id
+                       WHERE a.user_id = $1 AND t.deleted_at IS NULL) AS x`, [req.viewer.id])).rows[0].x : false;
+    res.json({ user: req.viewer && { ...req.viewer, isAthlete }, devLogin: config.devLogin });
+  });
   api.post('/me/password', auth.requireAuth, loginLimiter, async (req, res) => {
     const u = await users.changeOwnPassword(pool, me(req), schemas.changePassword.parse(req.body));
     setSession(res, auth.signSession(config, u)); // giữ phiên hiện tại, các phiên khác bị đăng xuất

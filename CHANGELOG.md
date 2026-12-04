@@ -40,6 +40,7 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
 - **Biến `DEBUG_CLIENT_IP=1` (backend, tạm thời, mặc định tắt)**: ghi IP người dùng (`client_ip`), chuỗi `X-Forwarded-For` và IP kết nối vào log mỗi request, để kiểm tra `TRUST_PROXY` có đúng số proxy (Vercel → Render) không — nếu sai, giới hạn đăng nhập và số kết nối trực tiếp đang tính chung cho mọi người. Tắt lại sau khi kiểm tra.
 
 ### Fixed
+- **Nhãn *Trọng tài / Vận động viên* trên Bàn trọng tài** giờ hiện ngay khi tài khoản đã được gắn hồ sơ VĐV (ô *Cũng là trọng tài*), kể cả khi giải còn nháp hoặc người đó đã đánh xong hết trận — trước đây chỉ hiện khi còn trận sắp/đang đánh ở giải đã công bố. `GET /me` trả thêm `isAthlete`.
 - **Logo nhà tài trợ nét hơn trên Màn hình chiếu:** ảnh tải lên được giữ ở 480×192 (trước 320×128), lưu **PNG không mất nét** (chỉ nén WebP / JPEG khi ảnh quá lớn), thu nhỏ với chất lượng cao; logo SVG được vẽ vừa khung. Logo đã tải lên trước đây cần tải lại để nét hơn.
 - **Màn hình chiếu — Trận sắp tới:** tên cặp đấu luôn nằm ở dòng riêng dưới *giờ · sân · nội dung*; trước đây tên ngắn nằm cùng dòng còn tên dài bị đẩy xuống nên các dòng lộn xộn.
 - **Trang lịch công khai bị thu nhỏ trên điện thoại** (iPhone và Android): nhãn ẩn cho trình đọc màn hình trong thẻ trận thoát khỏi khung cuộn ngang của lịch theo sân, nới vùng hiển thị lên ~1030px nên trình duyệt thu nhỏ cả trang. Mọi khung cuộn giờ giữ phần tử bên trong.
