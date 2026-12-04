@@ -208,7 +208,7 @@ Màn hình BTC dùng suốt ngày thi đấu — **lịch giờ chỉ là dự k
 
 | Phần | Thao tác |
 |---|---|
-| **Tình trạng sân** | Ô **Trọng tài sân**. Trận đang ở sân: **Bàn điểm** · **Chuyển sân** · **Rút về** hàng chờ (khi chưa đánh) · **Trọng tài trận** |
+| **Tình trạng sân** | Ô **Trọng tài sân**. Trận đang ở sân: **Bàn điểm** · **Chuyển sân** · **Rút về** hàng chờ (khi chưa đánh) / **Huỷ gọi** (đang đánh mà tỉ số còn 0-0 — hỏi lại; trận về hàng chờ, xoá biên bản chọn giao cầu) · **Trọng tài trận** |
 | **Lịch ô HH:MM** | Trận xếp ở ô đó: **Gọi** vào sân · **Dời** (đồng hồ) · **Trọng tài trận**; trận đang ở sân khác có nút **Mở sân N** |
 | **Trận chờ** | Ô **tìm** theo mã đội (MS-A1) / tên VĐV / bảng; gợi ý của sân lên đầu, rồi trận dự kiến ở sân này; **Gọi** vào sân · **Dời** |
 
@@ -545,7 +545,7 @@ Tiền tố `/api`. Request ghi phải có header `X-Requested-With: fetch`. L�
 | POST · PUT | `/matches/:id/reopen` · `/matches/:id/referee` | BTC | Mở lại trận · phân công trọng tài cho trận (`refereeUserId`, hoặc `none: true` = *Chưa có trọng tài*; trận đang đánh cần `force: true` để đổi người chấm, không thì `409 REFEREE_LOCKED`; ghi nhật ký `assign_referee`, migration 016, 025) |
 | GET | `/tournaments/:id/courts` | BTC | Bảng điều phối: từng sân (trọng tài, trận đang chiếm, gợi ý) + hàng chờ |
 | PUT | `/tournaments/:id/courts/:court/referee` `{refereeUserId, move?}` | BTC | Giao / bỏ trọng tài phụ trách sân. Người đang phụ trách sân khác → `409 REFEREE_BUSY {fromCourt}`; `move: true` = chuyển sang sân này |
-| POST | `/matches/:id/call` `{court, refereeUserId?}` · `/matches/:id/uncall` | BTC | Gọi trận vào sân (tuỳ chọn phân công trọng tài trận) · rút về hàng chờ |
+| POST | `/matches/:id/call` `{court, refereeUserId?}` · `/matches/:id/uncall` | BTC | Gọi trận vào sân (tuỳ chọn phân công trọng tài trận) · rút về hàng chờ (cả trận đang đánh khi tỉ số còn 0-0) |
 | PATCH | `/matches/:id` `{court}` | BTC | Chỉ đổi sân (trận đang ở sân: sân mới phải trống). Đổi giờ dùng `PUT /matches/:id/placement`; gửi `scheduledAt` → `422` |
 | GET | `/users?q=` | BTC | Tìm tài khoản (tên / tên đăng nhập) để thêm vào giải — BTC không thấy tài khoản quản trị viên |
 
