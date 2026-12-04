@@ -246,8 +246,9 @@ export default function TvPage() {
                   {late(m) > 0 && m.scheduledAt && <span className="ml-1 text-xs sm:text-sm text-neutral-500 line-through">{fmtClock(new Date(m.scheduledAt).getTime())}</span>}</span>
                 {m.court && <span className="shrink-0 text-neutral-400">Sân {m.court}</span>}
                 <span className="shrink-0 font-bold text-red-400">{m.category.code}</span>
-                {late(m) > 0 && <span className="ml-auto shrink-0 rounded-full bg-amber-400 px-2 text-xs sm:text-sm font-black text-black sm:order-last">trễ +{late(m)}′</span>}
-                <span className="basis-full min-w-0 break-words sm:basis-auto sm:flex-1 sm:truncate">
+                {late(m) > 0 && <span className="ml-auto shrink-0 rounded-full bg-amber-400 px-2 text-xs sm:text-sm font-black text-black">trễ +{late(m)}′</span>}
+                {/* Tên cặp đấu luôn ở dòng riêng dưới giờ · sân · nội dung, dù ngắn hay dài, để các dòng thẳng hàng. */}
+                <span className="basis-full min-w-0 break-words">
                   <span className="sm:hidden">{shortTeamName(m.a)} <span className="text-neutral-400">vs</span> {shortTeamName(m.b)}</span>
                   <span className="hidden sm:inline">{m.a?.name} <span className="text-neutral-400">vs</span> {m.b?.name}</span>
                 </span>
