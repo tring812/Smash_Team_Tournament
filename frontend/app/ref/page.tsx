@@ -6,7 +6,7 @@ import { ArrowRight, MapPin, Megaphone, Radio, RefreshCw } from "lucide-react";
 import { api, loginUrl } from "../lib/api";
 import { usePoll } from "../lib/usePoll";
 import { makeMatcher } from "../lib/playerSearch";
-import type { Match } from "../lib/types";
+import type { Match, Viewer } from "../lib/types";
 import { Button, EmptyState, Notice, PageHeader, SearchBox } from "../components/ui";
 import { MatchCard } from "../components/MatchViews";
 
@@ -17,8 +17,9 @@ export default function RefereeQueuePage() {
   const q = usePoll((signal) => api<Match[]>("/referee/queue", { signal }), [], 10_000);
   // Người kiêm VĐV: trận mình thi đấu — được gọi ra sân thì nhắc ngay trên bàn trọng tài.
   const mine = usePoll((signal) => api<Match[]>("/referee/my-matches", { signal }), [], 10_000);
-  // shortcut: nhận biết người kiêm VĐV qua trận còn thi đấu; đã đánh hết trận thì chỉ ghi "Trọng tài". Cần nhãn cố định thì trả cờ từ /me.
-  const eyebrow = mine.data?.length ? "Trọng tài / Vận động viên" : "Trọng tài";
+  // Tài khoản gắn hồ sơ VĐV (BTC tick "Kiêm trọng tài") — không phụ thuộc còn trận hay giải đã công bố.
+  const meQ = usePoll((signal) => api<{ user: Viewer | null }>("/me", { signal }), [], 0);
+  const eyebrow = meQ.data?.user?.isAthlete || mine.data?.length ? "Trọng tài / Vận động viên" : "Trọng tài";
   const header = <PageHeader variant="atlas" eyebrow={eyebrow} title="Bàn trọng tài" desc="Chỉ hiện các trận BTC đã phân công cho bạn. Bấm thẳng vào thẻ trận để chấm điểm." />;
   const [filter, setFilter] = useState<QueueFilter>("all");
   const [query, setQuery] = useState("");

@@ -360,4 +360,20 @@ describe('HTTP API (PGlite)', { skip: hasPglite ? false : 'chưa cài @electric-
     assert.equal((await call(`/api/matches/${m2.id}/rallies`, { method: 'POST', cookie: c1, body: { type: 'start', server: 'a1', expectedSeq: 1 } })).status, 403);
     assert.equal((await call(`/api/matches/${m1.id}/rallies`, { method: 'POST', cookie: c1, body: { type: 'start', server: 'a1', expectedSeq: 1 } })).status, 200);
   });
+
+  test('GET /me: isAthlete khi tài khoản gắn hồ sơ VĐV (kể cả giải nháp, chưa có trận); giải đã xoá thì không tính', async () => {
+    // Tạo phiên trực tiếp: các test trước đã dùng hết lượt đăng nhập của bộ giới hạn.
+    const { SESSION_COOKIE, signSession } = require('../src/auth');
+    const boss = (await pool.query(`SELECT id, session_version FROM users WHERE username = 'boss'`)).rows[0];
+    const cookie = `${SESSION_COOKIE}=${signSession({ sessionSecret: 's'.repeat(40) }, boss)}`;
+    const viewer = (await (await call('/api/me', { cookie })).json()).user;
+    assert.equal(viewer.isAthlete, false);
+    assert.equal((await (await call('/api/me')).json()).user, null, 'khách không có user');
+    const svc = require('../src/services/tournamentService');
+    const t = await svc.createTournament(pool, viewer, { slug: 'http-me-athlete', name: 'Giải nháp', startsAt: new Date(Date.now() + 7 * 86_400_000).toISOString() });
+    await pool.query(`INSERT INTO athletes (tournament_id, full_name, name_key, user_id) VALUES ($1, 'Boss', 'boss', $2)`, [t.id, viewer.id]);
+    assert.equal((await (await call('/api/me', { cookie })).json()).user.isAthlete, true);
+    await pool.query('UPDATE tournaments SET deleted_at = now() WHERE id = $1', [t.id]);
+    assert.equal((await (await call('/api/me', { cookie })).json()).user.isAthlete, false);
+  });
 });

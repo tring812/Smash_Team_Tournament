@@ -12,6 +12,8 @@ export interface Viewer {
   username: string | null;
   full_name: string;
   role: Role;
+  /** Chỉ có ở GET /me: tài khoản gắn hồ sơ VĐV (kiêm VĐV + trọng tài). */
+  isAthlete?: boolean;
 }
 
 /** Tài khoản trong trang quản lý (chỉ admin hệ thống thấy). */
