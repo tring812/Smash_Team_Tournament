@@ -291,7 +291,7 @@ Trang **Quản trị › Vận động viên** (chỉ BTC): mỗi người một
 - Tìm theo tên (không dấu cũng được), MSSV, SĐT (gõ có dấu cách cũng được), CLB.
 - Nhãn **trùng tên** khi có ≥ 2 hồ sơ cùng tên; cảnh báo số VĐV chưa có MSSV/SĐT.
 - **Sửa hồ sơ**: đổi họ tên (cập nhật tên ở mọi đội của người đó), MSSV, SĐT, email, CLB. MSSV/SĐT trùng với người khác → báo lỗi ngay trong hộp thoại.
-- **Người kiêm trọng tài** (migration 024): ô *Cũng là trọng tài* gắn hồ sơ VĐV với một tài khoản trọng tài / BTC **của giải** (tài khoản trùng tên được đưa lên đầu, BTC tự chọn; mỗi tài khoản gắn một VĐV — trùng → `409 ATHLETE_DUPLICATE`; nhật ký chỉ ghi trường `userId` đã đổi). Từ đó "người bận" xét cả hai vai:
+- **Người kiêm trọng tài** (migration 024): tick ô **Kiêm trọng tài** trong hộp *Sửa hồ sơ VĐV* rồi chọn tài khoản trọng tài / BTC **của giải** (tài khoản trùng tên được đưa lên đầu và tự chọn sẵn khi chỉ có một; bỏ tick là gỡ liên kết). Danh sách VĐV có nút lọc **Kiêm trọng tài (N)**. Mỗi tài khoản gắn một VĐV — trùng → `409 ATHLETE_DUPLICATE`; nhật ký chỉ ghi trường `userId` đã đổi. Từ đó "người bận" xét cả hai vai:
   - gọi trận khi VĐV đang cầm còi trận đang ở sân → `409 PLAYER_BUSY`; gán trọng tài đang thi đấu, hoặc là VĐV của chính trận → `409 REFEREE_BUSY`;
   - xếp lịch: VĐV thi đấu cùng khung với trận mình cầm còi → `409 PLAYER_TAKEN` / `REFEREE_TAKEN`;
   - Điều phối sân: VĐV đang cầm còi hiện *đang ở sân N*, và sân không gợi ý trận của chính trọng tài sân đó.
