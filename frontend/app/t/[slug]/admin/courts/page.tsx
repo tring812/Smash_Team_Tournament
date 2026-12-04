@@ -591,6 +591,17 @@ function NowCell({ c, sug, now, onOpen }: { c: CourtRow; sug: Match | undefined;
   );
 }
 
+/**
+ * Người sẽ chấm khi gọi trận `m` vào sân có trọng tài sân `courtRef` — đúng thứ tự máy chủ chốt lúc gọi:
+ * "Chưa có trọng tài" → không ai (chỉ BTC); gán riêng → người đó; không thì trọng tài sân.
+ */
+function refereeLine(m: Match, courtRef: { id: string; name: string } | null): { text: string; missing: boolean } {
+  if (m.noReferee) return { text: "Chưa có trọng tài (chỉ BTC chấm)", missing: true };
+  if (m.referee) return { text: `TT trận: ${m.referee.name}`, missing: false };
+  if (courtRef) return { text: `TT: theo sân (${courtRef.name})`, missing: false };
+  return { text: "Chưa chọn trọng tài — gọi vào sân này thì chỉ BTC chấm", missing: true };
+}
+
 /** Ô chọn trọng tài trận (trống = theo trọng tài sân). */
 function MatchRefSelect({ m, courtRef, staff, saving, onAssign, notes }: {
   m: Match; courtRef: { id: string; name: string } | null | undefined; staff: Staff[]; saving: boolean;
@@ -673,6 +684,15 @@ function SheetRow({ m, q, suggested = false, withRef = false, court, courtBusy, 
             </div>
           )}
           {waiting && !q && <p className="mt-1 text-xs text-slate-500">Chưa đủ 2 đội — chưa gọi được.</p>}
+          {waiting && q && !withRef && (() => {
+            // Hàng trận chờ không có ô chọn (cho gọn) nhưng vẫn phải thấy ai sẽ chấm: trọng tài gán riêng được giữ khi gọi.
+            const r = refereeLine(m, courtRef);
+            return (
+              <p className={`mt-1 flex items-center gap-1 text-xs ${r.missing ? "text-amber-800" : "text-slate-600"}`}>
+                <UserCheck className="h-3.5 w-3.5 shrink-0" aria-hidden />{r.text}
+              </p>
+            );
+          })()}
           {isOnCourt(m) && m.court !== null && m.court !== court && (
             <Button variant="ghost" className="mt-1 min-h-11 px-2 text-xs" onClick={() => onOpenCourt(m.court!)}>Mở sân {m.court}</Button>
           )}
