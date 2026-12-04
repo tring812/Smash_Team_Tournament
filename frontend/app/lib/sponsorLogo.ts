@@ -4,6 +4,14 @@
 export const MAX_LOGO_CHARS = 60000;
 const BOX = { w: 320, h: 128 };
 
+/** Thanh TV: lặp `items` tới khi có ít nhất `min` logo, để một nửa dải chạy luôn dài hơn khung (không lộ khoảng trống). */
+export function fillSponsors<T>(items: T[], min = 8): T[] {
+  if (!items.length) return [];
+  const out: T[] = [];
+  while (out.length < min) out.push(...items);
+  return out;
+}
+
 /** Kích thước vừa khung w×h, giữ tỉ lệ, không phóng to ảnh nhỏ. */
 export function fitBox(width: number, height: number, maxW = BOX.w, maxH = BOX.h): { width: number; height: number } {
   const k = Math.min(1, maxW / width, maxH / height);
