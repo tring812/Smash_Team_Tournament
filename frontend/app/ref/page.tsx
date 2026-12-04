@@ -17,9 +17,11 @@ export default function RefereeQueuePage() {
   const q = usePoll((signal) => api<Match[]>("/referee/queue", { signal }), [], 10_000);
   // Người kiêm VĐV: trận mình thi đấu — được gọi ra sân thì nhắc ngay trên bàn trọng tài.
   const mine = usePoll((signal) => api<Match[]>("/referee/my-matches", { signal }), [], 10_000);
+  // shortcut: nhận biết người kiêm VĐV qua trận còn thi đấu; đã đánh hết trận thì chỉ ghi "Trọng tài". Cần nhãn cố định thì trả cờ từ /me.
+  const eyebrow = mine.data?.length ? "Trọng tài / Vận động viên" : "Trọng tài";
+  const header = <PageHeader variant="atlas" eyebrow={eyebrow} title="Bàn trọng tài" desc="Chỉ hiện các trận BTC đã phân công cho bạn. Bấm thẳng vào thẻ trận để chấm điểm." />;
   const [filter, setFilter] = useState<QueueFilter>("all");
   const [query, setQuery] = useState("");
-  const header = <PageHeader variant="atlas" eyebrow="Trọng tài" title="Bàn trọng tài" desc="Chỉ hiện các trận BTC đã phân công cho bạn. Bấm thẳng vào thẻ trận để chấm điểm." />;
 
   const matches = useMemo(() => q.data ?? [], [q.data]);
   const isUrgent = (m: Match) => m.status === "live" || Boolean(m.calledAt);
