@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRightLeft, CalendarClock, Clock, Coffee, FileText, Megaphone, PenLine, Pencil, Search, Sparkles, Undo2, UserCheck } from "lucide-react";
+import { ArrowRightLeft, CalendarClock, Check, Clock, Coffee, Copy, FileText, Megaphone, PenLine, Pencil, Search, Sparkles, Undo2, UserCheck, Video } from "lucide-react";
 import { api, ApiError, fmtTime, isoToVnLocal } from "../../../../lib/api";
 import { usePoll } from "../../../../lib/usePoll";
 import { useLive } from "../../../../lib/useLive";
@@ -358,6 +358,7 @@ export default function CourtsPage() {
         title={sheet ? `Sân ${sheet.court}${sheetSlot ? ` · ${timeOf(sheetSlot.startsAt)}` : ""}` : ""}>
         {sheet && sc && (
           <div className="space-y-4">
+            <ObsLink slug={t.slug} court={sc.court} />
             <section aria-label={`Tình trạng sân ${sc.court}`} className="rounded-xl border border-slate-200 p-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${!sc.current ? "bg-emerald-50 text-emerald-700" : sc.current.status === "live" ? "bg-red-600 text-white" : "bg-amber-400 text-black"}`}>
@@ -513,6 +514,40 @@ export default function CourtsPage() {
         )}
       </Modal>
     </div>
+  );
+}
+
+/**
+ * Link khung tỉ số OBS của sân (trang công khai `/t/<slug>/obs/<sân>`, tự theo trận đang ở sân):
+ * chép để dán vào OBS › Sources › Browser, hoặc mở thử ở tab mới.
+ */
+function ObsLink({ slug, court }: { slug: string; court: number }) {
+  const path = `/t/${encodeURIComponent(slug)}/obs/${court}`;
+  const [copied, setCopied] = useState(false);
+  // Hộp thoại sân chỉ hiện sau khi bấm (chỉ render ở trình duyệt) nên đọc origin trực tiếp được.
+  const origin = typeof window === "undefined" ? "" : window.location.origin;
+  useEffect(() => {
+    if (!copied) return;
+    const i = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(i);
+  }, [copied]);
+  const url = `${origin}${path}`;
+  const copy = () => { void navigator.clipboard?.writeText(url).then(() => setCopied(true), () => {}); };
+  return (
+    <section aria-label={`Khung tỉ số livestream sân ${court}`} className="rounded-xl border border-slate-200 p-3">
+      <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-slate-600"><Video className="h-4 w-4 text-primary" aria-hidden />Khung tỉ số livestream (OBS)</p>
+      <div className="flex flex-wrap gap-2">
+        <label className="min-w-0 flex-1 basis-48">
+          <span className="sr-only">Link khung OBS sân {court}</span>
+          <input readOnly value={url} onFocus={(e) => e.currentTarget.select()} className={`${textInputClass} min-h-11 font-mono text-xs sm:text-xs`} />
+        </label>
+        <Button variant="outline" className="px-3" onClick={copy} aria-label={`Chép link khung OBS sân ${court}`}>
+          {copied ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}<span aria-live="polite">{copied ? "Đã chép" : "Sao chép"}</span>
+        </Button>
+        <a href={path} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-black px-4 text-sm font-bold text-white hover:bg-black/85">Mở khung</a>
+      </div>
+      <p className="mt-2 text-xs text-slate-500">OBS › Sources › Browser › dán link · 1920×1080 · nền trong suốt. Khung tự chuyển sang trận mới khi sân {court} gọi trận khác.</p>
+    </section>
   );
 }
 
