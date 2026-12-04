@@ -60,7 +60,6 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
 - **CRUD tài khoản (trừ Admin) & sửa quyền trọng tài theo giải:** thêm `DELETE /api/admin/users/:id` và nút xoá cho tài khoản thường trên trang Tài khoản (chặn xoá admin/chính mình/người tạo giải; thêm migration `022_delete_non_admin_user.sql` giữ nhật ký với `actor_user_id = NULL`), trả `referee_tournament_ids` trong `GET /api/admin/users`, và cho phép chỉnh sửa trực tiếp danh sách giải làm trọng tài (`refereeTournamentIds`) khi sửa tài khoản qua `PATCH /api/admin/users/:id`.
 
 ### Changed
-- **Người kiêm VĐV + trọng tài vừa cầm còi xong cũng được nghỉ**: *Điều phối sân* tính trận họ vừa chấm vào *Phút nghỉ giữa 2 trận* (nhãn "đang nghỉ", không gợi ý trận của họ ngay) như khi họ vừa thi đấu xong.
 - **Nhắc BTC khi VĐV vắng quá 5′** sau khi trọng tài báo *chưa vào sân*: nhãn trên *Điều phối sân* thêm viền vàng *"vắng N′, xử W.O.?"*; hộp thao tác sân ghi rõ số phút vắng. Máy vẫn không tự xử W.O.
 - **Màu nhấn đổi từ cam sang đỏ** `#ff484e`: nút chính, tab đang chọn, viền, dải đầu trang và vệt sáng về lại tông đỏ (tương phản 5,8:1 trên nền, 5,3:1 trên thẻ). Thay cho màu cam `#ff4210` ở mục bên dưới.
 - **Màu nhấn và font theo template Atlas:** màu nhấn `#ff4210` (nút chính, tab đang chọn, thanh tiến độ, viền, dải đầu trang và vệt sáng chuyển sang tông cam-đỏ của template) và font **Hanken Grotesk** cho toàn bộ trang, thay Inter + Barlow Condensed. Font tự phục vụ một tệp WOFF2 Latin/tiếng Việt ~40 KB (trước 5 tệp ~131 KB). Màu trạng thái (lỗi, đang đánh, cảnh báo) giữ nguyên.
