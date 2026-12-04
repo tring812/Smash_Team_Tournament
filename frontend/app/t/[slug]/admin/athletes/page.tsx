@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
-import { IdCard, Pencil, Phone, Search, UserRound, UserX } from "lucide-react";
+import { IdCard, Pencil, Phone, Search, UserCheck, UserRound, UserX } from "lucide-react";
 import { api } from "../../../../lib/api";
 import { usePoll } from "../../../../lib/usePoll";
 import type { Athlete, AthleteDisqualification, Staff } from "../../../../lib/types";
@@ -18,6 +18,7 @@ export default function AthletesPage() {
   const { t, version, busy, act } = useAdmin();
   const list = usePoll((s) => api<Athlete[]>(`/tournaments/${t.id}/athletes`, { signal: s }), [t.id, version], 60_000);
   const [q, setQ] = useState("");
+  const [onlyRef, setOnlyRef] = useState(false);
   const [editing, setEditing] = useState<Athlete | null>(null);
   const staff = usePoll((s) => api<Staff[]>(`/tournaments/${t.id}/staff`, { signal: s }), [t.id, version], 120_000);
   const [disqualifying, setDisqualifying] = useState<Athlete | null>(null);
@@ -25,9 +26,10 @@ export default function AthletesPage() {
   const rows = useMemo(() => {
     const k = fold(q.trim());
     const digits = q.replace(/\D/g, "");
-    return (list.data ?? []).filter((a) => !k || fold(a.full_name).includes(k) || fold(a.club).includes(k)
+    return (list.data ?? []).filter((a) => !onlyRef || a.user_id).filter((a) => !k || fold(a.full_name).includes(k) || fold(a.club).includes(k)
       || (a.student_id ?? "").toLowerCase().includes(k) || (digits.length >= 3 && (a.phone ?? "").includes(digits)));
-  }, [list.data, q]);
+  }, [list.data, q, onlyRef]);
+  const refCount = (list.data ?? []).filter((a) => a.user_id).length;
   const missing = (list.data ?? []).filter((a) => !a.student_id && !a.phone).length;
   const homonyms = useMemo(() => {
     const c = new Map<string, number>();
@@ -59,16 +61,22 @@ export default function AthletesPage() {
 
       <Card title={`Danh sách (${list.data?.length ?? 0})`} hint="Sửa thông tin hoặc truất quyền VĐV; MSSV / SĐT chỉ BTC thấy."
         actions={
-          <div className="relative w-full sm:w-72">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <button type="button" aria-pressed={onlyRef} onClick={() => setOnlyRef(!onlyRef)}
+            className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-bold transition-colors ${onlyRef ? "bg-primary text-on-primary" : "border border-line bg-surface text-slate-600"}`}>
+            <UserCheck className="h-4 w-4" aria-hidden />Kiêm trọng tài ({refCount})
+          </button>
+          <div className="relative min-w-0 flex-[1_1_12rem] sm:w-72 sm:flex-none">
             <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
             <label htmlFor="ath-q" className="sr-only">Tìm VĐV</label>
             <input id="ath-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tên, MSSV, SĐT, CLB…" autoComplete="off"
               className="atlas-field min-h-11 w-full rounded-xl border pl-11 pr-4 text-sm outline-none focus:ring-2 focus:ring-primary/35" />
           </div>
+          </div>
         }>
         {list.error && <Notice kind="error">{list.error}</Notice>}
         {!list.data ? <CardSkeleton rows={4} /> : rows.length === 0 ? (
-          <EmptyState icon={<UserRound className="h-10 w-10" />} title={q ? "Không tìm thấy" : "Chưa có VĐV"} desc={q ? undefined : "VĐV được tạo khi nhập danh sách ở Nội dung & VĐV."} />
+          <EmptyState icon={<UserRound className="h-10 w-10" />} title={q || onlyRef ? "Không tìm thấy" : "Chưa có VĐV"} desc={q || onlyRef ? undefined : "VĐV được tạo khi nhập danh sách ở Nội dung & VĐV."} />
         ) : (
           <>
             <div className="hidden overflow-x-auto rounded-xl md:block">
@@ -201,6 +209,13 @@ function EditAthlete({ athlete, staff, onClose, onSaved }: { athlete: Athlete | 
   });
   // Gợi ý theo tên trùng (BTC vẫn tự chọn): người kiêm trọng tài thường có tài khoản cùng họ tên.
   const sameName = (s: Staff) => Boolean(athlete) && fold(s.full_name) === fold(athlete?.full_name ?? "");
+  const [isRef, setIsRef] = useState(Boolean(athlete?.user_id));
+  const toggleRef = (on: boolean) => {
+    setIsRef(on);
+    // Tick: chọn sẵn tài khoản trùng tên nếu chỉ có một; bỏ tick: gỡ liên kết.
+    const same = staff.filter(sameName);
+    setF({ ...f, userId: on ? (f.userId || (same.length === 1 ? same[0]!.user_id : "")) : "" });
+  };
   const [err, setErr] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -239,13 +254,21 @@ function EditAthlete({ athlete, staff, onClose, onSaved }: { athlete: Athlete | 
           </div>
           <Field label="Email" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} maxLength={254} autoComplete="off" />
           <Field label="CLB / Khoa" value={f.club} onChange={(e) => setF({ ...f, club: e.target.value })} maxLength={120} />
-          <Select label="Cũng là trọng tài (tài khoản)" value={f.userId} onChange={(e) => setF({ ...f, userId: e.target.value })}>
-            <option value="">— Không cầm còi —</option>
-            {[...staff].sort((x, y) => Number(sameName(y)) - Number(sameName(x))).map((s) => (
-              <option key={s.user_id} value={s.user_id}>{s.full_name}{s.role === "organizer" ? " (BTC)" : ""}{sameName(s) ? " · trùng tên" : ""}</option>
-            ))}
-          </Select>
-          <p className="-mt-2 text-xs text-slate-500">Gắn để hệ thống không gọi người này thi đấu khi đang cầm còi, và ngược lại.</p>
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-bold text-slate-900">
+            <input type="checkbox" className="h-5 w-5 accent-primary" checked={isRef} onChange={(e) => toggleRef(e.target.checked)} />
+            Kiêm trọng tài
+          </label>
+          {isRef && (
+            <>
+              <Select label="Tài khoản trọng tài" required value={f.userId} onChange={(e) => setF({ ...f, userId: e.target.value })}>
+                <option value="">— Chọn tài khoản —</option>
+                {[...staff].sort((x, y) => Number(sameName(y)) - Number(sameName(x))).map((s) => (
+                  <option key={s.user_id} value={s.user_id}>{s.full_name}{s.role === "organizer" ? " (BTC)" : ""}{sameName(s) ? " · trùng tên" : ""}</option>
+                ))}
+              </Select>
+              <p className="-mt-2 text-xs text-slate-500">Hệ thống không gọi người này thi đấu khi đang cầm còi, và ngược lại. Chưa có tài khoản thì tạo ở trang Ban tổ chức &amp; trọng tài.</p>
+            </>
+          )}
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={onClose}>Huỷ</Button>
             <Button type="submit" variant="primary" loading={saving}>Lưu</Button>
