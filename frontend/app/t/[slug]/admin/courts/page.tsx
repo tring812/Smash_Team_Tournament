@@ -539,12 +539,12 @@ function ObsLink({ slug, court }: { slug: string; court: number }) {
       <div className="flex flex-wrap gap-2">
         <label className="min-w-0 flex-1 basis-48">
           <span className="sr-only">Link khung OBS sân {court}</span>
-          <input readOnly value={url} onFocus={(e) => e.currentTarget.select()} className={`${textInputClass} min-h-11 font-mono text-xs sm:text-xs`} />
+          <input readOnly value={url} onFocus={(e) => e.currentTarget.select()} className={`${textInputClass} min-h-11 text-xs tabular-nums sm:text-xs`} />
         </label>
         <Button variant="outline" className="px-3" onClick={copy} aria-label={`Chép link khung OBS sân ${court}`}>
           {copied ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}<span aria-live="polite">{copied ? "Đã chép" : "Sao chép"}</span>
         </Button>
-        <a href={path} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-black px-4 text-sm font-bold text-white hover:bg-black/85">Mở khung</a>
+        <a href={path} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-bold text-on-primary hover:bg-primary-hover">Mở khung</a>
       </div>
       <p className="mt-2 text-xs text-slate-500">OBS › Sources › Browser › dán link · 1920×1080 · nền trong suốt. Khung tự chuyển sang trận mới khi sân {court} gọi trận khác.</p>
     </section>
