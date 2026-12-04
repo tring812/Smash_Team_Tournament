@@ -170,6 +170,11 @@ async function lockScorable(c, matchId, viewer, opts = {}) {
   if (!m.entry_a_id || !m.entry_b_id) throw conflict('MISSING_ENTRY', 'Trận chưa đủ 2 đội');
   if (m.status === 'cancelled') throw conflict('MATCH_CANCELLED', 'Trận đã bị huỷ do có đội bị truất quyền');
   if (FINAL_STATUSES.has(m.status)) throw conflict('MATCH_CLOSED', 'Trận đã kết thúc');
+  // Trọng tài chỉ điều khiển trận (bắt đầu, chọn giao / nhận cầu, cộng điểm, xử thắng…) sau khi BTC bấm "Gọi" ở
+  // Điều phối sân. BTC / quản trị viên không bị chặn (vẫn bắt đầu / nhập điểm thẳng được).
+  if (role === 'referee' && m.status !== 'live' && !m.called_at) {
+    throw conflict('MATCH_NOT_CALLED', 'Trận chưa được BTC gọi vào sân — chờ BTC bấm "Gọi" ở Điều phối sân rồi mới điều khiển trận');
+  }
   if (opts.claim !== false && m.status !== 'live') {
     // Ghi điểm/chọn giao đầu tiên tự nhận sân, cùng khoá với thao tác điều phối.
     await claimMatchCourt(c, m, role);

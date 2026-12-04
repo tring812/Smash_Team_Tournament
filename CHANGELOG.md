@@ -67,6 +67,7 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
 - **CRUD tài khoản (trừ Admin) & sửa quyền trọng tài theo giải:** thêm `DELETE /api/admin/users/:id` và nút xoá cho tài khoản thường trên trang Tài khoản (chặn xoá admin/chính mình/người tạo giải; thêm migration `022_delete_non_admin_user.sql` giữ nhật ký với `actor_user_id = NULL`), trả `referee_tournament_ids` trong `GET /api/admin/users`, và cho phép chỉnh sửa trực tiếp danh sách giải làm trọng tài (`refereeTournamentIds`) khi sửa tài khoản qua `PATCH /api/admin/users/:id`.
 
 ### Changed
+- **Trọng tài chỉ điều khiển trận sau khi BTC gọi vào sân**: tài khoản trọng tài không còn tự bắt đầu / chọn giao cầu / cộng điểm / xử W.O. trận chưa được gọi — phải chờ BTC bấm *Gọi* ở Điều phối sân (máy chủ trả `409 MATCH_NOT_CALLED`). Bàn điểm hiện thông báo chờ gọi và tự mở khoá khi BTC gọi (tải lại mỗi 5 giây). BTC / quản trị viên không bị ảnh hưởng.
 - **Bàn trọng tài ghi "Trọng tài / Vận động viên"** ở đầu trang với tài khoản kiêm VĐV (còn trận thi đấu ở giải đang diễn ra).
 - **Logo nhà tài trợ trên Màn hình chiếu chạy ngang liên tục** thay cho xoay vòng 4 logo / 8 giây: logo lớn hơn, mờ dần ở hai mép; bật *giảm chuyển động* trên máy thì dải đứng yên.
 - **Ô tick "Kiêm trọng tài" cho VĐV**: hộp *Sửa hồ sơ VĐV* có ô tick thay cho danh sách chọn "Cũng là trọng tài"; tick thì chọn tài khoản (tự chọn sẵn tài khoản trùng tên nếu chỉ có một), bỏ tick là gỡ. Trang *Vận động viên* có nút lọc **Kiêm trọng tài (N)**.

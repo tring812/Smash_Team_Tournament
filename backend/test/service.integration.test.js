@@ -176,7 +176,7 @@ describe('tournament service (real Postgres)', { skip }, () => {
     const s2Assigned = await matchSvc.assignReferee(pool, ADMIN, s2.id, REF.id);
     const started = await beginMatch(pool, ADMIN, REF, s1);
     await matchSvc.recordScore(pool, REF, s1.id, { action: 'finish', version: started.version, games: twoNil('a') });
-    await matchSvc.recordScore(pool, REF, s2.id, { action: 'walkover', version: s2Assigned.version, walkoverWinner: 'b' });
+    await matchSvc.recordScore(pool, ADMIN, s2.id, { action: 'walkover', version: s2Assigned.version, walkoverWinner: 'b' });
     br = await matchSvc.getBracket(pool, ms.id);
     const fin = br.rounds[1].matches[0];
     assert.deepEqual([fin.a.name, fin.b.name], ['An', 'Dũng']);
