@@ -256,6 +256,7 @@ Backend đọc và kiểm tra cấu hình **một lần lúc khởi động**; t
 | `DATABASE_URL` | backend | ✓ | `postgres://…`; `pglite:<thư mục>` chỉ khi dev (bị từ chối ở production) |
 | `SESSION_SECRET` | backend | ✓ | ≥ 32 ký tự, ký cookie phiên. Lấy từ secret manager, không commit |
 | `PUBLIC_ORIGIN` | backend | ✓ (prod) | Origin của web, vd `https://giai.example.com` (https ở production) — dùng kiểm tra CSRF |
+| `EXTRA_ORIGINS` | backend | | Origin dự phòng cũng được qua kiểm tra CSRF, cách nhau dấu phẩy; không hỗ trợ `*` |
 | `NODE_ENV` | backend | | `development` / `test` / `production` |
 | `PORT` | backend | | Mặc định `5100` |
 | `LOG_LEVEL` | backend | | `debug` / `info` (mặc định) / `warn` / `error` — log JSON một dòng/sự kiện |

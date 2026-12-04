@@ -38,3 +38,20 @@ test('DEBUG_CLIENT_IP: mặc định tắt, chỉ bật khi đúng "1"', () => {
   assert.equal(loadConfig({ ...good, DEBUG_CLIENT_IP: 'true' }).debugClientIp, false);
   assert.equal(loadConfig({ ...good, DEBUG_CLIENT_IP: '1' }).debugClientIp, true);
 });
+
+test('EXTRA_ORIGINS: danh sách origin chính xác, từ chối path, * và http ở production', () => {
+  assert.deepEqual(loadConfig(good).extraOrigins, []);
+  assert.deepEqual(loadConfig({ ...good, EXTRA_ORIGINS: 'https://a.example.com, https://b.example.com' }).extraOrigins,
+    ['https://a.example.com', 'https://b.example.com']);
+  for (const bad of ['https://a.example.com/', 'https://*.example.com', 'http://a.example.com', 'abc']) {
+    assert.throws(() => loadConfig({ ...good, EXTRA_ORIGINS: bad }), /EXTRA_ORIGINS/);
+  }
+});
+test('csrfGuard: nhận origin chính và dự phòng, chặn origin lạ', () => {
+  const { csrfGuard } = require('../src/auth');
+  const guard = csrfGuard('https://giai.example.com', ['https://du-phong.example.com']);
+  const run = (origin) => { let err; guard({ method: 'POST', headers: { origin, 'x-requested-with': 'fetch' } }, null, (e) => { err = e; }); return err; };
+  assert.equal(run('https://giai.example.com'), undefined);
+  assert.equal(run('https://du-phong.example.com'), undefined);
+  assert.equal(run('https://la.example.com').status, 403);
+});

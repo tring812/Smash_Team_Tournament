@@ -197,12 +197,14 @@ function requireAdmin(req, _res, next) {
  * CSRF: request thay đổi dữ liệu phải có header tuỳ biến (form/thẻ img không gửi được)
  * và, nếu trình duyệt gửi Origin, Origin phải đúng site của app.
  * @param {string} publicOrigin
+ * @param {string[]} [extraOrigins]
  */
-function csrfGuard(publicOrigin) {
+function csrfGuard(publicOrigin, extraOrigins = []) {
+  const allowed = new Set([publicOrigin, ...extraOrigins]);
   return (req, _res, next) => {
     if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
     const origin = req.headers.origin;
-    if (req.headers['x-requested-with'] !== 'fetch' || (origin && origin !== publicOrigin)) {
+    if (req.headers['x-requested-with'] !== 'fetch' || (origin && !allowed.has(origin))) {
       return next(new HttpError(403, 'CSRF', 'Yêu cầu không hợp lệ'));
     }
     return next();
