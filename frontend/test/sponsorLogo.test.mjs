@@ -12,11 +12,13 @@ Module._extensions[".ts"] = (mod, filename) => {
 };
 const { fitBox, fillSponsors, MAX_LOGO_CHARS } = load("../app/lib/sponsorLogo.ts");
 
-test("fitBox giữ tỉ lệ trong khung 320×128 và không phóng to ảnh nhỏ", () => {
-  assert.deepEqual(fitBox(1600, 400), { width: 320, height: 80 });
-  assert.deepEqual(fitBox(500, 500), { width: 128, height: 128 });
+test("fitBox giữ tỉ lệ trong khung 480×192, không phóng to ảnh raster nhỏ, phóng vừa khung ảnh vector", () => {
+  assert.deepEqual(fitBox(1600, 400), { width: 480, height: 120 });
+  assert.deepEqual(fitBox(500, 500), { width: 192, height: 192 });
   assert.deepEqual(fitBox(100, 40), { width: 100, height: 40 });
-  assert.deepEqual(fitBox(5000, 1), { width: 320, height: 1 });
+  assert.deepEqual(fitBox(5000, 1), { width: 480, height: 1 });
+  assert.deepEqual(fitBox(100, 40, 480, 192, true), { width: 480, height: 192 });
+  assert.deepEqual(fitBox(50, 50, 480, 192, true), { width: 192, height: 192 });
 });
 
 test("giới hạn logo khớp schema máy chủ", () => {
