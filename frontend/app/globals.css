@@ -191,6 +191,12 @@ body {
 /* Liên kết chữ nhỏ trong dòng (vd "Biên bản"): nới vùng chạm lên ~44px mà không đổi bố cục. */
 .tap-area { position: relative; }
 .tap-area::after { content: ""; position: absolute; inset: -0.75rem -0.375rem; }
+/* Màn hình TV: logo nhà tài trợ chạy ngang liên tục (dải gồm 2 bản giống nhau, trượt -50% là nối liền); mờ dần ở hai mép. */
+@keyframes sponsor-marquee { to { transform: translateX(-50%); } }
+.sponsor-marquee { animation: sponsor-marquee 30s linear infinite; }
+.sponsor-marquee-mask { mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent); }
+/* Giảm chuyển động: đứng yên (không để quy tắc 0.01ms chung biến vòng lặp vô hạn thành nhấp nháy). */
+@media (prefers-reduced-motion: reduce) { .sponsor-marquee { animation: none; } }
 /* Bàn điểm: vuốt xuống ở đầu trang trên Android không tải lại trang giữa trận. */
 html:has([data-ref-scoring]) { overscroll-behavior-y: none; }
 /* Bàn điểm trên điện thoại: bỏ chân trang giới thiệu, trọng tài chỉ cần bảng điểm. */

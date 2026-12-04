@@ -9,36 +9,32 @@ import { useLive } from "../../../lib/useLive";
 import { useMatchPatches } from "../../../lib/useMatchPatches";
 import { LATE_MINUTES, projectSchedule } from "../../../lib/projection";
 import type { Match, Sponsor, Tournament } from "../../../lib/types";
+import { fillSponsors } from "../../../lib/sponsorLogo";
 import { matchTitle } from "../../../components/MatchViews";
 import { shortTeamName } from "../../../lib/playerSearch";
 
 const clockFmt = new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit" });
 const fmtClock = (ms: number) => clockFmt.format(new Date(ms));
 
-/** Thanh nhà tài trợ: mỗi lượt tối đa 4 logo, quá thì xoay vòng. */
-const SPONSORS_PER_VIEW = 4;
-const SPONSOR_ROTATE_MS = 8_000;
+/** Thanh nhà tài trợ chạy ngang liên tục: lặp danh sách cho đủ dài rồi nhân đôi, trượt -50% là khớp nối liền mạch. */
+const SPONSOR_SECONDS_EACH = 3;
 
 /** Logo nhà tài trợ giữa đầu trang. Logo nằm trên nền sáng vì đa số logo thiết kế cho nền trắng. */
 function SponsorStrip({ sponsors }: { sponsors: Sponsor[] }) {
-  const pages = Math.ceil(sponsors.length / SPONSORS_PER_VIEW);
-  const [page, setPage] = useState(0);
-  useEffect(() => {
-    if (pages <= 1) return;
-    const i = setInterval(() => setPage((p) => (p + 1) % pages), SPONSOR_ROTATE_MS);
-    return () => clearInterval(i);
-  }, [pages]);
   if (!sponsors.length) return null;
-  const shown = sponsors.slice((page % pages) * SPONSORS_PER_VIEW, (page % pages + 1) * SPONSORS_PER_VIEW);
+  const set = fillSponsors(sponsors);
+  const chip = (s: Sponsor, k: string, hidden: boolean) => (
+    <li key={k} aria-hidden={hidden || undefined} className="flex h-14 w-32 shrink-0 items-center justify-center rounded-lg bg-fg p-1.5 lg:h-20 lg:w-40">
+      {/* eslint-disable-next-line @next/next/no-img-element -- data URL nhỏ, không qua bộ tối ưu ảnh */}
+      <img src={s.logo} alt={hidden ? "" : s.name} title={s.name} className="max-h-full max-w-full object-contain" />
+    </li>
+  );
   return (
-    <section aria-label="Nhà tài trợ" className="flex min-w-0 items-center justify-center gap-2 max-md:basis-full md:flex-[1_1_0] lg:gap-3">
-      <ul key={page % pages} className="flex w-full min-w-0 animate-fade-up items-center justify-center gap-2 lg:gap-3">
-        {shown.map((s) => (
-          <li key={s.id} className="flex h-12 min-w-0 flex-[0_1_7.5rem] items-center justify-center rounded-lg bg-fg px-2 py-1.5 lg:h-16 lg:flex-[0_1_9rem] lg:px-3">
-            {/* eslint-disable-next-line @next/next/no-img-element -- data URL nhỏ, không qua bộ tối ưu ảnh */}
-            <img src={s.logo} alt={s.name} title={s.name} className="max-h-full max-w-full object-contain" />
-          </li>
-        ))}
+    <section aria-label="Nhà tài trợ" className="sponsor-marquee-mask min-w-0 overflow-hidden max-md:basis-full md:flex-[1_1_0]">
+      <ul className="sponsor-marquee flex w-max gap-2 lg:gap-3" style={{ animationDuration: `${set.length * SPONSOR_SECONDS_EACH}s` }}>
+        {/* Bản đầu: mỗi nhà tài trợ đọc một lần; phần lặp và bản thứ hai chỉ để hình chạy liền, trình đọc màn hình bỏ qua. */}
+        {set.map((s, i) => chip(s, `a${i}`, i >= sponsors.length))}
+        {set.map((s, i) => chip(s, `b${i}`, true))}
       </ul>
     </section>
   );
