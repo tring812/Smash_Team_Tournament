@@ -19,7 +19,7 @@ export function completeScore(games: Game[], rules: Match["rules"]): boolean {
 export interface ScoreAccess {
   checked: boolean;
   allowed: boolean;
-  code: "UNAUTHENTICATED" | "UNASSIGNED" | "OTHER_REFEREE" | null;
+  code: "UNAUTHENTICATED" | "UNASSIGNED" | "OTHER_REFEREE" | "NOT_CALLED" | null;
   reason: string | null;
 }
 
@@ -28,7 +28,7 @@ export interface ScoreAccess {
  * Máy chủ luôn kiểm tra lại; khi `viewer === undefined` (chưa tải xong hoặc lỗi mạng) giữ `allowed: true` để tránh khoá nhầm lúc mất mạng.
  */
 export function canViewerScoreMatch(
-  match: Pick<Match, "tournamentId" | "court" | "referee" | "courtReferee" | "noReferee">,
+  match: Pick<Match, "tournamentId" | "court" | "referee" | "courtReferee" | "noReferee" | "status" | "calledAt">,
   viewer: Viewer | null | undefined,
   tournaments: TournamentSummary[] | null | undefined,
 ): ScoreAccess {
@@ -59,6 +59,15 @@ export function canViewerScoreMatch(
       allowed: false,
       code: "OTHER_REFEREE",
       reason: `Trận này đã được BTC phân công cho trọng tài ${assigned.name} — bạn chỉ có thể chọn trận được phân công cho mình.`,
+    };
+  }
+  // Trọng tài chỉ điều khiển trận sau khi BTC bấm "Gọi" ở Điều phối sân (trận đã xong vẫn xem được như thường).
+  if (["pending", "scheduled"].includes(match.status) && !match.calledAt) {
+    return {
+      checked: true,
+      allowed: false,
+      code: "NOT_CALLED",
+      reason: "Trận chưa được BTC gọi vào sân — chờ BTC bấm \"Gọi\" ở Điều phối sân, màn hình sẽ tự mở khoá.",
     };
   }
   return { checked: true, allowed: true, code: null, reason: null };

@@ -100,12 +100,13 @@ describe('Mỗi lượt một trọng tài một sân (PGlite)', { skip: hasPgli
     assert.equal((await matchSvc.getMatch(pool, x.id)).referee?.id, A.id);
   });
 
-  test('bắt đầu trận chưa gọi cũng chốt trọng tài sân', async () => {
+  test('BTC bắt đầu trận chưa gọi cũng chốt trọng tài sân (trọng tài thì phải chờ gọi)', async () => {
     const { t, x } = await fixture();
     await courts.setCourtReferee(pool, ADMIN, t.id, 1, A.id);
     await courts.moveMatch(pool, ADMIN, x.id, { court: 1 });
     const m = await matchSvc.getMatch(pool, x.id);
-    await matchSvc.startMatch(pool, A, x.id, { version: m.version });
+    await rejectsWith(matchSvc.startMatch(pool, A, x.id, { version: m.version }), 409, 'MATCH_NOT_CALLED');
+    await matchSvc.startMatch(pool, ADMIN, x.id, { version: m.version });
     await courts.setCourtReferee(pool, ADMIN, t.id, 1, B.id);
     assert.equal((await matchSvc.getMatch(pool, x.id)).referee?.id, A.id);
   });
