@@ -231,6 +231,7 @@ Màn hình BTC dùng suốt ngày thi đấu — **lịch giờ chỉ là dự k
 ### 6.4 Xếp lịch sân (lưới khung giờ × sân)
 BTC **tự xếp mọi trận** trên một lưới giống bảng lịch Excel (không còn xếp tự động) — xem [7.5](#75-xếp-lịch-sân):
 - **Khung giờ** (hàng): tạo *N khung × X phút* từ giờ khai mạc, thêm **khung nghỉ** có nhãn (Khai mạc, Nghỉ trưa), **Thêm ngày** (mỗi ngày một tab), **Chèn khung sau**, **Xoá khung** (chỉ khung trống). Bấm vào giờ của khung để sửa giờ bắt đầu / số phút / nhãn — hộp thoại báo trước "N khung sau sẽ dời +X phút".
+- **Đổi giờ khai mạc** (Thông tin giải) → lưới dời theo cùng khoảng chênh: chỉ đổi giờ thì dời các khung của ngày khai mạc (ngày sau giữ nguyên); đổi sang ngày khác thì dời cả lịch. Trận chờ dời theo khung; trận đã gọi / đang đánh / đã xong giữ giờ. Khung ngày khai mạc tràn sang khung ngày sau → `409 SLOT_OVERLAP`, không đổi gì.
 - **Sân** (cột): 1 … số sân của giải.
 - **Đặt trận**: kéo trận từ khu *Chưa xếp* (phía trên lưới) vào ô, hoặc bấm chọn trận rồi bấm **Đặt vào đây**; bấm ô trống để chọn trận từ danh sách. Ô đã có trận chờ → **Đổi chỗ vào đây** (hai trận đổi ô). Trận đã chọn có nút **Gỡ khỏi lưới**. Ô trên lưới ghi tên gọn (2 chữ cuối của mỗi VĐV); rê chuột để xem tên đầy đủ.
 - **Tìm & lọc**: theo nội dung, mã đội (vd `MS-A1`), tên VĐV, bảng — trận không khớp bị làm mờ trên lưới.
@@ -501,7 +502,7 @@ Tiền tố `/api`. Request ghi phải có header `X-Requested-With: fetch`. L�
 | PATCH · DELETE | `/admin/users/:id` `{fullName?, role?, password?, disabled?, refereeTournamentIds?}` | quản trị viên | Sửa, đặt lại mật khẩu, khoá / mở khoá, đồng bộ giải làm trọng tài · xoá tài khoản thường không phải admin (`409 CANNOT_DELETE_ADMIN`, `409 SELF_DELETE`, `409 USER_OWNS_TOURNAMENT`; giữ lại nhật ký với `actor_user_id = NULL`) |
 | GET | `/tournaments` · `/tournaments/:slug` | công khai (Nháp: BTC) | Danh sách giải · chi tiết giải + nội dung |
 | POST | `/tournaments` | Quản trị viên | Tạo giải |
-| PATCH | `/tournaments/:id` `{name?, slug?, venue?, startsAt?, courts?, slotMinutes?, status?}` | BTC | Sửa giải, đổi trạng thái (slug trùng → `409 SLUG_TAKEN`) |
+| PATCH | `/tournaments/:id` `{name?, slug?, venue?, startsAt?, courts?, slotMinutes?, status?}` | BTC | Sửa giải, đổi trạng thái (slug trùng → `409 SLUG_TAKEN`). Đổi `startsAt` → lưới lịch sân dời theo (trả `shiftedSlots`; tràn khung sang ngày sau → `409 SLOT_OVERLAP`) |
 | DELETE | `/tournaments/:id` `{confirmSlug?, force?}` | Quản trị viên / người tạo giải | Xoá mềm (khôi phục 7 ngày); mặc định giải đang diễn ra → `409 TOURNAMENT_ONGOING` và cần `confirmSlug`; truyền `force: true` để xoá không cần điều kiện |
 | POST · GET | `/tournaments/:id/restore` · `/deleted-tournaments` | Quản trị viên / người tạo giải | Khôi phục (quá hạn → `409 RESTORE_EXPIRED`) · giải đã xoá còn khôi phục được |
 | GET | `/tournaments/:id/matches?court&status&categoryId` | công khai | Lịch / danh sách trận |

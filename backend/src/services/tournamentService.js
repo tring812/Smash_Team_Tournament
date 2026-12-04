@@ -198,9 +198,54 @@ async function assertStatusChange(c, tid, from, to) {
   }
 }
 
+/** Ngày (YYYY-MM-DD) theo giờ Việt Nam. @param {Date|string} d */
+const vnDayOf = (d) => new Date(new Date(d).getTime() + 7 * 3_600_000).toISOString().slice(0, 10);
+
+/**
+ * Đổi giờ khai mạc → dời lưới lịch sân theo cùng khoảng chênh (khung đầu luôn bắt đầu lúc khai mạc):
+ *  - chỉ đổi giờ (cùng ngày) → dời các khung của NGÀY KHAI MẠC, ngày sau giữ nguyên;
+ *  - đổi sang ngày khác → dời TOÀN BỘ lịch (cả giải dời đi).
+ * Trận chờ trong khung dời theo; trận đã gọi / đang đánh / đã xong giữ giờ đã ghi (như khi sửa khung trên lưới).
+ * @param {Queryable} c @param {string} tid @param {Date|string} oldStart @param {Date|string} newStart
+ * @returns {Promise<number>} số khung đã dời
+ */
+async function shiftScheduleWithStart(c, tid, oldStart, newStart) {
+  const deltaMs = new Date(newStart).getTime() - new Date(oldStart).getTime();
+  if (!deltaMs) return 0;
+  const { rows: slots } = await c.query(
+    'SELECT id, starts_at, minutes FROM schedule_slots WHERE tournament_id = $1 ORDER BY starts_at FOR UPDATE', [tid],
+  );
+  const sameDay = vnDayOf(oldStart) === vnDayOf(newStart);
+  const moved = new Set(slots.filter((s) => !sameDay || vnDayOf(s.starts_at) === vnDayOf(oldStart)).map((s) => s.id));
+  if (!moved.size) return 0;
+  // Kiểm tra TRƯỚC khi ghi: không khung nào chồng lên khung trước nó (vd ngày khai mạc dời muộn tràn sang ngày sau).
+  const next = slots
+    .map((s) => ({ start: new Date(s.starts_at).getTime() + (moved.has(s.id) ? deltaMs : 0), minutes: s.minutes }))
+    .sort((a, b) => a.start - b.start);
+  for (let i = 1; i < next.length; i += 1) {
+    if (next[i].start < next[i - 1].start + next[i - 1].minutes * 60_000) {
+      throw conflict('SLOT_OVERLAP', 'Dời giờ khai mạc làm khung giờ chồng lên ngày sau — chọn giờ sớm hơn hoặc sửa lưới lịch trước');
+    }
+  }
+  const ids = [...moved];
+  await c.query(
+    'UPDATE schedule_slots SET starts_at = starts_at + make_interval(secs => $2) WHERE id = ANY($1::uuid[])',
+    [ids, deltaMs / 1000],
+  );
+  await c.query(
+    `UPDATE matches m SET scheduled_at = s.starts_at, slot_minutes = s.minutes, version = m.version + 1, updated_at = now()
+       FROM schedule_slots s
+      WHERE m.slot_id = s.id AND s.id = ANY($1::uuid[]) AND m.status IN ('pending', 'scheduled') AND m.called_at IS NULL
+        AND (m.scheduled_at IS DISTINCT FROM s.starts_at OR m.slot_minutes IS DISTINCT FROM s.minutes)`,
+    [ids],
+  );
+  return ids.length;
+}
+
 /**
  * Sửa thông tin giải (organizer): tên, đường dẫn (slug), địa điểm, giờ bắt đầu, số sân, phút/trận, trạng thái.
- * Không tự xếp lại lịch — giao diện hỏi BTC có xếp lại các trận chưa đánh không.
+ * Đổi giờ bắt đầu → lưới lịch sân dời theo (xem shiftScheduleWithStart). Không tự xếp lại lịch khi đổi số sân /
+ * phút mỗi trận — giao diện hỏi BTC có xếp lại các trận chưa đánh không.
  * @param {Pool} pool @param {Viewer} viewer @param {string} tid
  * @param {{ name?: string, slug?: string, venue?: string, startsAt?: string, courts?: number, slotMinutes?: number, restMinutes?: number, maxCategoriesPerAthlete?: number|null, status?: string }} patch
  */
@@ -208,7 +253,7 @@ async function updateTournament(pool, viewer, tid, patch) {
   return withTx(pool, async (c) => {
     await requireOrganizer(c, tid, viewer);
     const existing = (await c.query(
-      'SELECT courts, status FROM tournaments WHERE id = $1 AND deleted_at IS NULL FOR UPDATE', [tid],
+      'SELECT courts, status, starts_at FROM tournaments WHERE id = $1 AND deleted_at IS NULL FOR UPDATE', [tid],
     )).rows[0];
     if (!existing) throw notFound('Không tìm thấy giải');
     await assertStatusChange(c, tid, existing.status, patch.status);
@@ -257,12 +302,14 @@ async function updateTournament(pool, viewer, tid, patch) {
           patch.maxCategoriesPerAthlete !== undefined, patch.maxCategoriesPerAthlete ?? null, patch.restMinutes ?? null],
       );
       if (!rows[0]) throw notFound('Không tìm thấy giải');
+      const shiftedSlots = patch.startsAt !== undefined
+        ? await shiftScheduleWithStart(c, tid, existing.starts_at, rows[0].starts_at) : 0;
       const fields = Object.keys(patch).filter((k) => patch[k] !== undefined).sort();
       await logEvent(c, tid, null, viewer.id, 'tournament_update', {
         fields, ...(patch.status !== undefined ? { status: rows[0].status } : {}), ...(patch.slug !== undefined ? { slug: rows[0].slug } : {}),
-        ...(unplaced ? { unplacedMatches: unplaced } : {}),
+        ...(unplaced ? { unplacedMatches: unplaced } : {}), ...(shiftedSlots ? { shiftedSlots } : {}),
       });
-      return { ...rows[0], unplacedMatches: unplaced };
+      return { ...rows[0], unplacedMatches: unplaced, shiftedSlots };
     } catch (err) {
       if (/** @type {any} */ (err).code === '23505') throw conflict('SLUG_TAKEN', 'Đường dẫn (slug) đã được dùng');
       throw err;
