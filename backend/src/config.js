@@ -12,6 +12,7 @@
  * @property {string} databaseUrl
  * @property {string} sessionSecret        HS256 cho cookie phiên của app giải (>= 32 ký tự)
  * @property {string} publicOrigin         vd https://giai.example.com (CSRF origin check)
+ * @property {string[]} [extraOrigins]   origin dự phòng cũng được qua CSRF check (EXTRA_ORIGINS, cách nhau dấu phẩy)
  * @property {boolean} cookieSecure
  * @property {boolean} devLogin           bật /api/auth/dev-login (chỉ dev, DEV_LOGIN=1)
  * @property {number} [trustProxy]        số reverse proxy phía trước (TRUST_PROXY, mặc định 1; 0 = chạy trực tiếp)
@@ -47,6 +48,18 @@ function loadConfig(env = process.env) {
     errors.push('PUBLIC_ORIGIN không phải URL');
   }
 
+  // Tên miền dự phòng: danh sách origin chính xác, không hỗ trợ ký tự đại diện.
+  const extraOrigins = (env.EXTRA_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  for (const origin of extraOrigins) {
+    try {
+      const u = new URL(origin);
+      if (u.origin !== origin || origin.includes('*')) errors.push('EXTRA_ORIGINS: mỗi mục chỉ gồm scheme://host[:port], không path, không *');
+      if (nodeEnv === 'production' && u.protocol !== 'https:') errors.push('EXTRA_ORIGINS phải https ở production');
+    } catch {
+      errors.push('EXTRA_ORIGINS có mục không phải URL');
+    }
+  }
+
   // Số reverse proxy phía trước (Render/Vercel = 1). 0 = chạy trực tiếp: KHÔNG tin X-Forwarded-For (giả được → vượt
   // giới hạn đăng nhập / kết nối trực tiếp theo IP).
   const rawTrust = env.TRUST_PROXY ?? '1';
@@ -62,7 +75,7 @@ function loadConfig(env = process.env) {
   if (errors.length) {
     throw new Error(`Cấu hình không hợp lệ:\n - ${errors.join('\n - ')}`);
   }
-  return { nodeEnv, port, databaseUrl, sessionSecret, publicOrigin, cookieSecure: nodeEnv === 'production', devLogin, trustProxy, debugClientIp };
+  return { nodeEnv, port, databaseUrl, sessionSecret, publicOrigin, extraOrigins, cookieSecure: nodeEnv === 'production', devLogin, trustProxy, debugClientIp };
 }
 
 module.exports = { loadConfig };
