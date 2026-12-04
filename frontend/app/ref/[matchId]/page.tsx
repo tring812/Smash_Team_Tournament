@@ -201,6 +201,17 @@ export default function ScoringPage() {
     return () => { alive = false; };
   }, [matchId, adopt]);
 
+  // Trọng tài mở trận chưa được gọi → tải lại trận mỗi 5 giây cho tới khi BTC bấm "Gọi" thì tự mở khoá.
+  const waitingCall = Boolean(match && ["pending", "scheduled"].includes(match.status) && !match.calledAt
+    && canViewerScoreMatch(match, viewer, tournaments).code === "NOT_CALLED");
+  useEffect(() => {
+    if (!waitingCall) return;
+    const i = setInterval(() => {
+      api<MatchWithRallies>(`/matches/${matchId}`).then(adopt).catch(() => undefined);
+    }, 5_000);
+    return () => clearInterval(i);
+  }, [waitingCall, matchId, adopt]);
+
   useEffect(() => {
     const online = () => { if (opsRef.current.length) { retryDelay.current = 2_000; void flush(); } };
     window.addEventListener("online", online);
@@ -383,7 +394,13 @@ export default function ScoringPage() {
         </div>
       )}
 
-      {denied && !closed && !locked && (
+      {denied && !closed && !locked && access.code === "NOT_CALLED" && (
+        <div role="status" className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-3.5 text-center text-sm text-amber-900">
+          <p className="font-bold">{access.reason}</p>
+        </div>
+      )}
+
+      {denied && !closed && !locked && access.code !== "NOT_CALLED" && (
         <div role="alert" className="space-y-2.5 rounded-2xl border-2 border-red-300 bg-red-50 p-3.5 text-center text-sm text-red-900">
           <p className="font-bold">{access.reason}</p>
           <div className="flex flex-wrap justify-center gap-2">

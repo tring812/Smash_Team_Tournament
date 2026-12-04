@@ -73,3 +73,23 @@ test('chỉ trọng tài được BTC chọn (hoặc phụ trách sân) mới c�
   assert.equal(canViewerScoreMatch({ tournamentId: 't1', court: null, referee: null, courtReferee: null }, admin, refTours).allowed, true);
   assert.equal(canViewerScoreMatch({ tournamentId: 't1', court: null, referee: { id: 'r1', name: 'TT 1' }, courtReferee: null }, null, refTours).code, 'UNAUTHENTICATED');
 });
+
+test('trọng tài chỉ điều khiển trận sau khi BTC gọi vào sân; BTC / quản trị không bị chặn', () => {
+  const refA = { id: 'r1', username: 'tt1', full_name: 'Trọng tài 1', role: 'user' };
+  const admin = { id: 'a1', username: 'admin', full_name: 'Admin', role: 'admin' };
+  const refTours = [{ id: 't1', slug: 's', name: 'S', venue: '', starts_at: '', status: 'ongoing', my_role: 'referee', is_referee: true }];
+  const orgTours = [{ id: 't1', slug: 's', name: 'S', venue: '', starts_at: '', status: 'ongoing', my_role: 'organizer', is_referee: false }];
+  const mine = { tournamentId: 't1', court: 1, referee: { id: 'r1', name: 'TT 1' }, courtReferee: null };
+
+  for (const status of ['pending', 'scheduled']) {
+    const r = canViewerScoreMatch({ ...mine, status, calledAt: null }, refA, refTours);
+    assert.equal(r.allowed, false);
+    assert.equal(r.code, 'NOT_CALLED');
+  }
+  assert.equal(canViewerScoreMatch({ ...mine, status: 'scheduled', calledAt: '2026-12-04T13:15:00Z' }, refA, refTours).allowed, true);
+  assert.equal(canViewerScoreMatch({ ...mine, status: 'live', calledAt: '2026-12-04T13:15:00Z' }, refA, refTours).allowed, true);
+  // Trận của trọng tài khác: báo lỗi phân công trước, không phải "chờ gọi".
+  assert.equal(canViewerScoreMatch({ ...mine, referee: { id: 'r2', name: 'TT 2' }, status: 'pending', calledAt: null }, refA, refTours).code, 'OTHER_REFEREE');
+  assert.equal(canViewerScoreMatch({ ...mine, status: 'pending', calledAt: null }, refA, orgTours).allowed, true);
+  assert.equal(canViewerScoreMatch({ ...mine, status: 'pending', calledAt: null }, admin, refTours).allowed, true);
+});

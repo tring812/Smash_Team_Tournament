@@ -52,7 +52,7 @@ describe('Bắt đầu và hoàn thành trận (PGlite)', { skip: hasPglite ? fa
     await courts.moveMatch(pool, ADMIN, mid, { court });
     return matchSvc.getMatch(pool, mid);
   }
-  async function start(mid, viewer = REF) {
+  async function start(mid, viewer = ADMIN) {
     const m = await matchSvc.getMatch(pool, mid);
     await matchSvc.startMatch(pool, viewer, mid, { version: m.version });
     return matchSvc.getMatch(pool, mid);
@@ -61,21 +61,21 @@ describe('Bắt đầu và hoàn thành trận (PGlite)', { skip: hasPglite ? fa
   test('chọn người giao trực tiếp tự chuyển trận sang live, không cần API bắt đầu', async () => {
     const { a } = await fixture();
     const m = await assign(a.id, 1);
-    await rejectsWith(rallies.undoRally(pool, REF, m.id, 1), 'NOTHING_TO_UNDO');
-    const first = await rallies.addRally(pool, REF, m.id, { type: 'start', server: 'a1', expectedSeq: 1 });
+    await rejectsWith(rallies.undoRally(pool, ADMIN, m.id, 1), 'NOTHING_TO_UNDO');
+    const first = await rallies.addRally(pool, ADMIN, m.id, { type: 'start', server: 'a1', expectedSeq: 1 });
     assert.equal(first.tournament_started, true, 'lần chọn giao đầu báo thay đổi trạng thái giải cho SSE');
     const fresh = await matchSvc.getMatch(pool, m.id);
     assert.equal(fresh.status, 'live');
     assert.equal(fresh.version, m.version + 1);
     assert.ok(fresh.courtSince);
-    const point = await rallies.addRally(pool, REF, m.id, { type: 'point', side: 'a', expectedSeq: 2 });
+    const point = await rallies.addRally(pool, ADMIN, m.id, { type: 'point', side: 'a', expectedSeq: 2 });
     assert.equal(point.tournament_started, false, 'các điểm tiếp theo chỉ cập nhật trận');
     assert.deepEqual((await matchSvc.getMatch(pool, m.id)).games, [[1, 0]]);
   });
 
   test('nhập tỉ số trực tiếp không có sân vẫn được, giữ cách dùng cũ', async () => {
     const { a } = await fixture();
-    await matchSvc.recordScore(pool, REF, a.id, { action: 'save', version: a.version, games: [[2, 1]] });
+    await matchSvc.recordScore(pool, ADMIN, a.id, { action: 'save', version: a.version, games: [[2, 1]] });
     const m = await matchSvc.getMatch(pool, a.id);
     assert.equal(m.status, 'live');
     assert.equal(m.court, null);
@@ -89,8 +89,8 @@ describe('Bắt đầu và hoàn thành trận (PGlite)', { skip: hasPglite ? fa
       await courts.callMatch(pool, ADMIN, a.id, { court: 1 });
       const before = await matchSvc.getMatch(pool, b.id);
       await rejectsWith(mode === 'score'
-        ? matchSvc.recordScore(pool, REF, b.id, { action: 'save', version: before.version, games: [[1, 0]] })
-        : rallies.addRally(pool, REF, b.id, { type: 'start', server: 'a1', expectedSeq: 1 }), 'COURT_BUSY');
+        ? matchSvc.recordScore(pool, ADMIN, b.id, { action: 'save', version: before.version, games: [[1, 0]] })
+        : rallies.addRally(pool, ADMIN, b.id, { type: 'start', server: 'a1', expectedSeq: 1 }), 'COURT_BUSY');
       assert.deepEqual(await matchSvc.getMatch(pool, b.id), before);
       assert.deepEqual(await rallies.listRallies(pool, b.id), []);
     });
@@ -105,16 +105,16 @@ describe('Bắt đầu và hoàn thành trận (PGlite)', { skip: hasPglite ? fa
     await matchSvc.assignReferee(pool, ADMIN, b.id, REF.id);
     b = await matchSvc.getMatch(pool, b.id);
     await courts.callMatch(pool, ADMIN, a.id, { court: 1 });
-    await rejectsWith(matchSvc.recordScore(pool, REF, b.id, { action: 'save', version: b.version, games: [[1, 0]] }), 'PLAYER_BUSY');
-    await rejectsWith(rallies.addRally(pool, REF, b.id, { type: 'start', server: 'a1', receiver: 'b1', expectedSeq: 1 }), 'PLAYER_BUSY');
+    await rejectsWith(matchSvc.recordScore(pool, ADMIN, b.id, { action: 'save', version: b.version, games: [[1, 0]] }), 'PLAYER_BUSY');
+    await rejectsWith(rallies.addRally(pool, ADMIN, b.id, { type: 'start', server: 'a1', receiver: 'b1', expectedSeq: 1 }), 'PLAYER_BUSY');
     assert.equal((await matchSvc.getMatch(pool, b.id)).status, 'pending');
   });
 
   test('tỉ số sai hoặc phiên bản cũ không tự chuyển live hay giữ sân', async () => {
     const { a } = await fixture();
     const before = await assign(a.id, 1);
-    await rejectsWith(matchSvc.recordScore(pool, REF, a.id, { action: 'save', version: before.version - 1, games: [[1, 0]] }), 'VERSION_CONFLICT');
-    await rejectsWith(matchSvc.recordScore(pool, REF, a.id, { action: 'save', version: before.version, games: [[25, 0]] }), 'VALIDATION_FAILED', 422);
+    await rejectsWith(matchSvc.recordScore(pool, ADMIN, a.id, { action: 'save', version: before.version - 1, games: [[1, 0]] }), 'VERSION_CONFLICT');
+    await rejectsWith(matchSvc.recordScore(pool, ADMIN, a.id, { action: 'save', version: before.version, games: [[25, 0]] }), 'VALIDATION_FAILED', 422);
     assert.deepEqual(await matchSvc.getMatch(pool, a.id), before);
   });
 
@@ -122,7 +122,7 @@ describe('Bắt đầu và hoàn thành trận (PGlite)', { skip: hasPglite ? fa
     const { a, b } = await fixture();
     const first = await assign(a.id, 1);
     const second = await assign(b.id, 1);
-    const results = await Promise.allSettled([first, second].map((m) => matchSvc.recordScore(pool, REF, m.id, { action: 'save', version: m.version, games: [[1, 0]] })));
+    const results = await Promise.allSettled([first, second].map((m) => matchSvc.recordScore(pool, ADMIN, m.id, { action: 'save', version: m.version, games: [[1, 0]] })));
     assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
     assert.equal(results.find((r) => r.status === 'rejected').reason.code, 'COURT_BUSY');
   });
@@ -188,11 +188,11 @@ describe('Bắt đầu và hoàn thành trận (PGlite)', { skip: hasPglite ? fa
     await assign(a.id, 1);
     await assign(b.id, 1);
     let m = await start(a.id);
-    await rejectsWith(matchSvc.recordScore(pool, REF, m.id, { action: 'finish', version: m.version, games: [[1, 0]] }), 'VALIDATION_FAILED', 422);
-    await matchSvc.recordScore(pool, REF, m.id, { action: 'save', version: m.version, games: [[21, 0], [21, 0]] });
+    await rejectsWith(matchSvc.recordScore(pool, ADMIN, m.id, { action: 'finish', version: m.version, games: [[1, 0]] }), 'VALIDATION_FAILED', 422);
+    await matchSvc.recordScore(pool, ADMIN, m.id, { action: 'save', version: m.version, games: [[21, 0], [21, 0]] });
     await rejectsWith(start(b.id), 'COURT_BUSY');
     m = await matchSvc.getMatch(pool, m.id);
-    await matchSvc.recordScore(pool, REF, m.id, { action: 'finish', version: m.version, games: m.games });
+    await matchSvc.recordScore(pool, ADMIN, m.id, { action: 'finish', version: m.version, games: m.games });
     assert.equal((await start(b.id)).status, 'live');
   });
 
@@ -207,34 +207,57 @@ describe('Bắt đầu và hoàn thành trận (PGlite)', { skip: hasPglite ? fa
 
   test('quyền: người ngoài, trọng tài chưa được phân công và trọng tài khác phân công không được bắt đầu', async () => {
     const { t, a } = await fixture(false);
-    await assign(a.id, 1);
+    await courts.callMatch(pool, ADMIN, a.id, { court: 1 });
     await rejectsWith(start(a.id, OTHER), 'FORBIDDEN', 403);
     await rejectsWith(start(a.id, REF), 'FORBIDDEN', 403);
     await svc.upsertStaff(pool, ADMIN, t.id, { userId: OTHER.id, role: 'referee' });
     await matchSvc.assignReferee(pool, ADMIN, a.id, OTHER.id);
-    await rejectsWith(start(a.id), 'FORBIDDEN', 403);
+    await rejectsWith(start(a.id, REF), 'FORBIDDEN', 403);
     assert.equal((await start(a.id, OTHER)).status, 'live');
+  });
+
+  test('trọng tài chỉ điều khiển trận sau khi BTC gọi vào sân; BTC không bị chặn', async () => {
+    const { a, b } = await fixture();
+    const m = await assign(a.id, 1);
+    // Chưa gọi (dù đã có sân dự kiến): mọi thao tác điều khiển trận của trọng tài bị chặn, không đổi gì.
+    await rejectsWith(start(a.id, REF), 'MATCH_NOT_CALLED');
+    await rejectsWith(rallies.addRally(pool, REF, a.id, { type: 'start', server: 'a1', expectedSeq: 1 }), 'MATCH_NOT_CALLED');
+    await rejectsWith(matchSvc.recordScore(pool, REF, a.id, { action: 'save', version: m.version, games: [[1, 0]] }), 'MATCH_NOT_CALLED');
+    await rejectsWith(matchSvc.recordScore(pool, REF, a.id, { action: 'walkover', version: m.version, walkoverWinner: 'a' }), 'MATCH_NOT_CALLED');
+    assert.deepEqual(await matchSvc.getMatch(pool, a.id), m);
+    assert.deepEqual(await rallies.listRallies(pool, a.id), []);
+    // BTC gọi vào sân → trọng tài chọn giao cầu, cộng điểm được.
+    await courts.callMatch(pool, ADMIN, a.id, { court: 1 });
+    await rallies.addRally(pool, REF, a.id, { type: 'start', server: 'a1', expectedSeq: 1 });
+    await rallies.addRally(pool, REF, a.id, { type: 'point', side: 'a', expectedSeq: 2 });
+    const live = await matchSvc.getMatch(pool, a.id);
+    assert.equal(live.status, 'live');
+    assert.deepEqual(live.games, [[1, 0]]);
+    // Rút về (huỷ gọi) → trọng tài lại bị chặn; BTC vẫn bắt đầu thẳng được trận chưa gọi.
+    const other = await assign(b.id, 2);
+    await rejectsWith(start(other.id, REF), 'MATCH_NOT_CALLED');
+    assert.equal((await start(other.id, ADMIN)).status, 'live');
   });
 
   test('phiên bản cũ và giải đã kết thúc không được bắt đầu', async () => {
     const { t, a } = await fixture();
     const m = await assign(a.id, 1);
-    await rejectsWith(matchSvc.startMatch(pool, REF, a.id, { version: m.version - 1 }), 'VERSION_CONFLICT');
+    await rejectsWith(matchSvc.startMatch(pool, ADMIN, a.id, { version: m.version - 1 }), 'VERSION_CONFLICT');
     await svc.updateTournament(pool, ADMIN, t.id, { status: 'completed' });
     await rejectsWith(start(a.id), 'TOURNAMENT_CLOSED');
   });
 
   test('giữ luồng xử bỏ cuộc trước khi bắt đầu, không nhận sân', async () => {
     const { a } = await fixture();
-    await matchSvc.recordScore(pool, REF, a.id, { action: 'walkover', version: a.version, walkoverWinner: 'a' });
+    await matchSvc.recordScore(pool, ADMIN, a.id, { action: 'walkover', version: a.version, walkoverWinner: 'a' });
     assert.equal((await matchSvc.getMatch(pool, a.id)).status, 'walkover');
   });
 
   test('bỏ cuộc bỏ qua tỉ số client gửi kèm, giữ tỉ số đã ghi trên server', async () => {
     const { a } = await fixture();
-    await matchSvc.recordScore(pool, REF, a.id, { action: 'save', version: a.version, games: [[5, 3]] });
+    await matchSvc.recordScore(pool, ADMIN, a.id, { action: 'save', version: a.version, games: [[5, 3]] });
     const live = await matchSvc.getMatch(pool, a.id);
-    await matchSvc.recordScore(pool, REF, a.id, { action: 'walkover', version: live.version, walkoverWinner: 'b', games: [[99, 0], [99, 0]] });
+    await matchSvc.recordScore(pool, ADMIN, a.id, { action: 'walkover', version: live.version, walkoverWinner: 'b', games: [[99, 0], [99, 0]] });
     const m = await matchSvc.getMatch(pool, a.id);
     assert.equal(m.status, 'walkover');
     assert.equal(m.winner, 'b');
@@ -243,7 +266,7 @@ describe('Bắt đầu và hoàn thành trận (PGlite)', { skip: hasPglite ? fa
 
   test('mở lại W.O. chưa ra sân → về hàng chờ; W.O. đã có điểm → về đang đánh', async () => {
     const { a, b } = await fixture();
-    await matchSvc.recordScore(pool, REF, a.id, { action: 'walkover', version: a.version, walkoverWinner: 'a' });
+    await matchSvc.recordScore(pool, ADMIN, a.id, { action: 'walkover', version: a.version, walkoverWinner: 'a' });
     const reopened = await matchSvc.reopenMatch(pool, ADMIN, a.id);
     assert.equal(reopened.status, 'pending', 'chưa xếp lịch → chờ xếp, không chiếm VĐV / sân');
     assert.equal(reopened.winner_entry_id, null);
@@ -252,9 +275,9 @@ describe('Bắt đầu và hoàn thành trận (PGlite)', { skip: hasPglite ? fa
     assert.equal((await start(other.id)).status, 'live');
 
     const fresh = await matchSvc.getMatch(pool, a.id);
-    await matchSvc.recordScore(pool, REF, a.id, { action: 'save', version: fresh.version, games: [[4, 2]] });
+    await matchSvc.recordScore(pool, ADMIN, a.id, { action: 'save', version: fresh.version, games: [[4, 2]] });
     const live = await matchSvc.getMatch(pool, a.id);
-    await matchSvc.recordScore(pool, REF, a.id, { action: 'walkover', version: live.version, walkoverWinner: 'b' });
+    await matchSvc.recordScore(pool, ADMIN, a.id, { action: 'walkover', version: live.version, walkoverWinner: 'b' });
     assert.equal((await matchSvc.reopenMatch(pool, ADMIN, a.id)).status, 'live');
   });
 });
