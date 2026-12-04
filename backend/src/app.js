@@ -59,7 +59,7 @@ function createApp({ pool, config }) {
   });
 
   const api = express.Router();
-  api.use(auth.csrfGuard(config.publicOrigin));
+  api.use(auth.csrfGuard(config.publicOrigin, config.extraOrigins));
   api.use(auth.loadViewer(pool, config));
 
   const id = (v) => schemas.uuidParam.parse(v);
