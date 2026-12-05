@@ -124,6 +124,28 @@ describe('tạo nhánh thủ công (PGlite)', { skip: hasPglite ? false : 'chưa
     assert.equal(thirdPlace, null);
     assert.deepEqual(rounds[0].matches.map((m) => m.status), ['bye', 'pending', 'bye', 'pending']);
     assert.deepEqual(rounds[1].matches.map((m) => [m.a?.id ?? null, m.b?.id ?? null]), [[ids[0], null], [ids[3], null]]);
+    // Vòng đầu có miễn đấu = trận phụ chọn đội vào bán kết.
+    assert.deepEqual(rounds.map((r) => r.label), ['Trận phụ', 'Bán kết', 'Chung kết']);
+  });
+
+  test('5 đội nhất bảng muốn đánh bán kết: 1 trận phụ, 3 đội vào thẳng; trận mang nhãn "Trận phụ" ở mọi nơi', async () => {
+    const { t, cat, ids } = await fixture({ thirdPlace: true });
+    const out = await tournaments.generateKnockout(pool, ORG, cat.id, { pairs: [[ids[0], null], [ids[1], ids[2]], [ids[3], null], [ids[4], null]] });
+    assert.ok(out.thirdPlaceId, 'đủ hai trận bán kết → có tranh 3–4');
+    const { rounds } = await matches.getBracket(pool, cat.id);
+    assert.deepEqual(rounds.map((r) => r.label), ['Trận phụ', 'Bán kết', 'Chung kết']);
+    const ko = (await matches.listMatches(pool, t.id)).filter((m) => m.stage === 'knockout');
+    const playIn = ko.find((m) => m.round === 1 && m.status !== 'bye');
+    assert.equal(playIn.roundLabel, 'Trận phụ');
+    assert.equal((await matches.getMatch(pool, playIn.id)).roundLabel, 'Trận phụ');
+    assert.deepEqual([...new Set(ko.filter((m) => m.round === 2 && !m.isThirdPlace).map((m) => m.roundLabel))], ['Bán kết']);
+    assert.equal(ko.find((m) => m.isThirdPlace).roundLabel, 'Tranh hạng Ba–Tư');
+  });
+
+  test('nhánh đủ đội (không miễn đấu) vẫn gọi vòng đầu theo tên thường', async () => {
+    const { cat, ids } = await fixture();
+    await tournaments.generateKnockout(pool, ORG, cat.id, { pairs: [[ids[0], ids[1]], [ids[2], ids[3]]] });
+    assert.deepEqual((await matches.getBracket(pool, cat.id)).rounds.map((r) => r.label), ['Bán kết', 'Chung kết']);
   });
 
   test('kiểm tra: đội không thuộc nội dung / bị truất quyền / trùng; tranh 3–4 cần đủ 2 trận bán kết', async () => {

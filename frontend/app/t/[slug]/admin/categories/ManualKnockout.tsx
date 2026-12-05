@@ -31,15 +31,29 @@ function Seed({ x }: { x: Team }) {
   );
 }
 
-/** Ô trống kế tiếp sau vị trí phẳng `after` (vòng lại từ đầu); null khi đã đầy. */
-function nextEmpty(ps: Pair[], after: number): Slot | null {
-  const n = ps.length * 2;
-  for (let k = 1; k <= n; k++) {
-    const idx = (after + k) % n;
+/**
+ * Ô trống kế tiếp sau vị trí phẳng `after` (vòng lại từ đầu); null khi đã đầy.
+ * `order` = thứ tự điền (vị trí phẳng i*2+side); mặc định mọi ô theo thứ tự. Nhánh có trận phụ chỉ điền các ô cần đội.
+ */
+function nextEmpty(ps: Pair[], after: number, order?: number[]): Slot | null {
+  const seq = order ?? Array.from({ length: ps.length * 2 }, (_, k) => k);
+  const at = seq.indexOf(after);
+  for (let k = 1; k <= seq.length; k++) {
+    const idx = seq[(at + k) % seq.length] ?? 0;
     if (!ps[idx >> 1]?.[idx % 2]) return { i: idx >> 1, side: (idx % 2) as 0 | 1 };
   }
   return null;
 }
+
+/**
+ * Nhánh có TRẬN PHỤ: n đội cho vòng đầu `s` trận mà s < n < 2s (vd 5 đội, muốn đánh bán kết) → n − s trận phụ,
+ * 2s − n đội vào thẳng vòng sau (ô dưới để trống = miễn đấu). Thứ tự điền: ô trên của mọi trận, rồi ô dưới của các trận phụ (cuối).
+ */
+const playInCount = (n: number, s: number) => (s > 1 && n > s && n < s * 2 ? n - s : 0);
+const playInOrder = (s: number, k: number) => [
+  ...Array.from({ length: s }, (_, i) => i * 2),
+  ...Array.from({ length: k }, (_, i) => (s - k + i) * 2 + 1),
+];
 
 /**
  * Tạo nhánh loại trực tiếp THỦ CÔNG: BTC xếp cặp vòng đầu (bốc thăm / sắp xếp ở nơi khác) trên sơ đồ nhánh cây.
@@ -100,8 +114,17 @@ export function ManualKnockout({ cat, entries, current, disabled, disabledReason
   /** Đội trong danh sách chọn: đội đi tiếp (+ đội khác khi bật), luôn kèm đội đã xếp. */
   const pool = (teams ?? []).filter((x) => x.qualified || showAll || used.includes(x.id));
   const hidden = (teams ?? []).filter((x) => !x.qualified).length;
+  /** Số đội cần xếp: đội đi tiếp (nội dung loại trực tiếp: mọi đội). */
+  const need = (teams ?? []).filter((x) => x.qualified).length;
+  const plannedPlayIns = playInCount(need, pairs.length);
+  const fillOrder = plannedPlayIns ? playInOrder(pairs.length, plannedPlayIns) : undefined;
+  // Vòng đầu là trận phụ: theo số đội cần xếp, hoặc nhánh đã xếp xong mà có ô miễn đấu (vd mở nhánh đang có để sửa).
+  const playIn = pairs.length > 1 && (plannedPlayIns > 0
+    || (pairs.every((p) => p[0] || p[1]) && pairs.some((p) => !p[0] !== !p[1])));
+  const label = (m: number) => (playIn && m === pairs.length ? "Trận phụ" : roundLabel(m));
+  const code = (m: number, j: number) => (playIn && m === pairs.length ? `TP${j + 1}` : matchCode(m, j));
   const where = new Map<string, string>();
-  pairs.forEach((p, i) => p.forEach((id) => { if (id) where.set(id, matchCode(pairs.length, i)); }));
+  pairs.forEach((p, i) => p.forEach((id) => { if (id) where.set(id, code(pairs.length, i)); }));
 
   const resize = (n: number) => {
     setPairs(Array.from({ length: n }, (_, i): Pair => pairs[i] ?? ["", ""]));
@@ -111,7 +134,7 @@ export function ManualKnockout({ cat, entries, current, disabled, disabledReason
 
   /** Đặt đội vào ô đang chọn (hoặc ô trống đầu tiên); đội đã xếp chỗ khác thì chuyển sang. Sau đó nhảy tới ô trống kế. */
   const place = (id: string) => {
-    const target = active ?? nextEmpty(pairs, -1);
+    const target = active ?? nextEmpty(pairs, -1, fillOrder);
     if (!target) return;
     const next = pairs.map((p, k): Pair => {
       const q: Pair = [p[0] === id ? "" : p[0], p[1] === id ? "" : p[1]];
@@ -119,12 +142,12 @@ export function ManualKnockout({ cat, entries, current, disabled, disabledReason
       return q;
     });
     setPairs(next);
-    setActive(nextEmpty(next, target.i * 2 + target.side));
+    setActive(nextEmpty(next, target.i * 2 + target.side, fillOrder));
   };
 
   /** Lý do chưa tạo được (máy chủ kiểm tra lại). */
   const problems: string[] = [];
-  const empty = pairs.map((p, i) => (!p[0] && !p[1] ? matchCode(pairs.length, i) : "")).filter(Boolean);
+  const empty = pairs.map((p, i) => (!p[0] && !p[1] ? code(pairs.length, i) : "")).filter(Boolean);
   if (empty.length) problems.push(`trận ${empty.join(", ")} chưa có đội`);
   if (used.length < 2) problems.push("cần ít nhất 2 đội");
   if (cat.third_place && (pairs.length < 2 || (pairs.length === 2 && pairs.some((p) => !p[0] || !p[1])))) {
@@ -151,7 +174,7 @@ export function ManualKnockout({ cat, entries, current, disabled, disabledReason
       if (!a && !b) return <span className="text-slate-400">—</span>;
       if (!a || !b) return <span className="font-semibold text-slate-700">{byId.get(a || b)?.name} <span className="font-normal text-slate-400">(miễn đấu)</span></span>;
     }
-    return <span className="text-slate-500">Thắng {matchCode(rounds[r - 1] ?? 1, child)}</span>;
+    return <span className="text-slate-500">Thắng {code(rounds[r - 1] ?? 1, child)}</span>;
   };
 
   const slotView = (i: number, side: 0 | 1) => {
@@ -160,17 +183,17 @@ export function ManualKnockout({ cat, entries, current, disabled, disabledReason
     const t = id ? byId.get(id) : undefined;
     const on = active?.i === i && active.side === side;
     const other = p[side === 0 ? 1 : 0];
-    const code = matchCode(pairs.length, i);
+    const mc = code(pairs.length, i);
     return (
       <div className={`flex min-h-11 items-center rounded-lg border transition-colors ${on ? "border-primary bg-primary/5 ring-2 ring-primary/30" : t ? "border-slate-200 bg-surface" : "border-dashed border-slate-300 bg-surface-2"}`}>
         <button type="button" aria-pressed={on} onClick={() => setActive(on ? null : { i, side })}
-          aria-label={`${code}, ô ${side === 0 ? "trên" : "dưới"}: ${t ? t.name : other ? "miễn đấu" : "trống"}`}
+          aria-label={`${mc}, ô ${side === 0 ? "trên" : "dưới"}: ${t ? t.name : other ? "miễn đấu" : "trống"}`}
           className="flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-2 px-2.5 text-left">
           {t ? <><Seed x={t} /><span className="truncate text-sm font-semibold text-slate-800" title={t.name}>{t.name}</span></>
             : <span className="text-xs italic text-slate-400">{on ? "Chọn đội trong danh sách…" : other ? "Miễn đấu" : "Trống — chạm để chọn"}</span>}
         </button>
         {t && (
-          <button type="button" onClick={() => setSlot(i, side, "")} aria-label={`Bỏ ${t.name} khỏi ${code}`}
+          <button type="button" onClick={() => setSlot(i, side, "")} aria-label={`Bỏ ${t.name} khỏi ${mc}`}
             className="mr-1 grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700">
             <X className="h-3.5 w-3.5" aria-hidden />
           </button>
@@ -181,7 +204,7 @@ export function ManualKnockout({ cat, entries, current, disabled, disabledReason
 
   const groupsOfPool = direct ? [{ name: "", list: pool }]
     : [...new Set(pool.map((x) => x.group))].map((name) => ({ name, list: pool.filter((x) => x.group === name) }));
-  const target = active ?? nextEmpty(pairs, -1);
+  const target = active ?? nextEmpty(pairs, -1, fillOrder);
 
   return (
     <>
@@ -196,6 +219,7 @@ export function ManualKnockout({ cat, entries, current, disabled, disabledReason
                 Chạm một ô trên nhánh rồi chọn đội (hoặc chọn đội liên tiếp để xếp lần lượt){direct ? " — nội dung không chia bảng nên phải xếp đủ mọi đội" : ""}.
                 Ô để trống là <strong>miễn đấu</strong>: đội còn lại đi thẳng vòng sau.
                 {cat.third_place && <> Có <strong>tranh hạng Ba–Tư</strong>: tự tạo trận 3–4 giữa hai đội thua bán kết.</>}
+                {plannedPlayIns > 0 && <> <strong>Trận phụ</strong>: đội ở ô trên của {pairs.length - plannedPlayIns} trận đầu được miễn đấu, vào thẳng {roundLabel(pairs.length / 2).toLowerCase()}; {plannedPlayIns} trận cuối là trận phụ.</>}
                 {editing && <> Đang mở các cặp của nhánh hiện tại — lưu sẽ <strong>thay nhánh cũ</strong>, lịch đã xếp của nhánh bị xoá.</>}
               </p>
               <label className="flex items-center gap-2 font-semibold text-slate-700">
@@ -203,9 +227,15 @@ export function ManualKnockout({ cat, entries, current, disabled, disabledReason
                 <select className="min-h-11 rounded-xl border border-slate-200 bg-surface px-3 text-sm text-slate-800" value={pairs.length}
                   onChange={(e) => resize(Number(e.target.value))}>
                   {/* Mỗi trận vòng đầu cần ít nhất 1 đội → tối đa `pool.length` trận (16 đội trở lên mới có Vòng 1/16). */}
-                  {SIZES.filter((s) => s <= Math.max(pool.length, 2, pairs.length)).map((s) => (
-                    <option key={s} value={s}>{roundLabel(s)} — {s} trận ({s * 2} suất)</option>
-                  ))}
+                  {SIZES.filter((s) => s <= Math.max(pool.length, 2, pairs.length)).map((s) => {
+                    // s < số đội < 2s → vòng sau (vd bán kết) + trận phụ cho số đội dư.
+                    const k = playInCount(need, s);
+                    return (
+                      <option key={s} value={s}>
+                        {k ? `${roundLabel(s / 2)} + trận phụ — ${k} trận phụ, ${s * 2 - need} đội vào thẳng` : `${roundLabel(s)} — ${s} trận (${s * 2} suất)`}
+                      </option>
+                    );
+                  })}
                 </select>
               </label>
             </div>
@@ -218,7 +248,7 @@ export function ManualKnockout({ cat, entries, current, disabled, disabledReason
                   <span className="text-xs font-bold tabular-nums text-slate-500">{used.length}/{pool.length}</span>
                 </div>
                 <p className="text-xs text-slate-500" aria-live="polite">
-                  {target ? <>Đang xếp vào <strong className="text-slate-700">{matchCode(pairs.length, target.i)} · ô {target.side === 0 ? "trên" : "dưới"}</strong></> : "Nhánh đã đầy — chạm một ô để đổi đội."}
+                  {target ? <>Đang xếp vào <strong className="text-slate-700">{code(pairs.length, target.i)} · ô {target.side === 0 ? "trên" : "dưới"}</strong></> : "Nhánh đã đầy — chạm một ô để đổi đội."}
                 </p>
                 <div className="max-h-56 space-y-2.5 overflow-y-auto overscroll-contain pr-1 lg:max-h-[60vh]">
                   {groupsOfPool.map((g) => (
@@ -258,7 +288,7 @@ export function ManualKnockout({ cat, entries, current, disabled, disabledReason
                 <div className="flex w-max">
                   {rounds.map((m, r) => (
                     <div key={m} className={`flex flex-col ${r === 0 ? "w-72 sm:w-80" : "w-52"}`}>
-                      <p className={`mb-2 h-5 text-xs font-bold uppercase tracking-wide text-slate-400 ${r > 0 ? "pl-6" : ""}`}>{roundLabel(m)}</p>
+                      <p className={`mb-2 h-5 text-xs font-bold uppercase tracking-wide text-slate-400 ${r > 0 ? "pl-6" : ""}`}>{label(m)}</p>
                       <div className="flex flex-1 flex-col">
                         {Array.from({ length: m }, (_, j) => (
                           <div key={j} className={`relative flex flex-1 items-center ${r === 0 ? "min-h-[8.5rem] py-1.5" : "pl-6"}`}>
@@ -270,13 +300,13 @@ export function ManualKnockout({ cat, entries, current, disabled, disabledReason
                             )}
                             {r === 0 ? (
                               <div className="w-full space-y-1.5 rounded-xl border border-slate-200 bg-surface p-2 shadow-sm">
-                                <p className="px-0.5 text-[11px] font-bold text-slate-500">{matchCode(m, j)}</p>
+                                <p className="px-0.5 text-[11px] font-bold text-slate-500">{code(m, j)}</p>
                                 {slotView(j, 0)}
                                 {slotView(j, 1)}
                               </div>
                             ) : (
                               <div className="w-full overflow-hidden rounded-lg border border-slate-200 bg-surface text-xs">
-                                <p className="border-b border-slate-100 bg-surface-2 px-2 py-1 font-bold text-slate-500">{matchCode(m, j)}</p>
+                                <p className="border-b border-slate-100 bg-surface-2 px-2 py-1 font-bold text-slate-500">{code(m, j)}</p>
                                 {([0, 1] as const).map((s) => (
                                   <p key={s} className={`truncate px-2 py-1.5 ${s === 1 ? "border-t border-slate-100" : ""}`}>{fromChild(r, j * 2 + s)}</p>
                                 ))}

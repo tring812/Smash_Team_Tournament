@@ -160,7 +160,14 @@ function bracketFromPairs(pairs) {
   return out;
 }
 
-function roundLabel(round, totalRounds) {
+/**
+ * Tên vòng hiển thị. Vòng đầu có ô miễn đấu (số đội không phải luỹ thừa 2, vd 5 đội vào bán kết)
+ * thực chất là **trận phụ** chọn đội vào vòng sau → gọi "Trận phụ" thay vì "Tứ kết".
+ * @param {number} round @param {number} totalRounds @param {boolean} [playIn] vòng 1 có trận miễn đấu
+ * @returns {string}
+ */
+function roundLabel(round, totalRounds, playIn = false) {
+  if (playIn && round === 1 && totalRounds > 1) return 'Trận phụ';
   const left = totalRounds - round;
   if (left === 0) return 'Chung kết';
   if (left === 1) return 'Bán kết';
