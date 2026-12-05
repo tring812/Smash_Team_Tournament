@@ -10,7 +10,7 @@ import { useMatchPatches } from "../../../../lib/useMatchPatches";
 import { makeMatcher, shortTeamName } from "../../../../lib/playerSearch";
 import { LATE_MINUTES, isOnCourt, projectSchedule, since, type Projection } from "../../../../lib/projection";
 import type { CourtBoard, Match, ScheduleSlot, Side, Staff } from "../../../../lib/types";
-import { NO_SHOW_WARN_MINUTES, isDone, noShowMinutes, scoreLine } from "../../../../lib/match";
+import { NO_SHOW_WARN_MINUTES, isDone, noShowMinutes, scoreLine, matchCourt, courtName, courtShort } from "../../../../lib/match";
 import { Button, Card, CardSkeleton, Modal, PageHeader, textInputClass } from "../../../../components/ui";
 import { matchTitle } from "../../../../components/MatchViews";
 import { useAdmin } from "../AdminContext";
@@ -23,6 +23,12 @@ type QueueItem = CourtBoard["queue"][number];
 type CourtRow = CourtBoard["courts"][number];
 
 const MIN = 60_000;
+
+/** Tên sân theo số hiệu BTC đặt (Xếp lịch sân → bấm tiêu đề cột sân). */
+function useCourtName() {
+  const { t } = useAdmin();
+  return (n: number | null | undefined) => courtName(t.court_labels, n);
+}
 const dayOf = (iso: string) => isoToVnLocal(iso).slice(0, 10);
 const timeOf = (iso: string) => isoToVnLocal(iso).slice(11, 16);
 const fmtDay = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
@@ -51,7 +57,7 @@ const TONE: Record<Tone, { text: string; dot: string; badge: string }> = {
 /** Trạng thái ngắn của một trận trong ô sân `court`: chờ / trễ +N′ / đã gọi / đang đánh / xong. */
 function statusOf(m: Match, p: Projection | undefined, court: number | null): { tone: Tone; label: string } {
   if (isDone(m)) return { tone: "done", label: m.status === "walkover" ? "W.O." : "Xong" };
-  const elsewhere = court !== null && m.court !== null && m.court !== court ? ` · S${m.court}` : "";
+  const elsewhere = court !== null && m.court !== null && m.court !== court ? ` · ${courtShort(matchCourt(m))}` : "";
   if (m.status === "live") return { tone: "live", label: `Đang đánh${elsewhere}` };
   if (isOnCourt(m)) return { tone: "called", label: `Đã gọi${elsewhere}` };
   if (p && p.delay >= LATE_MINUTES) return { tone: "late", label: `Trễ +${p.delay}′` };
@@ -66,6 +72,7 @@ function statusOf(m: Match, p: Projection | undefined, court: number | null): { 
  */
 export default function CourtsPage() {
   const { t, version, busy, act, setError } = useAdmin();
+  const cn = useCourtName();
   // Trọng tài nhập điểm / BTC khác gọi trận → bảng sân tải lại ngay (mọi thay đổi); lưới chỉ vá đúng trận vừa đổi.
   const { tick, anyTick, matchEvent, live } = useLive(t.id);
   // Tỉ số mỗi điểm không tải lại bảng sân (anyTick bỏ qua) — vá bằng `patch` bên dưới. Mất SSE: dự phòng 10 giây.
@@ -115,7 +122,7 @@ export default function CourtsPage() {
   // Đang có SSE thì chính thao tác này sẽ báo về (bảng sân + trận đổi) → không tải lại lần nữa.
   const boardOnly = { local: () => { if (live) return; void board.refresh(); void matchesPoll.refresh(); } };
   const doCall = (m: Match, court: number) =>
-    act(() => api(`/matches/${m.id}/call`, { method: "POST", body: { court } }), `Đã gọi ${m.a?.name} – ${m.b?.name} vào sân ${court}`, boardOnly);
+    act(() => api(`/matches/${m.id}/call`, { method: "POST", body: { court } }), `Đã gọi ${m.a?.name} – ${m.b?.name} vào sân ${cn(court)}`, boardOnly);
   /** Trọng tài sân / trận: đổi ngay trên bảng, chỉ khoá ô đó; lỗi → báo và tải lại bảng sân. */
   const [savingCourt, setSavingCourt] = useState<number | null>(null);
   const [savingMatch, setSavingMatch] = useState<string | null>(null);
@@ -132,7 +139,7 @@ export default function CourtsPage() {
       if (e instanceof ApiError && e.code === "REFEREE_BUSY" && typeof e.body.fromCourt === "number") {
         setMoveRef({ court, refereeUserId, name: who?.full_name ?? "Trọng tài", from: e.body.fromCourt });
       } else {
-        setError(`Giao trọng tài sân ${court} thất bại: ${(e as Error).message}`);
+        setError(`Giao trọng tài sân ${cn(court)} thất bại: ${(e as Error).message}`);
       }
       void board.refresh();
     } finally {
@@ -167,7 +174,7 @@ export default function CourtsPage() {
   /** Rút về trận ĐÃ CÓ ĐIỂM → hỏi lại. */
   const [uncalling, setUncalling] = useState<{ m: Match; court: number } | null>(null);
   const uncall = (m: Match, court: number) =>
-    act(() => api(`/matches/${m.id}/uncall`, { method: "POST" }), `Đã rút trận khỏi sân ${court}`, boardOnly);
+    act(() => api(`/matches/${m.id}/uncall`, { method: "POST" }), `Đã rút trận khỏi sân ${cn(court)}`, boardOnly);
   const [moving, setMoving] = useState<Match | null>(null);
   const [correcting, setCorrecting] = useState<Match | null>(null);
 
@@ -259,7 +266,7 @@ export default function CourtsPage() {
             </div>
           </div>
 
-          <CourtFocusBar courts={courts.map((c) => c.court)} focus={focus} onFocus={setFocus} />
+          <CourtFocusBar courts={courts.map((c) => c.court)} labels={t.court_labels} focus={focus} onFocus={setFocus} />
           <Card className="overflow-hidden">
             <div ref={gridRef} className="max-h-[calc(100dvh-13rem)] overflow-auto overscroll-x-contain">
               <table className="w-full table-fixed border-separate border-spacing-0 text-sm" style={{ minWidth: `${6 + shown.length * 13.5}rem` }}>
@@ -272,10 +279,10 @@ export default function CourtsPage() {
                     <th scope="col" className="sticky left-0 z-30 border-b border-slate-100 bg-slate-50 px-4 py-3">Giờ</th>
                     {shown.map((c) => (
                       <th key={c.court} scope="col" className="border-b border-l border-slate-100 p-0">
-                        <button type="button" onClick={() => openSheet(c.court, nowSlot?.id ?? null)} aria-label={`Mở sân ${c.court}`}
+                        <button type="button" onClick={() => openSheet(c.court, nowSlot?.id ?? null)} aria-label={`Mở sân ${cn(c.court)}`}
                           className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-none! px-4 py-2.5 text-left text-xs font-bold uppercase tracking-wide text-slate-500 transition-colors hover:bg-surface-2 hover:text-slate-800">
                           <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${!c.current ? "bg-emerald-600" : c.current.status === "live" ? "bg-red-600" : "bg-amber-500"}`} />
-                          Sân {c.court}
+                          Sân {cn(c.court)}
                         </button>
                       </th>
                     ))}
@@ -328,7 +335,7 @@ export default function CourtsPage() {
                           return (
                             <td key={c.court} className={`border-t border-l border-slate-100 p-0 align-top ${isNow ? "bg-surface-2/40" : "bg-surface"}`}>
                               <button type="button" onClick={() => openSheet(c.court, s.id)}
-                                aria-label={`Sân ${c.court} lúc ${time}: ${first && st ? `${first.category.code} ${pair(first)} (${pairNames(first)}), ${st.label}${here.length > 1 ? `, thêm ${here.length - 1} trận` : ""}` : "trống"}`}
+                                aria-label={`Sân ${cn(c.court)} lúc ${time}: ${first && st ? `${first.category.code} ${pair(first)} (${pairNames(first)}), ${st.label}${here.length > 1 ? `, thêm ${here.length - 1} trận` : ""}` : "trống"}`}
                                 className={`flex min-h-18 w-full min-w-0 cursor-pointer flex-col justify-start rounded-none! px-4 py-3 text-left transition-colors hover:bg-surface-2/70 ${picked ? "ring-2 ring-inset ring-primary" : ""}`}>
                                 {first && st && (
                                   <CompactCell m={first} tone={st.tone} statusLabel={st.label} extra={here.length - 1} />
@@ -355,28 +362,28 @@ export default function CourtsPage() {
 
       {lock.dialog}
       <Modal open={Boolean(sheet && sc)} onClose={closeSheet} maxWidth="max-w-lg"
-        title={sheet ? `Sân ${sheet.court}${sheetSlot ? ` · ${timeOf(sheetSlot.startsAt)}` : ""}` : ""}>
+        title={sheet ? `Sân ${cn(sheet.court)}${sheetSlot ? ` · ${timeOf(sheetSlot.startsAt)}` : ""}` : ""}>
         {sheet && sc && (
           <div className="space-y-4">
             <ObsLink slug={t.slug} court={sc.court} />
-            <section aria-label={`Tình trạng sân ${sc.court}`} className="rounded-xl border border-slate-200 p-3">
+            <section aria-label={`Tình trạng sân ${cn(sc.court)}`} className="rounded-xl border border-slate-200 p-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${!sc.current ? "bg-emerald-50 text-emerald-700" : sc.current.status === "live" ? "bg-red-600 text-white" : "bg-amber-400 text-black"}`}>
                   {!sc.current ? "Trống" : sc.current.status === "live" ? "Đang đánh" : "Đã gọi"}{sc.current?.courtSince && <> · {since(sc.current.courtSince, now)}</>}
                 </span>
                 <label className="flex min-w-0 flex-1 items-center gap-1.5 text-xs font-bold text-slate-500">
-                  <UserCheck className="h-4 w-4 shrink-0" aria-hidden /><span className="shrink-0">TT sân<span className="sr-only"> {sc.court}</span></span>
+                  <UserCheck className="h-4 w-4 shrink-0" aria-hidden /><span className="shrink-0">TT sân<span className="sr-only"> {cn(sc.court)}</span></span>
                   <select value={sc.referee?.id ?? ""} disabled={savingCourt === sc.court} aria-busy={savingCourt === sc.court}
                     onChange={(e) => void setCourtReferee(sc.court, e.target.value)}
                     className={`${textInputClass} min-h-11 cursor-pointer py-1.5 text-xs sm:text-xs`}>
                     <option value="">— Chưa có trọng tài sân —</option>
-                    <RefereeOptions staff={staff.data ?? []} notes={refereeNotes(b?.courts ?? [], sc.court, b?.playing)} />
+                    <RefereeOptions staff={staff.data ?? []} notes={refereeNotes(b?.courts ?? [], sc.court, b?.playing, t.court_labels)} />
                   </select>
                 </label>
               </div>
               {sc.referee && b?.playing?.some((p) => p.userId === sc.referee?.id) && (
                 <p role="status" className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-                  <strong>{sc.referee.name}</strong> (TT sân) đang thi đấu ở sân {b.playing.find((p) => p.userId === sc.referee?.id)?.court ?? "?"} — gọi trận vào sân này thì chọn trọng tài khác hoặc <em>Chưa có trọng tài</em>.
+                  <strong>{sc.referee.name}</strong> (TT sân) đang thi đấu ở sân {cn(b.playing.find((p) => p.userId === sc.referee?.id)?.court)} — gọi trận vào sân này thì chọn trọng tài khác hoặc <em>Chưa có trọng tài</em>.
                 </p>
               )}
               {sc.current ? (
@@ -394,7 +401,7 @@ export default function CourtsPage() {
                     </div>
                   )}
                   <MatchRefSelect m={sc.current} courtRef={sc.referee} staff={staff.data ?? []} saving={savingMatch === sc.current.id} onAssign={assignMatchReferee}
-                    notes={refereeNotes(b?.courts ?? [], sc.court, b?.playing)} />
+                    notes={refereeNotes(b?.courts ?? [], sc.court, b?.playing, t.court_labels)} />
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Link href={`/ref/${sc.current.id}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-bold text-on-primary hover:bg-primary-hover">
                       <PenLine className="h-4 w-4" aria-hidden />Bàn điểm
@@ -410,20 +417,20 @@ export default function CourtsPage() {
                   </div>
                 </div>
               ) : (
-                <p className="mt-2 text-sm text-slate-500">Sân trống — chọn trận bên dưới để gọi vào sân {sc.court}.</p>
+                <p className="mt-2 text-sm text-slate-500">Sân trống — chọn trận bên dưới để gọi vào sân {cn(sc.court)}.</p>
               )}
             </section>
 
             {sheetSlot && cellMatches.length > 0 && (
               <section aria-label="Trận xếp ở ô này">
-                <h4 className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">Lịch ô {timeOf(sheetSlot.startsAt)} · sân {sc.court}</h4>
+                <h4 className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">Lịch ô {timeOf(sheetSlot.startsAt)} · sân {cn(sc.court)}</h4>
                 <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
                   {cellMatches.map((m) => <SheetRow key={m.id} m={fresh(m)} q={queueById.get(m.id)} withRef {...rowProps} />)}
                 </ul>
               </section>
             )}
 
-            <section aria-label={`Gọi trận vào sân ${sc.court}`}>
+            <section aria-label={`Gọi trận vào sân ${cn(sc.court)}`}>
               <h4 className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">Trận chờ · {pool.length}</h4>
               <label className="relative block">
                 <span className="sr-only">Tìm trận chờ</span>
@@ -431,7 +438,7 @@ export default function CourtsPage() {
                 <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Mã đội (MS-A1), tên VĐV, bảng…"
                   className={`${textInputClass} pl-9 sm:pl-9`} />
               </label>
-              {sc.current && <p className="mt-2 text-xs text-amber-800">Sân đang có trận — xong hoặc rút về mới gọi được trận mới vào sân {sc.court}.</p>}
+              {sc.current && <p className="mt-2 text-xs text-amber-800">Sân đang có trận — xong hoặc rút về mới gọi được trận mới vào sân {cn(sc.court)}.</p>}
               {found.length === 0 ? (
                 <p className="py-4 text-center text-sm text-slate-500">{pool.length ? "Không có trận khớp từ khoá." : "Không còn trận nào chờ."}</p>
               ) : (
@@ -443,8 +450,8 @@ export default function CourtsPage() {
             </section>
 
             {history.length > 0 && (
-              <section aria-label={`Lịch sử sân ${sc.court}`}>
-                <h4 className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">Đã đấu ở sân {sc.court} · {history.length}</h4>
+              <section aria-label={`Lịch sử sân ${cn(sc.court)}`}>
+                <h4 className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">Đã đấu ở sân {cn(sc.court)} · {history.length}</h4>
                 <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
                   {history.slice(0, LIMIT).map((m) => <SheetRow key={m.id} m={m} q={undefined} {...rowProps} />)}
                 </ul>
@@ -464,13 +471,13 @@ export default function CourtsPage() {
         {moveRef && (
           <div className="space-y-4">
             <p className="text-sm text-slate-700">
-              <strong>{moveRef.name}</strong> đang phụ trách sân {moveRef.from}. Mỗi trọng tài chỉ phụ trách một sân — chuyển sang sân {moveRef.court}?
-              Trận đang đánh ở sân {moveRef.from} vẫn do người đó chấm tới hết trận.
+              <strong>{moveRef.name}</strong> đang phụ trách sân {cn(moveRef.from)}. Mỗi trọng tài chỉ phụ trách một sân — chuyển sang sân {cn(moveRef.court)}?
+              Trận đang đánh ở sân {cn(moveRef.from)} vẫn do người đó chấm tới hết trận.
             </p>
             <div className="flex justify-end gap-2">
               <Button variant="ghost" onClick={() => setMoveRef(null)}>Huỷ</Button>
               <Button variant="primary" disabled={savingCourt !== null} onClick={() => { const m = moveRef; setMoveRef(null); void setCourtReferee(m.court, m.refereeUserId, true); }}>
-                Chuyển sang sân {moveRef.court}
+                Chuyển sang sân {cn(moveRef.court)}
               </Button>
             </div>
           </div>
@@ -481,7 +488,7 @@ export default function CourtsPage() {
         {early && (
           <>
             <p className="text-sm text-slate-600">
-              Giải khai mạc lúc <strong className="tabular">{fmtTime(t.starts_at)}</strong>. Vẫn gọi <strong>{early.m.a?.name} – {early.m.b?.name}</strong> vào sân {early.court} ngay bây giờ?
+              Giải khai mạc lúc <strong className="tabular">{fmtTime(t.starts_at)}</strong>. Vẫn gọi <strong>{early.m.a?.name} – {early.m.b?.name}</strong> vào sân {cn(early.court)} ngay bây giờ?
             </p>
             <div className="mt-5 flex justify-end gap-2">
               <Button variant="ghost" onClick={() => setEarly(null)}>Huỷ</Button>
@@ -499,9 +506,9 @@ export default function CourtsPage() {
           <>
             <p className="text-sm text-slate-600">
               {uncalling.m.status === "live" ? (
-                <>Trận <strong>{uncalling.m.a?.name} – {uncalling.m.b?.name}</strong> đã bắt đầu nhưng tỉ số còn 0-0. Huỷ gọi thì trận trở về hàng chờ, sân {uncalling.court} trống; trọng tài phải bắt đầu lại (chọn giao cầu lại) khi gọi lần sau.</>
+                <>Trận <strong>{uncalling.m.a?.name} – {uncalling.m.b?.name}</strong> đã bắt đầu nhưng tỉ số còn 0-0. Huỷ gọi thì trận trở về hàng chờ, sân {cn(uncalling.court)} trống; trọng tài phải bắt đầu lại (chọn giao cầu lại) khi gọi lần sau.</>
               ) : (
-                <>Trận <strong>{uncalling.m.a?.name} – {uncalling.m.b?.name}</strong> đã có điểm ({scoreLine(uncalling.m)}). Rút về hàng chờ thì sân {uncalling.court} trống, điểm vẫn giữ.</>
+                <>Trận <strong>{uncalling.m.a?.name} – {uncalling.m.b?.name}</strong> đã có điểm ({scoreLine(uncalling.m)}). Rút về hàng chờ thì sân {cn(uncalling.court)} trống, điểm vẫn giữ.</>
               )}
             </p>
             <div className="mt-5 flex justify-end gap-2">
@@ -522,6 +529,7 @@ export default function CourtsPage() {
  * chép để dán vào OBS › Sources › Browser, hoặc mở thử ở tab mới.
  */
 function ObsLink({ slug, court }: { slug: string; court: number }) {
+  const cn = useCourtName();
   const path = `/t/${encodeURIComponent(slug)}/obs/${court}`;
   const [copied, setCopied] = useState(false);
   // Hộp thoại sân chỉ hiện sau khi bấm (chỉ render ở trình duyệt) nên đọc origin trực tiếp được.
@@ -534,19 +542,19 @@ function ObsLink({ slug, court }: { slug: string; court: number }) {
   const url = `${origin}${path}`;
   const copy = () => { void navigator.clipboard?.writeText(url).then(() => setCopied(true), () => {}); };
   return (
-    <section aria-label={`Khung tỉ số livestream sân ${court}`} className="rounded-xl border border-slate-200 p-3">
+    <section aria-label={`Khung tỉ số livestream sân ${cn(court)}`} className="rounded-xl border border-slate-200 p-3">
       <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-slate-600"><Video className="h-4 w-4 text-primary" aria-hidden />Khung tỉ số livestream (OBS)</p>
       <div className="flex flex-wrap gap-2">
         <label className="min-w-0 flex-1 basis-48">
-          <span className="sr-only">Link khung OBS sân {court}</span>
+          <span className="sr-only">Link khung OBS sân {cn(court)}</span>
           <input readOnly value={url} onFocus={(e) => e.currentTarget.select()} className={`${textInputClass} min-h-11 text-xs tabular-nums sm:text-xs`} />
         </label>
-        <Button variant="outline" className="px-3" onClick={copy} aria-label={`Chép link khung OBS sân ${court}`}>
+        <Button variant="outline" className="px-3" onClick={copy} aria-label={`Chép link khung OBS sân ${cn(court)}`}>
           {copied ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}<span aria-live="polite">{copied ? "Đã chép" : "Sao chép"}</span>
         </Button>
         <a href={path} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-bold text-on-primary hover:bg-primary-hover">Mở khung</a>
       </div>
-      <p className="mt-2 text-xs text-slate-500">OBS › Sources › Browser › dán link · 1920×1080 · nền trong suốt. Khung tự chuyển sang trận mới khi sân {court} gọi trận khác.</p>
+      <p className="mt-2 text-xs text-slate-500">OBS › Sources › Browser › dán link · 1920×1080 · nền trong suốt. Khung tự chuyển sang trận mới khi sân {cn(court)} gọi trận khác.</p>
     </section>
   );
 }
@@ -587,13 +595,14 @@ function CompactCell({ m, tone, statusLabel, extra = 0 }: { m: Match; tone: Tone
 const noShowWho = (m: Match) => (m.noShow?.side === "both" ? "Cả hai bên" : m.noShow ? shortTeamName(m[m.noShow.side]) : "");
 
 function NowCell({ c, sug, now, onOpen }: { c: CourtRow; sug: Match | undefined; now: number; onOpen: () => void }) {
+  const cn = useCourtName();
   const m = c.current;
   const last = m?.games[m.games.length - 1];
   const tone: Tone | null = !m ? null : m.status === "live" ? "live" : "called";
   const statusLabel = m ? `${m.status === "live" ? `${last ? `${last[0]}-${last[1]}` : "Đang đánh"}` : "Đã gọi"} · ${since(m.courtSince, now)}` : "";
   return (
     <button type="button" onClick={onOpen}
-      aria-label={`Sân ${c.court} hiện tại: ${m ? `${m.category.code} ${pair(m)} (${pairNames(m)}), ${m.status === "live" ? "đang đánh" : "đã gọi"}${m.noShow && m.status !== "live" ? `, trọng tài báo ${noShowWho(m)} chưa vào sân` : ""}` : `trống${sug ? `, gợi ý ${pair(sug)} (${pairNames(sug)})` : ""}`}`}
+      aria-label={`Sân ${cn(c.court)} hiện tại: ${m ? `${m.category.code} ${pair(m)} (${pairNames(m)}), ${m.status === "live" ? "đang đánh" : "đã gọi"}${m.noShow && m.status !== "live" ? `, trọng tài báo ${noShowWho(m)} chưa vào sân` : ""}` : `trống${sug ? `, gợi ý ${pair(sug)} (${pairNames(sug)})` : ""}`}`}
       className="flex min-h-18 w-full min-w-0 cursor-pointer flex-col justify-start rounded-none! px-4 py-3 text-left transition-colors hover:bg-surface-2/70">
       {m && tone ? (
         <>
@@ -666,6 +675,7 @@ function SheetRow({ m, q, suggested = false, withRef = false, court, courtBusy, 
   onCall: (m: Match, court: number) => void; onMove: (m: Match) => void; onCorrect: (m: Match) => void;
   onAssignRef: (m: Match, refereeUserId: string) => Promise<void>; onOpenCourt: (court: number) => void;
 }) {
+  const cn = useCourtName();
   const st = statusOf(m, proj.get(m.id), court);
   const waiting = isWaiting(m);
   const blocked = Boolean(q?.busyWith.length);
@@ -673,7 +683,7 @@ function SheetRow({ m, q, suggested = false, withRef = false, court, courtBusy, 
   const actions = waiting && q && (
     <div className="flex shrink-0 items-center gap-1.5">
       <Button variant="primary" className="min-h-11 px-3 text-xs sm:px-3" disabled={busy || courtBusy || blocked} onClick={() => onCall(m, court)}
-        aria-label={`Gọi ${m.a?.name ?? "?"} gặp ${m.b?.name ?? "?"} vào sân ${court}`}>
+        aria-label={`Gọi ${m.a?.name ?? "?"} gặp ${m.b?.name ?? "?"} vào sân ${cn(court)}`}>
         <Megaphone className="h-4 w-4" aria-hidden />Gọi
       </Button>
       <Button variant="ghost" className="min-h-11 px-2.5 sm:px-2.5" disabled={busy} onClick={() => onMove(m)} aria-label={`Dời trận ${m.a?.name} gặp ${m.b?.name}`}>
@@ -686,7 +696,7 @@ function SheetRow({ m, q, suggested = false, withRef = false, court, courtBusy, 
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500">
-            {m.scheduledAt && <span className="tabular font-semibold text-slate-700">{timeOf(m.scheduledAt)}{planned ? ` · S${planned}` : ""}</span>}
+            {m.scheduledAt && <span className="tabular font-semibold text-slate-700">{timeOf(m.scheduledAt)}{planned ? ` · ${courtShort(cn(planned))}` : ""}</span>}
             <span>{matchTitle(m)}</span>
             {suggested && <span className="inline-flex items-center gap-0.5 rounded-full bg-primary/10 px-1.5 font-bold text-primary"><Sparkles className="h-3 w-3" aria-hidden />Gợi ý</span>}
             <span className={`ml-auto inline-flex items-center gap-1 font-semibold ${TONE[st.tone].text}`}><span aria-hidden className={`h-1.5 w-1.5 rounded-full ${TONE[st.tone].dot}`} />{st.label}</span>
@@ -698,7 +708,7 @@ function SheetRow({ m, q, suggested = false, withRef = false, court, courtBusy, 
           {(q?.busyWith.length || q?.restingMinutes) ? (
             <p className="mt-1 flex flex-wrap gap-1">
               {q.busyWith.map((x) => (
-                <span key={x.name} className="inline-flex items-center rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-700">{x.name} đang ở sân {x.court ?? "?"}</span>
+                <span key={x.name} className="inline-flex items-center rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-700">{x.name} đang ở sân {cn(x.court)}</span>
               ))}
               {q.restingMinutes > 0 && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800"><Coffee className="h-3 w-3" aria-hidden />Nghỉ thêm ~{q.restingMinutes}′</span>
@@ -729,7 +739,7 @@ function SheetRow({ m, q, suggested = false, withRef = false, court, courtBusy, 
             );
           })()}
           {isOnCourt(m) && m.court !== null && m.court !== court && (
-            <Button variant="ghost" className="mt-1 min-h-11 px-2 text-xs" onClick={() => onOpenCourt(m.court!)}>Mở sân {m.court}</Button>
+            <Button variant="ghost" className="mt-1 min-h-11 px-2 text-xs" onClick={() => onOpenCourt(m.court!)}>Mở sân {matchCourt(m)}</Button>
           )}
         </div>
         {actions}

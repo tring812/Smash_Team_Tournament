@@ -14,6 +14,7 @@
 const { HttpError, notFound, conflict, unprocessable } = require('../errors');
 const { withTx, requireOrganizer, logEvent, assertTournamentOpen } = require('./tournamentService');
 const courts = require('./courtService');
+const { courtNamer } = require('./shared');
 
 /** @typedef {import('./tournamentService').Pool} Pool */
 /** @typedef {import('./tournamentService').Queryable} Queryable */
@@ -285,7 +286,7 @@ async function placeMatch(pool, viewer, matchId, input) {
     )).rows[0];
     const other = occ ? await courts.lockMatch(c, occ.id) : null;
     if (other && (!['pending', 'scheduled'].includes(other.status) || other.called_at)) {
-      throw conflict('CELL_TAKEN', `Sân ${court} khung này đã có trận đang đánh hoặc đã xong`);
+      throw conflict('CELL_TAKEN', `Sân ${(await courtNamer(c, m.tournament_id))(court)} khung này đã có trận đang đánh hoặc đã xong`);
     }
     if (other) await unplace(c, other.id);
     if (m.slot_id) await unplace(c, m.id); // ô cũ của trận này trống ra (để trận kia vào được)

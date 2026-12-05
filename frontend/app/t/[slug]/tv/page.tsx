@@ -12,6 +12,7 @@ import type { Match, Sponsor, Tournament } from "../../../lib/types";
 import { fillSponsors } from "../../../lib/sponsorLogo";
 import { matchTitle } from "../../../components/MatchViews";
 import { shortTeamName } from "../../../lib/playerSearch";
+import { courtName, matchCourt } from "../../../lib/match";
 
 const clockFmt = new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit" });
 const fmtClock = (ms: number) => clockFmt.format(new Date(ms));
@@ -101,6 +102,7 @@ export default function TvPage() {
   const t = usePoll((s) => api<Tournament>(`/tournaments/${encodeURIComponent(slug)}`, { signal: s }), [slug], 300_000);
   // Điểm, gọi sân, dời trận, kết quả → chỉ tải riêng các trận đó (patch); bốc thăm / xếp lịch mới tải lại cả danh sách.
   const { tick, matchEvent, live } = useLive(t.data?.id);
+  const cn = (n: number | null | undefined) => courtName(t.data?.court_labels, n);
   const patch = useMatchPatches(matchEvent);
   const matches = usePoll(
     (s) => (t.data ? api<Match[]>(`/tournaments/${t.data.id}/matches`, { signal: s }) : Promise.resolve([])),
@@ -140,7 +142,7 @@ export default function TvPage() {
   const tabs = [
     ...groups.map((g, i) => {
       const a = g[0]?.court, b = g[g.length - 1]?.court;
-      return { id: `tv-tab-${i}`, label: a === b ? `Sân ${a}` : `Sân ${a}–${b}` };
+      return { id: `tv-tab-${i}`, label: a === b ? `Sân ${cn(a)}` : `Sân ${cn(a)}–${cn(b)}` };
     }),
     { id: UPCOMING_TAB, label: "Trận tiếp theo" },
   ];
@@ -186,10 +188,10 @@ export default function TvPage() {
           const called = Boolean(m && m.status !== "live");
           const last = m?.games[m.games.length - 1];
           return (
-            <section key={court} aria-label={`Sân ${court}`}
+            <section key={court} aria-label={`Sân ${cn(court)}`}
               className={`flex min-w-0 flex-col rounded-xl border-2 border-t-4 p-4 md:min-h-56 md:p-5 ${!m ? "border-white/10 bg-white/[0.03]" : called ? "border-amber-400 bg-amber-400/10" : "border-red-500 bg-red-600/10"}`}>
               <div className="mb-3 flex items-center justify-between gap-2">
-                <h2 className="headline text-3xl md:text-4xl">Sân {court}</h2>
+                <h2 className="headline text-3xl md:text-4xl">Sân {cn(court)}</h2>
                 {m && (called
                   ? <span className="flex animate-pulse items-center gap-2 rounded-full bg-amber-400 px-3 py-1 text-base font-black text-black md:px-4 md:py-1.5 md:text-lg"><Megaphone className="h-5 w-5" aria-hidden />MỜI RA SÂN</span>
                   : <span className="rounded-full bg-red-600 px-3 py-1 text-center text-base font-black md:px-4 md:py-1.5 md:text-lg">ĐANG ĐÁNH{proj.get(m.id)?.overrun ? ` · QUÁ GIỜ +${proj.get(m.id)?.overrun}′` : ""}</span>)}
@@ -205,7 +207,7 @@ export default function TvPage() {
                       <span className={`min-w-0 break-words text-lg sm:text-2xl font-bold leading-tight lg:text-3xl ${m.winner === side ? "text-emerald-400" : ""} ${absent ? "animate-pulse text-red-400" : ""}`}>
                         <span className="sm:hidden">{shortTeamName(m[side] ?? null, "—")}</span>
                         <span className="hidden sm:inline">{m[side]?.name}</span>
-                        {absent && <span className="block text-sm font-black uppercase tracking-widest">Chưa có mặt — mời ra sân {court}</span>}
+                        {absent && <span className="block text-sm font-black uppercase tracking-widest">Chưa có mặt — mời ra sân {cn(court)}</span>}
                       </span>
                       {!called && (
                         <span className="flex shrink-0 items-baseline gap-3 tabular">
@@ -244,7 +246,7 @@ export default function TvPage() {
               <li key={m.id} className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5 text-sm sm:text-lg">
                 <span className="tabular shrink-0 text-neutral-200">{when(m)}
                   {late(m) > 0 && m.scheduledAt && <span className="ml-1 text-xs sm:text-sm text-neutral-500 line-through">{fmtClock(new Date(m.scheduledAt).getTime())}</span>}</span>
-                {m.court && <span className="shrink-0 text-neutral-400">Sân {m.court}</span>}
+                {m.court && <span className="shrink-0 text-neutral-400">Sân {matchCourt(m)}</span>}
                 <span className="shrink-0 font-bold text-red-400">{m.category.code}</span>
                 {late(m) > 0 && <span className="ml-auto shrink-0 rounded-full bg-amber-400 px-2 text-xs sm:text-sm font-black text-black">trễ +{late(m)}′</span>}
                 {/* Tên cặp đấu luôn ở dòng riêng dưới giờ · sân · nội dung, dù ngắn hay dài, để các dòng thẳng hàng. */}

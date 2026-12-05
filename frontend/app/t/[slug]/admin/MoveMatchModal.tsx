@@ -7,6 +7,7 @@ import type { Match, ScheduleSlot } from "../../../lib/types";
 import { Button, Modal, Notice, Select } from "../../../components/ui";
 import { matchTitle } from "../../../components/MatchViews";
 import { useAdmin } from "./AdminContext";
+import { courtName } from "../../../lib/match";
 
 /**
  * Dời MỘT trận: trận chờ → chọn ô trên lưới lịch sân (khung giờ + sân, `PUT /matches/:id/placement`; ô đã có trận chờ
@@ -20,7 +21,7 @@ export function MoveMatchModal({ match, courts, busyCourts = [], onClose, onDone
   /** Có thì trang tự cập nhật bằng trận máy chủ trả về (không tải lại cả trang). */
   onDone?: (m: Match) => void;
 }) {
-  const { busy, act } = useAdmin();
+  const { t, busy, act } = useAdmin();
   const onCourt = Boolean(match && (match.status === "live" || match.calledAt));
   // Chuyển sân: chọn sẵn sân trống đầu tiên (sân hiện tại và sân bận bị làm mờ).
   const [court, setCourt] = useState<string>(() => {
@@ -46,7 +47,7 @@ export function MoveMatchModal({ match, courts, busyCourts = [], onClose, onDone
       const moved = onCourt
         ? await api<Match>(`/matches/${match.id}`, { method: "PATCH", body: { court: Number(court) } })
         : await api<Match>(`/matches/${match.id}/placement`, { method: "PUT", body: slotId ? { slotId, court: Number(court) } : { slotId: null } });
-      await act(async () => moved, onCourt ? `Đã chuyển sang sân ${court}` : "Đã dời trận", onDone ? { local: onDone } : undefined);
+      await act(async () => moved, onCourt ? `Đã chuyển sang sân ${courtName(t.court_labels, Number(court))}` : "Đã dời trận", onDone ? { local: onDone } : undefined);
       onClose();
     } catch (e) {
       setErr((e as Error).message);
@@ -72,7 +73,7 @@ export function MoveMatchModal({ match, courts, busyCourts = [], onClose, onDone
               const busyHere = onCourt && !current && busyCourts.includes(n);
               return (
                 <option key={n} value={n} disabled={current || busyHere}>
-                  Sân {n}{current ? " — sân hiện tại" : busyHere ? " — đang có trận" : ""}
+                  Sân {courtName(t.court_labels, n)}{current ? " — sân hiện tại" : busyHere ? " — đang có trận" : ""}
                 </option>
               );
             })}

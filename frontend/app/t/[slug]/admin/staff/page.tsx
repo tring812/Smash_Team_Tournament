@@ -11,6 +11,7 @@ import { suggestUsername, tempPassword } from "../../../../lib/password";
 import type { RefereeAccount, Staff, Viewer } from "../../../../lib/types";
 import { Button, Card, CardSkeleton, EmptyState, Field, Modal, PageHeader, SearchBox } from "../../../../components/ui";
 import { useAdmin } from "../AdminContext";
+import { courtName } from "../../../../lib/match";
 
 type Dialog =
   | { kind: "create"; fullName: string; username: string; usernameTouched: boolean; password: string }
@@ -131,7 +132,7 @@ export default function StaffPage() {
                     <span className="mt-0.5 block text-xs text-slate-500">
                       {r.username ? `@${r.username}` : "chưa có tên đăng nhập"}
                       {" · "}{r.last_login_at ? `đăng nhập ${fmtTime(r.last_login_at)}` : "chưa đăng nhập lần nào"}
-                      {r.courts.length > 0 && <> · phụ trách sân {r.courts.join(", ")}</>}
+                      {r.courts.length > 0 && <> · phụ trách sân {r.courts.map((c) => courtName(t.court_labels, c)).join(", ")}</>}
                       {r.matches_assigned > 0 && <> · {r.matches_assigned} trận</>}
                       {r.other_tournaments > 0 && <> · làm ở {r.other_tournaments} giải khác</>}
                     </span>

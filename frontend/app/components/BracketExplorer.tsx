@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Check, FileText, GitBranch, MapPin, Medal, Pencil, PenLine, Table2, Trophy } from "lucide-react";
 import { fmtTime } from "../lib/api";
 import type { Bracket, Match, Side } from "../lib/types";
-import { scoreLine } from "../lib/match";
+import { scoreLine, matchCourt } from "../lib/match";
 import { StatusBadge } from "./MatchViews";
 import { DqBadge, EmptyState } from "./ui";
 
@@ -120,7 +120,7 @@ function ThirdPlace({ match, canScore, canCorrect, onCorrect }: { match: Match }
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
         <div className="flex flex-wrap gap-x-4 gap-y-1">
-          {match.court && <span>Sân {match.court}</span>}
+          {match.court && <span>Sân {matchCourt(match)}</span>}
           {match.scheduledAt && <span>{fmtTime(match.scheduledAt)}</span>}
           {match.games.length > 0 && <span className="tabular font-bold">{scoreLine(match)}</span>}
           {match.status === "cancelled" && <span>Không trao hạng Ba–Tư.</span>}
@@ -220,14 +220,14 @@ function TreeCard({ m, no, roundLabel, tbdA, tbdB, canScore, canCorrect, onCorre
   };
   const label = bye
     ? `${roundLabel}: ${m.a?.name ?? m.b?.name ?? ""} miễn đấu`
-    : `${roundLabel}, trận ${no}: ${sideName(m.a, tbdA)} gặp ${sideName(m.b, tbdB)}. ${m.court ? `Sân ${m.court}. ` : ""}${m.scheduledAt ? `${fmtTime(m.scheduledAt)}. ` : ""}${m.games.length ? `Tỉ số ${scoreLine(m)}.` : ""}`;
+    : `${roundLabel}, trận ${no}: ${sideName(m.a, tbdA)} gặp ${sideName(m.b, tbdB)}. ${m.court ? `Sân ${matchCourt(m)}. ` : ""}${m.scheduledAt ? `${fmtTime(m.scheduledAt)}. ` : ""}${m.games.length ? `Tỉ số ${scoreLine(m)}.` : ""}`;
   return (
     <article aria-label={label}
       className={`flex h-full flex-col justify-between rounded-2xl border bg-surface p-2 shadow-sm ${live ? "border-red-400 ring-2 ring-red-100" : "border-slate-200"} ${bye ? "opacity-60" : ""}`}>
       <div className="flex items-center justify-between gap-2 px-1 text-[11px] text-slate-500">
         <span className="flex min-w-0 items-center gap-1.5 truncate">
           {!bye && <span className="font-bold text-slate-900">Trận {no}</span>}
-          {m.court ? <span className="inline-flex items-center gap-0.5 rounded-full bg-surface-2 px-1.5 py-px font-bold text-fg"><MapPin className="w-3 h-3" aria-hidden />Sân {m.court}</span> : null}
+          {m.court ? <span className="inline-flex items-center gap-0.5 rounded-full bg-surface-2 px-1.5 py-px font-bold text-fg"><MapPin className="w-3 h-3" aria-hidden />Sân {matchCourt(m)}</span> : null}
           {m.scheduledAt ? <span className="tabular truncate">{fmtTime(m.scheduledAt)}</span> : (!bye && !m.court && <span className="truncate text-slate-400">Chưa xếp sân · giờ</span>)}
         </span>
         <StatusBadge status={m.status} called={Boolean(m.calledAt)} />
@@ -288,7 +288,7 @@ function TableView({ bracket, canScore, canCorrect, onCorrect }: { bracket: Brac
                 <td className="py-3 pr-3">{team(m, "a", feeder(ri, i, "a"))}</td>
                 <td className="tabular py-3 pr-3 text-center font-semibold">{scoreLine(m) || "—"}</td>
                 <td className="py-3 pr-3">{team(m, "b", feeder(ri, i, "b"))}</td>
-                <td className="py-3 pr-3">{m.court ? <span className="rounded-full bg-surface-2 px-2.5 py-0.5 text-xs font-bold text-fg">Sân {m.court}</span> : <span className="text-slate-400">—</span>}</td>
+                <td className="py-3 pr-3">{m.court ? <span className="rounded-full bg-surface-2 px-2.5 py-0.5 text-xs font-bold text-fg">Sân {matchCourt(m)}</span> : <span className="text-slate-400">—</span>}</td>
                 <td className="tabular py-3 pr-3 text-slate-600">{m.scheduledAt ? fmtTime(m.scheduledAt) : "—"}</td>
                 <td className="py-3 pr-3"><StatusBadge status={m.status} called={Boolean(m.calledAt)} /></td>
                 <td className="py-3 pr-4 text-right"><MatchActions m={m} canScore={canScore} canCorrect={canCorrect} onCorrect={onCorrect} /></td>

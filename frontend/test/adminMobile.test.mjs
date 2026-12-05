@@ -13,6 +13,8 @@ Module._extensions[".tsx"] = (mod, filename) => {
   const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX } });
   mod._compile(outputText, filename);
 };
+// CourtFocus.tsx import lib/match.ts (tên sân theo số hiệu).
+Module._extensions[".ts"] = Module._extensions[".tsx"];
 const { focusCourts } = load("../app/t/[slug]/admin/CourtFocus.tsx");
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
 

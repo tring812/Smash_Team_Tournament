@@ -140,6 +140,18 @@ async function requireStaffName(c, tid, userId) {
 }
 
 /**
+ * Tên hiển thị của sân `n`: số hiệu BTC đặt (`tournaments.court_labels[n-1]`), không có thì chính số sân.
+ * @param {unknown} labels @param {number|null|undefined} n
+ */
+const courtName = (labels, n) => (n == null ? '?' : (Array.isArray(labels) && String(labels[n - 1] ?? '').trim()) || String(n));
+
+/** Hàm đổi số sân → tên sân của giải (đọc `court_labels` một lần) — dùng trong thông báo lỗi. @param {Queryable} c @param {string} tid */
+async function courtNamer(c, tid) {
+  const labels = (await c.query('SELECT court_labels FROM tournaments WHERE id = $1', [tid])).rows[0]?.court_labels;
+  return (/** @type {number|null|undefined} */ n) => courtName(labels, n);
+}
+
+/**
  * SELECT trận đầy đủ cho `presentMatch`, đọc từ `source` — bảng `matches` hoặc CTE `upd` có cùng cột.
  * @param {'matches'|'upd'} source
  */
@@ -156,7 +168,7 @@ const matchSelectFrom = (source) => `
          eb.player1_name AS b_p1, eb.player2_name AS b_p2, eb.club AS b_club, eb.disqualified_at IS NOT NULL AS b_dq,
          ea.player1_athlete_id AS a_p1_aid, ea.player2_athlete_id AS a_p2_aid,
          eb.player1_athlete_id AS b_p1_aid, eb.player2_athlete_id AS b_p2_aid,
-         cat.points_to_win, cat.max_points, cat.games_to_win, cat.round_rules, mt.status AS tournament_status,
+         cat.points_to_win, cat.max_points, cat.games_to_win, cat.round_rules, mt.status AS tournament_status, mt.court_labels,
          (SELECT max(k.round) FROM matches k WHERE k.category_id = m.category_id AND k.stage = 'knockout') AS ko_rounds,
          -- Vòng đầu của nhánh có ô miễn đấu → "Trận phụ" (chỉ tính cho trận vòng 1 của nhánh).
          (m.stage = 'knockout' AND m.round = 1 AND NOT m.is_third_place AND EXISTS (
@@ -195,6 +207,8 @@ function presentMatch(r) {
     status: r.status,
     games: r.games,
     court: r.court,
+    // Số hiệu sân của giải (phần tử i = tên sân i+1, rỗng = số sân) → giao diện hiện đúng tên sân ở mọi nơi.
+    courtLabels: r.court_labels ?? [],
     scheduledAt: r.scheduled_at,
     // Ô trên lưới lịch sân: khung + sân dự kiến (trận đã gọi sang sân khác vẫn giữ ô cũ).
     slotId: r.slot_id ?? null,
@@ -229,5 +243,5 @@ function presentMatch(r) {
 
 module.exports = {
   STARTED_SQL, CALLED_SQL, occupyingSql, isOccupying, effectiveRefSql, effectiveRef, CLEAR_NO_SHOW, DISQUALIFIABLE_ENTRY_SQL, runQueries, insertRoundRobin, playersOfEntry, entryPlayers, entryCode,
-  loadCategory, pruneAthletes, clearStaffAssignments, requireStaffName, matchSelectFrom, MATCH_SELECT, presentMatch,
+  loadCategory, pruneAthletes, clearStaffAssignments, requireStaffName, matchSelectFrom, MATCH_SELECT, presentMatch, courtName, courtNamer,
 };

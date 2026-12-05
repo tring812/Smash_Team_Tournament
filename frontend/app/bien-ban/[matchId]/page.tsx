@@ -12,6 +12,7 @@ import type { Match, Rally, TournamentSummary } from "../../lib/types";
 import { matchTitle, StatusBadge } from "../../components/MatchViews";
 import { isDoublesMatch, RallySheet } from "../../components/RallySheet";
 import { setTally } from "../../lib/scoring";
+import { matchCourt } from "../../lib/match";
 
 type MatchWithRallies = Match & { rallies: Rally[] };
 
@@ -55,7 +56,7 @@ export default function ScoreSheetPage() {
           <p className="text-sm font-semibold text-slate-500">{tournament?.name ?? "Biên bản trận đấu"}</p>
           <h1 className="text-2xl font-extrabold text-slate-900 print:text-xl">Biên bản: {match.a?.name ?? "?"} — {match.b?.name ?? "?"}</h1>
           <p className="mt-1 text-sm text-slate-600">
-            {match.category.name} · {matchTitle(match)}{match.court ? ` · Sân ${match.court}` : ""}
+            {match.category.name} · {matchTitle(match)}{match.court ? ` · Sân ${matchCourt(match)}` : ""}
             {match.referee ? ` · Trọng tài: ${match.referee.name}` : ""}
           </p>
           <p className="text-sm text-slate-600">
