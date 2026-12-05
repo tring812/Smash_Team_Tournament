@@ -109,7 +109,8 @@ export function ScheduleGrid() {
   ).then((ok) => { if (ok) { setSelected(null); setPicker(null); } return ok; });
 
   /** Trận đã gọi mà chưa đánh — rút về hàng chờ được. */
-  const isCalledWaiting = (m: Match) => Boolean(m.calledAt) && m.status !== "live";
+  // Đã gọi mà chưa có điểm — kể cả trận đã bấm Bắt đầu còn 0-0 (rút về thì trọng tài chọn giao cầu lại).
+  const isCalledWaiting = (m: Match) => Boolean(m.calledAt) && (m.status !== "live" || !m.games.some((g) => g[0] + g[1] > 0));
   const togglePick = (id: string) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const pickedMatches = matches.filter((m) => picked.has(m.id));
   const bulkTargets = (action: "unplace" | "uncall") => pickedMatches.filter(action === "unplace" ? isWaiting : isCalledWaiting);
@@ -364,7 +365,7 @@ export function ScheduleGrid() {
           <div className="space-y-3 text-sm">
             <p className="text-slate-600">{bulkAsk === "unplace"
               ? "Các trận về cột Chưa xếp; trận, kết quả và trọng tài giữ nguyên."
-              : "Các trận rời sân, về hàng chờ ở ô lịch cũ (chỉ trận đã gọi mà chưa có điểm)."} Một trận không làm được thì không trận nào bị đổi.</p>
+              : "Các trận rời sân, về hàng chờ ở ô lịch cũ (chỉ trận đã gọi mà chưa có điểm; trận đã bắt đầu còn 0-0 thì trọng tài chọn giao cầu lại khi gọi lần sau)."} Một trận không làm được thì không trận nào bị đổi.</p>
             <ul className="max-h-60 space-y-1 overflow-y-auto rounded-lg border border-slate-200 p-2">
               {bulkTargets(bulkAsk).map((m) => <li key={m.id} className="font-mono text-xs">{short(m.a)} – {short(m.b)} · {m.category.code} · {where(m)}</li>)}
             </ul>

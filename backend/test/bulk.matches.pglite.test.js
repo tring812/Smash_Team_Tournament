@@ -62,7 +62,7 @@ describe('Thao tác hàng loạt trên lưới (PGlite)', { skip: hasPglite ? fa
     }
   });
 
-  test('rút nhiều trận đã gọi về hàng chờ; trận đang đánh thì chặn', async () => {
+  test('rút nhiều trận đã gọi về hàng chờ, kể cả trận đã bắt đầu còn 0-0; trận đã có điểm thì chặn', async () => {
     const { t, x, y } = await fixture();
     await courts.callMatch(pool, ADMIN, x.id, { court: 1 });
     await courts.callMatch(pool, ADMIN, y.id, { court: 2 });
@@ -71,6 +71,13 @@ describe('Thao tác hàng loạt trên lưới (PGlite)', { skip: hasPglite ? fa
     assert.equal((await matchSvc.getMatch(pool, y.id)).calledAt, null);
     await courts.callMatch(pool, ADMIN, x.id, { court: 1 });
     await matchSvc.startMatch(pool, ADMIN, x.id, { version: (await matchSvc.getMatch(pool, x.id)).version });
+    await slots.bulkMatches(pool, ADMIN, t.id, { action: 'uncall', matchIds: [x.id] });
+    const back = await matchSvc.getMatch(pool, x.id);
+    assert.equal(back.calledAt, null);
+    assert.notEqual(back.status, 'live', 'trận 0-0 về lại trạng thái chờ');
+    await courts.callMatch(pool, ADMIN, x.id, { court: 1 });
+    await matchSvc.startMatch(pool, ADMIN, x.id, { version: (await matchSvc.getMatch(pool, x.id)).version });
+    await matchSvc.recordScore(pool, ADMIN, x.id, { action: 'save', version: (await matchSvc.getMatch(pool, x.id)).version, games: [[1, 0]] });
     await rejectsWith(slots.bulkMatches(pool, ADMIN, t.id, { action: 'uncall', matchIds: [x.id] }), 409, 'NOT_CALLED');
   });
 
