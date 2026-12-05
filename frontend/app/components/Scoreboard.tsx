@@ -70,12 +70,17 @@ function Row({ side, i, games, serving }: { side: Side | null; i: 0 | 1; games: 
   const pts = games[games.length - 1]?.[i] ?? 0;
   const flash = useFlash(pts);
   const box = flash ? "bg-[#ffd1d6] text-[#0b0f1a]" : serving ? "bg-[#e11d2e] text-white" : "bg-white text-[#0b0f1a]";
+  // Đánh đôi: mỗi VĐV một dòng (gộp "A / B" một dòng thì tên dài mất hẳn người thứ hai), bỏ dòng CLB cho vừa khung.
+  const doubles = (side?.players?.length ?? 0) > 1;
+  // leading-tight: leading-none + truncate cắt dấu chồng của chữ hoa (Ấ, Ồ → Â, Ô)
+  const nameCls = "truncate leading-tight font-extrabold italic uppercase text-white";
   return (
     <div className="flex h-16 items-stretch border-t border-[#1e2738]">
       <div className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 pl-4 pr-3">
-        {/* leading-tight: leading-none + truncate cắt dấu chồng của chữ hoa (Ấ, Ồ → Â, Ô) */}
-        <div className="truncate text-2xl leading-tight font-extrabold italic uppercase text-white">{side?.name ?? "Chưa rõ"}</div>
-        {side?.club && <div className="truncate text-sm font-bold uppercase tracking-[0.08em] text-[#8b9bb4]">{side.club}</div>}
+        {doubles
+          ? side!.players!.map((p, k) => <div key={k} className={`${nameCls} text-xl`}>{p.name}</div>)
+          : <div className={`${nameCls} text-2xl`}>{side?.name ?? "Chưa rõ"}</div>}
+        {!doubles && side?.club && <div className="truncate text-sm font-bold uppercase tracking-[0.08em] text-[#8b9bb4]">{side.club}</div>}
       </div>
       {games.slice(0, -1).map((g, k) => (
         <div key={k} className={`flex w-[34px] items-center justify-center text-xl font-bold tabular-nums ${g[i] > g[i === 0 ? 1 : 0] ? "text-white" : "text-[#56657e]"}`}>{g[i]}</div>
@@ -91,6 +96,7 @@ function Row({ side, i, games, serving }: { side: Side | null; i: 0 | 1; games: 
 /**
  * KHUNG TỈ SỐ LIVESTREAM (OBS): tên VĐV + CLB/đơn vị (ẩn nếu trống), điểm các game đã xong, điểm game hiện tại.
  * Ô điểm đỏ kèm quả cầu = bên đang giao, ô trắng = bên nhận; ô nháy hồng khi vừa ghi điểm. Rộng cố định 600px.
+ * Đánh đôi: mỗi VĐV một dòng, không có dòng CLB.
  */
 export function Scoreboard({ match: m, court }: { match: Match; court: number }) {
   const serve = m.status === "live" ? servingSide(m) : null;
