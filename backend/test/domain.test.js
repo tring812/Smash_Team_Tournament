@@ -209,6 +209,13 @@ describe('bracket', () => {
     assert.equal(roundLabel(2, 3), 'Bán kết');
     assert.equal(roundLabel(1, 4), 'Vòng 1/8');
   });
+  test('round 1 with byes is a play-in round ("Trận phụ"); later rounds keep their names', () => {
+    assert.equal(roundLabel(1, 3, true), 'Trận phụ');
+    assert.equal(roundLabel(2, 3, true), 'Bán kết');
+    assert.equal(roundLabel(3, 3, true), 'Chung kết');
+    assert.equal(roundLabel(1, 1, true), 'Chung kết', 'chỉ có chung kết thì không có trận phụ');
+    assert.equal(roundLabel(1, 3), 'Tứ kết');
+  });
   test('selectGroupSeeds picks best runner-up for 3 groups x 1 qualifier with thirdPlace and avoids same-group semi', () => {
     const groups = [
       {

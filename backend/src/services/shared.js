@@ -157,7 +157,11 @@ const matchSelectFrom = (source) => `
          ea.player1_athlete_id AS a_p1_aid, ea.player2_athlete_id AS a_p2_aid,
          eb.player1_athlete_id AS b_p1_aid, eb.player2_athlete_id AS b_p2_aid,
          cat.points_to_win, cat.max_points, cat.games_to_win, cat.round_rules, mt.status AS tournament_status,
-         (SELECT max(k.round) FROM matches k WHERE k.category_id = m.category_id AND k.stage = 'knockout') AS ko_rounds
+         (SELECT max(k.round) FROM matches k WHERE k.category_id = m.category_id AND k.stage = 'knockout') AS ko_rounds,
+         -- Vòng đầu của nhánh có ô miễn đấu → "Trận phụ" (chỉ tính cho trận vòng 1 của nhánh).
+         (m.stage = 'knockout' AND m.round = 1 AND NOT m.is_third_place AND EXISTS (
+           SELECT 1 FROM matches k WHERE k.category_id = m.category_id AND k.stage = 'knockout' AND k.round = 1 AND k.status = 'bye'
+         )) AS ko_play_in
     FROM ${source} m
     JOIN categories cat ON cat.id = m.category_id
     JOIN tournaments mt ON mt.id = m.tournament_id
@@ -186,7 +190,7 @@ function presentMatch(r) {
     groupName: r.group_name,
     round: r.round,
     isThirdPlace: Boolean(r.is_third_place),
-    roundLabel: r.is_third_place ? 'Tranh hạng Ba–Tư' : r.stage === 'knockout' ? roundLabel(r.round, r.ko_rounds) : `Lượt ${r.round}`,
+    roundLabel: r.is_third_place ? 'Tranh hạng Ba–Tư' : r.stage === 'knockout' ? roundLabel(r.round, r.ko_rounds, Boolean(r.ko_play_in)) : `Lượt ${r.round}`,
     position: r.position,
     status: r.status,
     games: r.games,
