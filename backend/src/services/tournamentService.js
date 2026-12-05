@@ -775,7 +775,16 @@ async function generateKnockout(pool, viewer, categoryId, opts = {}) {
     const cat = await loadCategory(c, categoryId, true);
     await requireOrganizer(c, cat.tournament_id, viewer);
     if (cat.format === 'knockout') return drawKnockout(c, viewer, cat, { pairs: opts.pairs });
-    if (cat.stage !== 'groups') throw conflict('WRONG_STAGE', 'Chỉ tạo nhánh khi đang ở vòng bảng');
+    if (cat.stage !== 'groups' && cat.stage !== 'knockout') throw conflict('WRONG_STAGE', 'Chỉ tạo nhánh khi đang ở vòng bảng');
+    // Đã tạo nhánh → được tạo lại / sửa (tự động hoặc thủ công) khi chưa trận nào của nhánh có điểm hay đang gọi ra sân.
+    const redraw = cat.stage === 'knockout';
+    if (redraw) {
+      const started = await c.query(
+        `SELECT 1 FROM matches WHERE category_id = $1 AND stage = 'knockout' AND ${STARTED_SQL} LIMIT 1`, [categoryId],
+      );
+      if (started.rows[0]) throw conflict('KNOCKOUT_STARTED', 'Đã có trận của nhánh được nhập điểm, không thể tạo lại nhánh');
+      await assertNoCalledMatch(c, `category_id = $1 AND stage = 'knockout'`, [categoryId]);
+    }
     const standings = await groupStandings(c, categoryId);
     const pending = standings.filter((g) => !g.complete && !g.solo).map((g) => g.name);
     if (pending.length) throw conflict('GROUPS_NOT_FINISHED', `Bảng ${pending.join(', ')} chưa đánh xong`);
@@ -808,12 +817,15 @@ async function generateKnockout(pool, viewer, categoryId, opts = {}) {
       bracket = buildBracket(seeds);
       qualifiers = seeds.length;
     }
+    if (redraw) await c.query(`DELETE FROM matches WHERE category_id = $1 AND stage = 'knockout'`, [categoryId]);
     const { totalRounds, thirdPlaceId } = await insertBracket(c, cat, bracket);
     await c.query(`UPDATE categories SET stage = 'knockout' WHERE id = $1`, [categoryId]);
-    await logEvent(c, cat.tournament_id, categoryId, viewer.id, 'knockout_create', {
-      code: cat.code, qualifiers, rounds: totalRounds, thirdPlace: Boolean(thirdPlaceId), ...(opts.pairs ? { manual: true } : {}),
+    await logEvent(c, cat.tournament_id, categoryId, viewer.id, redraw ? 'redraw' : 'knockout_create', {
+      code: cat.code, qualifiers, rounds: totalRounds, thirdPlace: Boolean(thirdPlaceId),
+      ...(opts.pairs ? { manual: true } : {}), ...(redraw ? { knockout: true } : {}),
     });
     return {
+      redraw,
       qualifiers, rounds: totalRounds, matches: bracket.length + Number(Boolean(thirdPlaceId)),
       ...(thirdPlaceId ? { thirdPlaceId } : {}),
     };

@@ -84,6 +84,7 @@ Quyền **luôn kiểm tra ở server** (đọc lại vai trò từ DB mỗi req
 | `/t/<slug>/bracket` | Trang giải — tab **Loại trực tiếp** (dạng cây / dạng bảng) | Mọi người |
 | `/t/<slug>/schedule` | Đường dẫn cũ → tự chuyển về `/t/<slug>` (giữ bộ lọc hợp lệ; `?view=tree` → tab Loại trực tiếp) | Mọi người |
 | `/login` | Đăng nhập (tên đăng nhập + mật khẩu) | Mọi người |
+| `/t/<slug>/obs/<sân>` | **Khung tỉ số livestream (OBS)** của một sân: nền trong suốt, tự theo trận đang ở sân | Mọi người |
 | `/t/<slug>/tv` | **Màn hình chiếu** tại nhà thi đấu (TV / máy chiếu): tỉ số từng sân, "MỜI RA SÂN", trận sắp tới | Mọi người |
 | `/accounts` | Tài khoản: đổi mật khẩu; quản trị viên thấy thêm danh sách tài khoản | Đã đăng nhập |
 | `/ref` | Bàn trọng tài: danh sách trận được nhập điểm | Đã đăng nhập |
@@ -135,6 +136,13 @@ Dành cho TV / máy chiếu tại nhà thi đấu (nền tối, chữ lớn, kh�
 - Dải dưới: 8 trận **sắp tới** xếp theo **giờ dự kiến** (sân, nội dung, 2 đội); lệch kế hoạch ≥ 5′ thì hiện giờ kế hoạch gạch ngang + nhãn **"trễ +N′"**. Đồng hồ giờ Việt Nam; cập nhật trực tiếp như trang giải, giờ dự kiến tính lại mỗi 15 giây.
 - Mỗi ô sân có dòng **Kế tiếp** (trận tiếp theo của sân theo lưới, giờ dự kiến); trận đang đánh quá thời lượng khung hiện **"QUÁ GIỜ +N′"**. Cách tính giờ dự kiến: [7.5](#75-xếp-lịch-sân).
 - **Logo nhà tài trợ** giữa đầu màn hình (giữa tên giải và đồng hồ; điện thoại: một hàng dưới tên giải), mỗi logo trên nền sáng, cả dải **chạy ngang liên tục** (~3 giây / logo, mờ dần ở hai mép; người xem bật *giảm chuyển động* thì đứng yên). BTC thêm / xoá / xếp ở *Tổng quan → Nhà tài trợ*; màn hình cập nhật ngay, không cần tải lại.
+
+### Khung tỉ số livestream `/t/<slug>/obs/<sân>`
+Dành cho người phát trực tiếp bằng OBS: *Sources › Browser*, dán link, kích thước 1920×1080. Trang không có thanh điều hướng, **nền trong suốt**, bảng tỉ số rộng 600px ở góc trái trên:
+- Dòng trên: tên nội dung · vòng (bảng / vòng loại trực tiếp), **LIVE · SÂN N**, nhãn **GAME POINT** / **MATCH POINT** khi một bên còn 1 điểm (tính theo luật điểm của trận: điểm thắng, cách 2, điểm trần, số game cần thắng).
+- Mỗi đội một hàng: tên VĐV, dòng dưới là **CLB/đơn vị** (ẩn nếu trống); điểm các game đã xong (game thắng chữ sáng); ô điểm game hiện tại — **đỏ kèm quả cầu** = bên đang giao (theo biên bản của trọng tài), **trắng** = bên nhận; ô nháy khi vừa ghi điểm.
+- Gắn theo **sân**, không theo trận: hiện trận đang đánh (hoặc đã gọi) ở sân đó; BTC gọi trận mới thì khung tự chuyển. Sân trống → không hiện gì. Cập nhật trực tiếp như màn hình chiếu (SSE, polling dự phòng); chỉ tải biên bản của trận đang ở sân.
+- Lấy link: **Điều phối sân** → bấm một sân → ô *Khung tỉ số livestream (OBS)* với nút *Sao chép* / *Mở khung*.
 
 ### Tab Lịch thi đấu
 Cho biết **trận nào, đánh ở sân nào, lúc mấy giờ, tỉ số bao nhiêu**:
@@ -344,6 +352,7 @@ Thua một trận vòng bảng không loại đội khỏi các trận còn lạ
 - Nhất bảng gặp nhì bảng khác; 2 đội cùng bảng nằm ở 2 nửa nhánh; thứ tự hạt giống chuẩn 1-8-4-5-2-7-3-6.
 - Số đội không phải luỹ thừa 2 → **miễn đấu (bye)** cho hạt giống cao, tự đi tiếp.
 - **Nhánh thủ công** (nút *Nhánh thủ công* cạnh *Tạo nhánh loại trực tiếp*): khi đã bốc thăm / sắp cặp ở nơi khác, BTC chọn vòng đầu (chung kết, bán kết, tứ kết… tối đa 32 trận) và xếp đội trên **sơ đồ nhánh cây** (vòng đầu → chung kết, vòng sau hiện "Thắng TK1" hoặc đội được miễn đấu): chạm một ô rồi chạm đội trong danh sách, ô kế tiếp tự được chọn; chạm đội đã xếp để chuyển nó sang ô đang chọn. Ô để trống = **miễn đấu**, đội còn lại đi thẳng vòng sau. Thắng TK1 gặp thắng TK2, TK3 gặp TK4… Danh sách chỉ gồm **N đội đầu mỗi bảng** theo *số đội/bảng đi tiếp* của nội dung, mang mã hạt giống (A1 = Bảng A hạng 1); ô *Hiện cả đội không đi tiếp* mở thêm đội khác khi BTC chủ ý (đánh dấu màu hổ phách). Cũng chỉ khi mọi bảng đã đánh xong; mỗi đội tối đa 1 lần, không nhận đội bị truất quyền hay đội ngoài nội dung (`422`). Nội dung bật **Tranh hạng Ba–Tư** → tự tạo trận tranh 3–4 như cách tự động; cần đủ hai trận bán kết có đối thủ (`409 THIRD_PLACE_NEEDS_SEMIFINALS`). Nhật ký `knockout_create` ghi `manual: true`.
+- **Sửa nhánh sau khi tạo**: nhánh tạo ra không đúng ý BTC → khi chưa trận nào của nhánh có điểm (`409 KNOCKOUT_STARTED`) hoặc được gọi vào sân (`409 MATCH_CALLED`), nút **Tạo lại nhánh** xếp lại tự động theo thứ hạng bảng, nút **Sửa cặp đấu** mở nhánh thủ công với các cặp vòng đầu hiện tại để đổi chỗ đội. Lưu = thay nhánh cũ (kể cả trận tranh 3–4); lịch đã xếp của nhánh bị xoá, cần xếp lại. Nhật ký `redraw` ghi `knockout: true` (thêm `manual: true` nếu sửa tay). Đã có điểm thì không sửa nhánh được — dùng *Sửa kết quả* / *Truất quyền* cho từng trận.
 - Đội thắng tự vào trận vòng sau; đội thua dừng ở nhánh tranh chức vô địch. Nhà vô địch hiển thị ngay khi chung kết có kết quả.
 - Nếu bật **Tranh hạng Ba–Tư**, nhánh cần đủ hai bán kết có đối thủ (ít nhất 4 đội vào nhánh). Với giải nhiều bảng nhưng số đội vào thẳng < 4 (ví dụ `3 bảng · 1 đội/bảng đi tiếp`), hệ thống tự lấy thêm đội nhì bảng có thành tích tốt nhất (tỉ lệ trận thắng → hiệu số game → hiệu số điểm → điểm ghi) để đủ 4 đội đánh hai cặp bán kết (và xếp tránh gặp lại nhất cùng bảng ở bán kết). Khi tạo nhánh, hệ thống tạo thêm trận nhận đội thua của hai bán kết. Chỉ gọi sân khi đủ hai đội. Trận mặc định dùng chung luật điểm với bán kết hoặc đặt luật riêng trong *Luật điểm theo vòng*; đội thắng xếp Ba, đội thua xếp Tư, không đồng hạng Ba.
 - **Chia bảng tay** (`ManualGroups` / `POST /categories/:id/draw { groups }`) cho phép bảng chỉ có 1 đội (0 trận vòng bảng; mặc định tính là hoàn thành vòng bảng để bấm *Tạo nhánh loại trực tiếp*).
@@ -533,7 +542,7 @@ Tiền tố `/api`. Request ghi phải có header `X-Requested-With: fetch`. L�
 | POST | `/categories/:id/draw` `{groups?: [{name, entryIds}]}` | BTC | Bốc thăm ngẫu nhiên / bốc lại; có `groups` = chia bảng có sẵn. Nội dung `format: knockout` → bốc thẳng vào nhánh (7.1a) |
 | POST | `/categories/:id/swap` `{entryA, entryB}` | BTC | Đổi bảng 2 đội (mỗi đội nhận vị trí / mã đội của đội kia) |
 | PATCH | `/categories/:id/groups/:groupId` `{name}` | BTC | Đổi tên bảng (bỏ tiền tố "Bảng", viết hoa, 1–4 chữ/số); trận giữ nguyên, mã đội đổi theo; trùng tên → `409 GROUP_NAME_TAKEN` |
-| POST | `/categories/:id/knockout` `{pairs?}` | BTC | Tạo nhánh loại trực tiếp, trả `thirdPlaceId` nếu có tranh hạng; `409 THIRD_PLACE_NEEDS_SEMIFINALS` khi đã bật mà không đủ hai trận bán kết. `pairs` = nhánh thủ công: `[[entryId \| null, entryId \| null], …]` các cặp vòng đầu theo thứ tự nhánh (1, 2, 4… tối đa 32 cặp; `null` = miễn đấu); bỏ trống = xếp theo bảng |
+| POST | `/categories/:id/knockout` `{pairs?}` | BTC | Tạo nhánh loại trực tiếp, trả `thirdPlaceId` nếu có tranh hạng; `409 THIRD_PLACE_NEEDS_SEMIFINALS` khi đã bật mà không đủ hai trận bán kết. `pairs` = nhánh thủ công: `[[entryId \| null, entryId \| null], …]` các cặp vòng đầu theo thứ tự nhánh (1, 2, 4… tối đa 32 cặp; `null` = miễn đấu); bỏ trống = xếp theo bảng. Gọi lại khi nhánh đã có = tạo lại / sửa nhánh (trả `redraw: true`), chỉ khi chưa trận nào của nhánh có điểm (`409 KNOCKOUT_STARTED`) hoặc được gọi vào sân (`409 MATCH_CALLED`) |
 | PATCH · DELETE | `/entries/:id` | BTC | Sửa · xoá đội; sửa trùng hồ sơ VĐV với đội khác cùng nội dung → `409 ATHLETE_ALREADY_ENTERED` |
 | POST | `/entries/:id/disqualify` `{reason}` · `/entries/:id/reinstate` | BTC | Truất quyền theo đội (API cũ) · huỷ truất quyền theo đội |
 | GET | `/matches/:id[?rallies=0]` · `/referee/queue` | công khai · trọng tài | Chi tiết trận (`isThirdPlace` cho trận tranh hạng; `rallies` là biên bản, dùng `?rallies=0` bỏ biên bản) · hàng đợi trọng tài |
