@@ -480,7 +480,50 @@ function CategoryCrud({ cat, entryCount, anyStarted, onDeleted }: { cat: Categor
 function CategoryActions({ cat, entries, matches, groupsStarted, groupsDone, anyStarted }: { cat: Category; entries: Entry[]; matches: Match[]; groupsStarted: boolean; groupsDone: boolean; anyStarted: boolean }) {
   const entryCount = entries.filter((e) => !e.disqualified_at).length;
   if (cat.format === "knockout") return <DirectKnockoutActions cat={cat} entries={entries} matches={matches} entryCount={entryCount} anyStarted={anyStarted} />;
+  if (cat.stage === "knockout") return <GroupKnockoutRedo cat={cat} matches={matches} />;
   return <GroupActions cat={cat} entryCount={entryCount} groupsStarted={groupsStarted} groupsDone={groupsDone} />;
+}
+
+/**
+ * Nội dung vòng bảng đã tạo nhánh: BTC tạo lại nhánh tự động (theo thứ hạng bảng) hoặc sửa cặp đấu thủ công
+ * khi chưa trận nào của nhánh có điểm — `POST /categories/:id/knockout` (máy chủ kiểm tra lại, kể cả trận đang gọi ra sân).
+ */
+function GroupKnockoutRedo({ cat, matches }: { cat: Category; matches: Match[] }) {
+  const { busy, act } = useAdmin();
+  const [confirm, setConfirm] = useState(false);
+  const ko = matches.filter((m) => m.stage === "knockout");
+  const koStarted = ko.some((m) => !["bye", "cancelled"].includes(m.status) && (["live", "finished", "walkover"].includes(m.status) || m.games.length > 0));
+  const scheduled = ko.filter((m) => m.scheduledAt && ["pending", "scheduled"].includes(m.status)).length;
+  const reason = "Đã có trận của nhánh được nhập điểm";
+  return (
+    <>
+      <Button variant="outline" disabled={busy || koStarted} title={koStarted ? reason : "Xếp lại nhánh theo thứ hạng các bảng"}
+        onClick={() => setConfirm(true)}>
+        <RotateCcw className="w-4 h-4" aria-hidden />Tạo lại nhánh
+      </Button>
+      <ManualKnockout cat={cat} current={matches} disabled={koStarted} disabledReason={reason} />
+      <Modal open={confirm} onClose={() => setConfirm(false)} title={`Tạo lại nhánh ${cat.code}?`}>
+        <p className="text-sm text-slate-600">
+          Nhánh hiện tại bị thay bằng nhánh <strong>xếp tự động theo thứ hạng các bảng</strong>. Muốn tự chọn cặp nào gặp cặp nào, dùng <strong>Sửa cặp đấu</strong>.
+        </p>
+        {scheduled > 0 && (
+          <p role="alert" className="mt-3 rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
+            <strong>{scheduled} trận đã xếp giờ / sân sẽ mất lịch.</strong> Sau khi tạo lại, vào <strong>Xếp lịch sân</strong> để xếp lại vòng loại trực tiếp.
+          </p>
+        )}
+        <div className="mt-5 flex justify-end gap-2">
+          <Button variant="ghost" onClick={() => setConfirm(false)}>Huỷ</Button>
+          <Button variant="primary" disabled={busy}
+            onClick={async () => {
+              setConfirm(false);
+              await act(() => api(`/categories/${cat.id}/knockout`, { method: "POST" }), "Đã tạo lại nhánh loại trực tiếp");
+            }}>
+            <RotateCcw className="w-4 h-4" aria-hidden />Tạo lại
+          </Button>
+        </div>
+      </Modal>
+    </>
+  );
 }
 
 /**

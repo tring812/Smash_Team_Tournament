@@ -166,7 +166,7 @@ describe('tournament service (real Postgres)', { skip }, () => {
 
   test('knockout: cross-group semis, winners advance, reopen guarded, final completes category', async () => {
     const k = await svc.generateKnockout(pool, ADMIN, ms.id);
-    assert.deepEqual(k, { qualifiers: 4, rounds: 2, matches: 3 });
+    assert.deepEqual(k, { redraw: false, qualifiers: 4, rounds: 2, matches: 3 });
     let br = await matchSvc.getBracket(pool, ms.id);
     assert.equal(br.rounds[1].label, 'Chung kết');
     assert.deepEqual(br.rounds[0].matches.map((m) => [m.a.name, m.b.name]), [['An', 'Cường'], ['Bình', 'Dũng']]);
