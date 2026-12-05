@@ -90,8 +90,21 @@ export function BracketExplorer({ bracket, view, canScore, canCorrect, onCorrect
     return <div className="atlas-empty"><EmptyState icon={<GitBranch className="w-10 h-10" />} title="Chưa có cây thi đấu" desc="Cây loại trực tiếp sẽ xuất hiện khi Ban tổ chức tạo nhánh sau vòng bảng." /></div>;
   }
   const actions: BracketActionProps = { canScore, canCorrect, onCorrect };
+  const final = bracket.rounds[bracket.rounds.length - 1]?.matches[0];
+  const champion = final?.winner ? final[final.winner] : null;
   return (
     <div className="space-y-4">
+      {/* Cột "Vô địch" của cây nằm cuối vùng cuộn ngang, dễ bị khuất → báo nhà vô địch ngay phía trên. */}
+      {champion && (
+        <section aria-label="Nhà vô địch" className="atlas-band flex items-center gap-3 rounded-2xl p-4">
+          <Trophy className="h-8 w-8 shrink-0 text-red-500" aria-hidden />
+          <div className="min-w-0">
+            <p className="text-xs font-bold uppercase tracking-wider">Nhà vô địch</p>
+            <p className="break-words text-lg font-bold leading-snug">{champion.name}</p>
+            {champion.club && <p className="truncate text-xs text-slate-400">{champion.club}</p>}
+          </div>
+        </section>
+      )}
       {view === "tree" ? <Tree bracket={bracket} {...actions} /> : <TableView bracket={bracket} {...actions} />}
       {bracket.thirdPlace && <ThirdPlace match={bracket.thirdPlace} {...actions} />}
     </div>

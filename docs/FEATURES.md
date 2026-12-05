@@ -116,7 +116,7 @@ Thanh điều hướng nổi: logo về trang chủ · **Tra cứu BXH** · **Tr
 |---|---|---|
 | **Lịch thi đấu** | `/t/<slug>` | Ô **tìm VĐV** · khối **Đang thi đấu** · lịch mọi trận (theo giờ / sân / bảng) |
 | **Bảng đấu** | `/t/<slug>/groups` | Ô **tìm VĐV** · bảng xếp hạng từng bảng — mọi nội dung đã bốc thăm (mặc định) hoặc nội dung đang chọn |
-| **Loại trực tiếp** | `/t/<slug>/bracket` | Nhánh của nội dung đang chọn: **dạng cây** (đường nối, đội thắng ✓ + đường đỏ, "Thắng trận X", ô **Vô địch**) hoặc **dạng bảng** |
+| **Loại trực tiếp** | `/t/<slug>/bracket` | Nhánh của nội dung đang chọn: **dạng cây** (đường nối, đội thắng ✓ + đường đỏ, "Thắng trận X", ô **Vô địch**) hoặc **dạng bảng**; chung kết có kết quả thì dải **Nhà vô địch** hiện ngay phía trên nhánh (cả hai dạng) |
 
 **Tìm VĐV** (có ở Lịch thi đấu và Bảng đấu, giữ nguyên khi chuyển giữa hai tab; URL `?q=` chữ đã gõ, `?p=` VĐV đã chọn — chia sẻ được): gõ tên không cần dấu, không phân biệt hoa thường ("nguyen minh khoa"), hoặc tên CLB / trường; nhiều từ thì phải có đủ các từ ("an uit"). Hai bước:
 1. **Gõ tên → chỉ hiện danh sách tên khớp** (mỗi người một dòng: họ tên, CLB, các nội dung — phân biệt được người trùng tên); lịch / bảng chung của giải tạm ẩn. Không ai khớp → gợi ý gõ ít chữ hơn / không dấu (VĐV chỉ có sau khi bốc thăm).
