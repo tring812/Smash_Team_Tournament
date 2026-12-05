@@ -110,7 +110,10 @@ export function describeEvent(ev: TournamentEvent): string {
     case "staff_remove": return `${d.name} (${STAFF_ROLE[d.role] ?? d.role})`;
     case "tournament_update": return `${(d.fields as string[] | undefined)?.map((f) => TOURNAMENT_FIELD[f] ?? f).join(", ") ?? ""}${d.status ? ` · ${TOURNAMENT_STATUS[d.status] ?? d.status}` : ""}${d.auto ? " (tự động khi trận đầu tiên bắt đầu)" : ""}`;
     case "tournament_delete": case "tournament_restore": return `${d.name} (${d.slug})`;
-    case "draw": case "redraw": return `${(d.groups as unknown[] | undefined)?.length ?? 0} bảng${d.manual ? " (chia theo file)" : ""}${d.sameAsBefore ? " (chỉ có 1 cách chia)" : ""}`;
+    case "draw": case "redraw":
+      // Bốc / tạo lại NHÁNH (nội dung loại trực tiếp hoặc nhánh sau vòng bảng) không có danh sách bảng.
+      if (d.knockout || d.direct) return `Nhánh ${d.code}: ${d.qualifiers} đội, ${d.rounds} vòng${d.manual ? " (xếp cặp thủ công)" : ""}`;
+      return `${(d.groups as unknown[] | undefined)?.length ?? 0} bảng${d.manual ? " (chia theo file)" : ""}${d.sameAsBefore ? " (chỉ có 1 cách chia)" : ""}`;
     default: return "";
   }
 }

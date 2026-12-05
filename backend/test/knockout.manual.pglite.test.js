@@ -138,14 +138,59 @@ describe('tạo nhánh thủ công (PGlite)', { skip: hasPglite ? false : 'chưa
     assert.equal((await categories.loadCategory(pool, cat.id)).stage, 'groups', 'lỗi thì không tạo gì');
   });
 
-  test('vẫn cần vòng bảng đánh xong; chỉ BTC / quản trị viên; tạo rồi thì không tạo lại', async () => {
+  test('vẫn cần vòng bảng đánh xong; chỉ BTC / quản trị viên', async () => {
     const { cat, ids } = await fixture({ finish: false });
     const pairs = [[ids[0], ids[1]], [ids[2], ids[3]]];
     await rejectsWith(tournaments.generateKnockout(pool, ORG, cat.id, { pairs }), 409, 'GROUPS_NOT_FINISHED');
     const done = await fixture();
     const p2 = [[done.ids[0], done.ids[1]], [done.ids[2], done.ids[3]]];
     await rejectsWith(tournaments.generateKnockout(pool, REF, done.cat.id, { pairs: p2 }), 403);
-    await tournaments.generateKnockout(pool, ORG, done.cat.id, { pairs: p2 });
-    await rejectsWith(tournaments.generateKnockout(pool, ORG, done.cat.id, { pairs: p2 }), 409, 'WRONG_STAGE');
+    const first = await tournaments.generateKnockout(pool, ORG, done.cat.id, { pairs: p2 });
+    assert.equal(first.redraw, false);
+    // Tạo lại nhánh cũng chỉ BTC / quản trị viên.
+    await rejectsWith(tournaments.generateKnockout(pool, REF, done.cat.id, { pairs: p2 }), 403);
+  });
+
+  test('nhánh tạo sai → BTC sửa cặp thủ công hoặc tạo lại tự động; nhánh cũ bị thay, có nhật ký redraw', async () => {
+    const { cat, ids } = await fixture({ thirdPlace: true });
+    const ko = async () => (await pool.query(
+      `SELECT count(*)::int AS n FROM matches WHERE category_id = $1 AND stage = 'knockout'`, [cat.id],
+    )).rows[0].n;
+    await tournaments.generateKnockout(pool, ORG, cat.id);
+    const auto = (await matches.getBracket(pool, cat.id)).rounds[0].matches.map((m) => [m.a.id, m.b.id]);
+    assert.equal(await ko(), 4, 'bán kết ×2, chung kết, tranh 3–4');
+    // BTC muốn ghép khác: sửa bằng nhánh thủ công.
+    const wanted = [[ids[0], ids[1]], [ids[2], ids[3]]];
+    const fixed = await tournaments.generateKnockout(pool, ORG, cat.id, { pairs: wanted });
+    assert.equal(fixed.redraw, true);
+    assert.ok(fixed.thirdPlaceId);
+    const after = await matches.getBracket(pool, cat.id);
+    assert.deepEqual(after.rounds[0].matches.map((m) => [m.a.id, m.b.id]), wanted);
+    assert.equal(await ko(), 4, 'không còn trận của nhánh cũ');
+    // Đổi ý: tạo lại tự động theo thứ hạng bảng → về đúng nhánh tự động ban đầu.
+    const again = await tournaments.generateKnockout(pool, ORG, cat.id);
+    assert.equal(again.redraw, true);
+    assert.deepEqual((await matches.getBracket(pool, cat.id)).rounds[0].matches.map((m) => [m.a.id, m.b.id]), auto);
+    assert.equal((await categories.loadCategory(pool, cat.id)).stage, 'knockout');
+    const ev = await pool.query(
+      `SELECT action, details FROM tournament_events WHERE category_id = $1 AND action IN ('knockout_create', 'redraw') ORDER BY id`, [cat.id],
+    );
+    assert.deepEqual(ev.rows.map((r) => r.action), ['knockout_create', 'redraw', 'redraw']);
+    assert.equal(ev.rows[1].details.manual, true);
+    assert.equal(ev.rows[1].details.knockout, true);
+  });
+
+  test('không sửa nhánh khi đã có trận được gọi ra sân hoặc có điểm; lỗi thì giữ nguyên nhánh', async () => {
+    const { cat, ids } = await fixture();
+    const wanted = [[ids[0], ids[1]], [ids[2], ids[3]]];
+    await tournaments.generateKnockout(pool, ORG, cat.id, { pairs: wanted });
+    const [semi] = (await matches.getBracket(pool, cat.id)).rounds[0].matches;
+    await pool.query('UPDATE matches SET called_at = now() WHERE id = $1', [semi.id]);
+    await rejectsWith(tournaments.generateKnockout(pool, ORG, cat.id), 409, 'MATCH_CALLED');
+    await pool.query('UPDATE matches SET called_at = NULL WHERE id = $1', [semi.id]);
+    const cur = await matches.getMatch(pool, semi.id);
+    await matches.recordScore(pool, ORG, semi.id, { action: 'finish', version: cur.version, games: WIN_A });
+    await rejectsWith(tournaments.generateKnockout(pool, ORG, cat.id, { pairs: [[ids[0], ids[2]], [ids[1], ids[3]]] }), 409, 'KNOCKOUT_STARTED');
+    assert.deepEqual((await matches.getBracket(pool, cat.id)).rounds[0].matches.map((m) => [m.a.id, m.b.id]), wanted);
   });
 });
