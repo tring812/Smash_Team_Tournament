@@ -13,3 +13,13 @@ export function noShowMinutes(m: Pick<Match, "noShow" | "status">, now: number):
   if (!m.noShow || m.status === "live") return null;
   return Math.max(0, Math.floor((now - Date.parse(m.noShow.at)) / 60_000));
 }
+
+/** Tên sân hiển thị: số hiệu BTC đặt (vd "5", "VIP"), không có thì chính số sân. */
+export const courtName = (labels: readonly string[] | null | undefined, n: number | null | undefined): string =>
+  n == null ? "?" : labels?.[n - 1]?.trim() || String(n);
+
+/** Tên sân của trận (sân đang ở). */
+export const matchCourt = (m: Pick<Match, "court" | "courtLabels">): string => courtName(m.courtLabels, m.court);
+
+/** Tên sân viết tắt trong ô chật: "S5" với số hiệu là số, giữ nguyên số hiệu chữ (vd "VIP", không thành "SVIP"). */
+export const courtShort = (name: string): string => (/^\d+$/.test(name) ? `S${name}` : name);

@@ -3,6 +3,7 @@
 import { createContext, useContext } from "react";
 import { fmtTime } from "../../../lib/api";
 import type { Tournament, TournamentEvent } from "../../../lib/types";
+import { courtName } from "../../../lib/match";
 
 /**
  * `local`: trang tự cập nhật phần dữ liệu vừa đổi (vd thay đúng trận máy chủ trả về) → KHÔNG tăng `version`, nên không tải
@@ -55,7 +56,9 @@ const TOURNAMENT_FIELD: Record<string, string> = {
 const TOURNAMENT_STATUS: Record<string, string> = { draft: "nháp", published: "công bố", ongoing: "đang diễn ra", completed: "kết thúc" };
 
 /** Tóm tắt 1 dòng nhật ký để hiển thị. */
-export function describeEvent(ev: TournamentEvent): string {
+/** `labels`: số hiệu sân của giải (t.court_labels) để nhật ký ghi đúng tên sân. */
+export function describeEvent(ev: TournamentEvent, labels?: readonly string[]): string {
+  const cn = (n: unknown) => courtName(labels, typeof n === "number" ? n : null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- details là JSON tự do theo từng action
   const d = ev.details as Record<string, any>;
   switch (ev.action) {
@@ -68,8 +71,8 @@ export function describeEvent(ev: TournamentEvent): string {
     case "category_update": return d.before?.code !== d.after?.code || d.before?.name !== d.after?.name
       ? `${d.before?.code} — ${d.before?.name} → ${d.after?.code} — ${d.after?.name}` : `${d.after?.code}: ${(d.fields as string[] | undefined)?.join(", ") ?? ""}`;
     case "category_delete": return `${d.code} — ${d.name} (${d.entries} đội)`;
-    case "start_match": return `Bắt đầu trên sân ${d.court}`;
-    case "call_match": return `Sân ${d.court}${d.fromCourt && d.fromCourt !== d.court ? ` (lịch dự kiến sân ${d.fromCourt})` : ""}`;
+    case "start_match": return `Bắt đầu trên sân ${cn(d.court)}`;
+    case "call_match": return `Sân ${cn(d.court)}${d.fromCourt && d.fromCourt !== d.court ? ` (lịch dự kiến sân ${cn(d.fromCourt)})` : ""}`;
     case "rally_fix_server": return `Người giao: ${d.name ?? d.server}${Array.isArray(d.score) ? ` (lúc ${d.score[0]}-${d.score[1]})` : ""}`;
     case "rally_undo": return `Bỏ ${d.type === "point" ? `pha cầu${Array.isArray(d.score) ? ` ${d.score[0]}-${d.score[1]}` : ""}` : d.type === "start" ? "chọn người giao" : "sửa người giao"}`;
     case "score_confirm": return d.walkover ? `Bỏ cuộc — bên ${String(d.winner).toUpperCase()} thắng` : `Kết quả ${(d.games as number[][] | null)?.map((g) => g.join("-")).join(", ") ?? ""}`;
@@ -84,13 +87,13 @@ export function describeEvent(ev: TournamentEvent): string {
       : d.op === "delete" ? `Xoá khung ${fmtTime(String(d.at))}${d.shifted ? ` · ${d.shifted} khung sau kéo lên` : ""}`
       : `Khung ${fmtTime(String(d.from?.at))} (${d.from?.minutes}′) → ${fmtTime(String(d.to?.at))} (${d.to?.minutes}′)${d.shifted ? ` · ${d.shifted} khung sau dời ${d.shiftMinutes > 0 ? "+" : ""}${d.shiftMinutes}′` : ""}`;
     case "match_place": return d.to
-      ? `${d.from?.at ? `Sân ${d.from.court} · ${fmtTime(String(d.from.at))}` : "Chưa xếp"} → Sân ${d.to.court} · ${fmtTime(String(d.to.at))}${d.swappedWith ? " (đổi chỗ)" : ""}`
-      : `Gỡ khỏi lưới (Sân ${d.from?.court ?? "—"} · ${d.from?.at ? fmtTime(String(d.from.at)) : "—"})`;
-    case "uncall_match": return `Rút khỏi sân ${d.court}, về hàng chờ`;
-    case "no_show_report": return `Sân ${d.court ?? "?"}: ${d.side === "both" ? "cả hai bên" : `bên ${String(d.side).toUpperCase()}`} chưa vào sân`;
-    case "move_match": return `Sân ${d.from?.court ?? "—"} · ${d.from?.at ? fmtTime(String(d.from.at)) : "chưa xếp"} → Sân ${d.to?.court ?? "—"} · ${d.to?.at ? fmtTime(String(d.to.at)) : "chưa xếp"}`;
+      ? `${d.from?.at ? `Sân ${cn(d.from.court)} · ${fmtTime(String(d.from.at))}` : "Chưa xếp"} → Sân ${cn(d.to.court)} · ${fmtTime(String(d.to.at))}${d.swappedWith ? " (đổi chỗ)" : ""}`
+      : `Gỡ khỏi lưới (Sân ${d.from?.court ? cn(d.from.court) : "—"} · ${d.from?.at ? fmtTime(String(d.from.at)) : "—"})`;
+    case "uncall_match": return `Rút khỏi sân ${cn(d.court)}, về hàng chờ`;
+    case "no_show_report": return `Sân ${cn(d.court)}: ${d.side === "both" ? "cả hai bên" : `bên ${String(d.side).toUpperCase()}`} chưa vào sân`;
+    case "move_match": return `Sân ${d.from?.court ? cn(d.from.court) : "—"} · ${d.from?.at ? fmtTime(String(d.from.at)) : "chưa xếp"} → Sân ${d.to?.court ? cn(d.to.court) : "—"} · ${d.to?.at ? fmtTime(String(d.to.at)) : "chưa xếp"}`;
     case "assign_referee": return d.referee ? `Giao trận cho trọng tài ${d.referee}` : d.none ? "Trận chưa có trọng tài (chỉ BTC chấm)" : "Trận theo trọng tài sân";
-    case "court_referee": return `Sân ${d.court}: ${d.referee ?? "bỏ trọng tài"}`;
+    case "court_referee": return `Sân ${cn(d.court)}: ${d.referee ?? "bỏ trọng tài"}`;
     case "athlete_update": return `${d.before && d.before !== d.name ? `${d.before} → ` : ""}${d.name}: ${(d.fields as string[] | undefined)?.map((f) => ({ fullName: "họ tên", studentId: "MSSV", phone: "SĐT", email: "email", club: "CLB" } as Record<string, string>)[f] ?? f).join(", ") ?? ""}`;
     case "rules_update": {
       const a = (d.after ?? {}) as { group?: unknown; knockout?: Record<string, unknown> };

@@ -67,6 +67,8 @@ export interface Tournament extends TournamentSummary {
   slot_minutes: number;
   /** Phút nghỉ tối thiểu giữa 2 trận của một VĐV (Điều phối sân né gợi ý). */
   rest_minutes: number;
+  /** Số hiệu sân BTC đặt: phần tử i là tên sân i+1 ("" = dùng số sân). */
+  court_labels?: string[];
   max_categories_per_athlete?: number | null;
   /** Chỉ có trong phản hồi PATCH /tournaments/:id: số trận chờ bị gỡ khỏi lưới vì giảm số sân. */
   unplacedMatches?: number;
@@ -156,6 +158,8 @@ export interface Match {
   status: MatchStatus;
   games: Game[];
   court: number | null;
+  /** Số hiệu sân của giải (xem courtName). */
+  courtLabels?: string[];
   scheduledAt: string | null;
   /** Khung giờ trên lưới lịch sân (null = chưa xếp). */
   slotId?: string | null;

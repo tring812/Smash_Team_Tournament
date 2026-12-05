@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ChevronRight, LayoutGrid, MapPin, X } from "lucide-react";
 import type { Category, GroupStanding, Match, StandingRow } from "../lib/types";
-import { isDone } from "../lib/match";
+import { isDone, matchCourt } from "../lib/match";
 import { nextMatch, peopleOf, shortTeamName, type Appearance, type Person } from "../lib/playerSearch";
 import { StandingsTables, StatusBadge } from "./MatchViews";
 
@@ -52,7 +52,7 @@ function MatchRow({ m, personKey }: { m: Match; personKey: string }) {
         </span>
         <span className="flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
           <span>{stageText}</span>
-          <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3" aria-hidden />{m.court ? `Sân ${m.court}` : "Chưa xếp sân"}</span>
+          <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3" aria-hidden />{m.court ? `Sân ${matchCourt(m)}` : "Chưa xếp sân"}</span>
           {done && (score || m.status === "walkover") && (
             <span className={`tabular font-semibold ${won ? "text-emerald-700" : "text-slate-600"}`}>
               {won === null ? "" : won ? "Thắng " : "Thua "}{m.status === "walkover" ? "W.O." : score}
@@ -180,7 +180,7 @@ export function PlayerProfile({ p, standings, highlight, onClear }: {
           <div className="shrink-0 rounded-xl bg-surface-2 px-3 py-1.5 text-right text-fg">
             <span className="block text-[11px] font-semibold uppercase tracking-wide text-white/70">{next.status === "live" ? "Đang đánh" : "Trận tới"}</span>
             <span className="tabular block text-base font-bold">{timeOf(next)}</span>
-            <span className="block text-xs text-white/70">{next.court ? `Sân ${next.court}` : "Chưa xếp sân"} · {next.category.code}</span>
+            <span className="block text-xs text-white/70">{next.court ? `Sân ${matchCourt(next)}` : "Chưa xếp sân"} · {next.category.code}</span>
           </div>
         )}
         <button type="button" onClick={onClear}

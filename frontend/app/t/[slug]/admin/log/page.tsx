@@ -19,7 +19,7 @@ export default function LogPage() {
   const [query, setQuery] = useState("");
   const matcher = makeMatcher(query);
   const all = events.data ?? [];
-  const shown = matcher ? all.filter((ev) => matcher.test(`${ACTION_LABEL[ev.action]} ${ev.category_code ?? ""} ${describeEvent(ev)} ${ev.actor}`)) : all;
+  const shown = matcher ? all.filter((ev) => matcher.test(`${ACTION_LABEL[ev.action]} ${ev.category_code ?? ""} ${describeEvent(ev, t.court_labels)} ${ev.actor}`)) : all;
   return (
     <div className="space-y-6">
       <PageHeader eyebrow="Quản lý giải" title="Nhật ký thao tác" desc="Mọi lần bốc thăm, truất quyền, sửa đội, xếp lịch và sửa kết quả. Không thể sửa hay xoá nhật ký." />
@@ -39,7 +39,7 @@ export default function LogPage() {
                   <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${TONE[ev.action] ?? "bg-surface-2 text-fg"}`}>{ACTION_LABEL[ev.action]}</span>
                   {ev.category_code && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-bold">{ev.category_code}</span>}
                 </div>
-                <span className="min-w-0 flex-1 text-slate-700">{describeEvent(ev)}</span>
+                <span className="min-w-0 flex-1 text-slate-700">{describeEvent(ev, t.court_labels)}</span>
                 <span className="text-xs sm:text-sm text-slate-400">— {ev.actor}</span>
               </li>
             ))}
