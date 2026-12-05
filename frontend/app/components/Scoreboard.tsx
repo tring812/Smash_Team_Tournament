@@ -110,7 +110,9 @@ export function Scoreboard({ match: m, court }: { match: Match; court: number })
           <span className="max-w-[360px] truncate">{tagOf(m)}</span>
         </div>
         <div className="flex items-center gap-2 bg-[#0b0f1a] px-5 text-[15px] font-bold tracking-[0.1em] text-[#cbd5e1] [clip-path:polygon(12px_0,100%_0,calc(100%-12px)_100%,0_100%)]">
-          <span aria-hidden className="h-2 w-2 rounded-full bg-[#e11d2e]" />LIVE · SÂN {courtName(m.courtLabels, court)}
+          {/* Trận mới gọi, chưa bấm Bắt đầu (VĐV đang khởi động) → chưa "LIVE". */}
+          <span aria-hidden className={`h-2 w-2 rounded-full ${m.status === "live" ? "bg-[#e11d2e]" : "bg-[#f5b301]"}`} />
+          {m.status === "live" ? "LIVE" : "MỜI RA SÂN"} · SÂN {courtName(m.courtLabels, court)}
         </div>
         {badge && (
           <div className="ml-auto flex items-center bg-white px-4 text-base font-extrabold italic tracking-[0.06em] text-[#e11d2e] [clip-path:polygon(12px_0,100%_0,100%_100%,0_100%)]">{badge}</div>
