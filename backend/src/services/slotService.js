@@ -305,7 +305,7 @@ async function placeMatch(pool, viewer, matchId, input) {
  * Thao tác hàng loạt trên lưới (chọn nhiều trận), một giao dịch cho cả lô: một trận vướng thì không đổi trận nào và
  * lỗi nêu rõ trận đó (`details.matchId`).
  *  - `unplace`: gỡ các trận chờ khỏi lịch (về *Chưa xếp*, giữ trận và kết quả).
- *  - `uncall`: rút các trận đã gọi mà chưa đánh về hàng chờ (dọn trận kẹt "Mời ra sân").
+ *  - `uncall`: rút các trận đã gọi mà chưa có điểm về hàng chờ (dọn trận kẹt "Mời ra sân"), kể cả trận đã bắt đầu còn 0-0.
  * @param {Pool} pool @param {Viewer} viewer @param {string} tid
  * @param {{ action: 'unplace'|'uncall', matchIds: string[] }} input
  */
@@ -324,7 +324,7 @@ async function bulkMatches(pool, viewer, tid, input) {
           await logEvent(c, m.tournament_id, m.category_id, viewer.id, 'match_place',
             { matchId: m.id, from: { slotId: m.slot_id, court: m.court, at: m.scheduled_at }, to: null, bulk: true });
         } else {
-          await courts.uncallLocked(c, viewer, m);
+          await courts.uncallLocked(c, viewer, m, { allowScorelessLive: true });
         }
       } catch (e) {
         if (!(e instanceof HttpError)) throw e;
