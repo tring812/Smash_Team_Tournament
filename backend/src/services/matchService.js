@@ -511,9 +511,10 @@ async function getBracket(db, categoryId) {
   const third = rows.find((r) => r.is_third_place);
   const matches = rows.filter((r) => !r.is_third_place).map(presentMatch);
   const total = matches.reduce((mx, m) => Math.max(mx, m.round), 0);
+  const playIn = matches.some((m) => m.round === 1 && m.status === 'bye');
   const rounds = [];
   for (let r = 1; r <= total; r += 1) {
-    rounds.push({ round: r, label: roundLabel(r, total), matches: matches.filter((m) => m.round === r) });
+    rounds.push({ round: r, label: roundLabel(r, total, playIn), matches: matches.filter((m) => m.round === r) });
   }
   return { rounds, thirdPlace: third ? presentMatch(third) : null };
 }
