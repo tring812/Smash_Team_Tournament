@@ -72,6 +72,7 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
 - **CRUD tài khoản (trừ Admin) & sửa quyền trọng tài theo giải:** thêm `DELETE /api/admin/users/:id` và nút xoá cho tài khoản thường trên trang Tài khoản (chặn xoá admin/chính mình/người tạo giải; thêm migration `022_delete_non_admin_user.sql` giữ nhật ký với `actor_user_id = NULL`), trả `referee_tournament_ids` trong `GET /api/admin/users`, và cho phép chỉnh sửa trực tiếp danh sách giải làm trọng tài (`refereeTournamentIds`) khi sửa tài khoản qua `PATCH /api/admin/users/:id`.
 
 ### Changed
+- **Trang Loại trực tiếp**: chung kết có kết quả thì dải **Nhà vô địch** hiện ngay phía trên nhánh (cả dạng cây và dạng bảng) — trước đây ô *Vô địch* nằm cuối vùng cuộn ngang nên thường bị khuất, phải cuộn sang phải mới thấy.
 - **Khung tỉ số OBS**: trận mới được gọi, chưa bấm *Bắt đầu* ghi **MỜI RA SÂN · SÂN N** (chấm vàng) thay vì *LIVE* — VĐV còn khởi động thì chưa phát là đang thi đấu.
 - ***Chọn nhiều → Rút về hàng chờ*** trên *Xếp lịch sân* nhận cả trận đã bấm *Bắt đầu* mà tỉ số còn 0-0 (như nút *Rút* ở Điều phối sân); trọng tài chọn giao cầu lại khi trận được gọi lần sau. Trận đã có điểm vẫn bị chặn.
 - **Khung tỉ số OBS trận đánh đôi**: mỗi VĐV chỉ hiện đệm + tên (2 chữ cuối), hai người chung một dòng — vd *PHƯƠNG THẢO / THIÊN PHÚC* thay vì *NGUYỄN HOÀNG PHƯƠNG THẢO / T…* (tên đầy đủ bị cắt mất người thứ hai). Dòng CLB giữ như trận đơn.
