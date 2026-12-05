@@ -43,6 +43,7 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
 - **Biến `DEBUG_CLIENT_IP=1` (backend, tạm thời, mặc định tắt)**: ghi IP người dùng (`client_ip`), chuỗi `X-Forwarded-For` và IP kết nối vào log mỗi request, để kiểm tra `TRUST_PROXY` có đúng số proxy (Vercel → Render) không — nếu sai, giới hạn đăng nhập và số kết nối trực tiếp đang tính chung cho mọi người. Tắt lại sau khi kiểm tra.
 
 ### Fixed
+- **Khung tỉ số OBS mất dấu tên VĐV**: chữ hoa có hai dấu chồng (Ấ, Ồ, Ể…) bị cắt phần trên, vd *TUẤN* hiện thành *TUÂN*, *HỒ* thành *HÔ*.
 - **Điều phối sân hiện trọng tài của trận chờ**: hàng *Trận chờ* trong bảng thao tác sân trước đây không hiện trọng tài đã phân công (chỉ có ô *TT sân* trống) nên trông như phải chọn lại. Giờ mỗi trận ghi rõ ai sẽ chấm khi gọi: trọng tài gán riêng, *theo sân*, hoặc cảnh báo *chưa chọn trọng tài*. Gọi trận vẫn giữ trọng tài đã gán như trước.
 - **Đổi giờ khai mạc không dời lưới lịch sân**: sửa *Bắt đầu* ở Thông tin giải giờ dời các khung giờ theo cùng khoảng chênh (chỉ đổi giờ → dời ngày khai mạc; đổi ngày → dời cả lịch), trận chờ trong khung dời theo; trận đã gọi / đang đánh giữ giờ. Trước đây lưới vẫn hiện giờ cũ. `PATCH /tournaments/:id` trả thêm `shiftedSlots`; khung tràn sang ngày sau → `409 SLOT_OVERLAP`.
 - **Nhãn *Trọng tài / Vận động viên* trên Bàn trọng tài** giờ hiện ngay khi tài khoản đã được gắn hồ sơ VĐV (ô *Cũng là trọng tài*), kể cả khi giải còn nháp hoặc người đó đã đánh xong hết trận — trước đây chỉ hiện khi còn trận sắp/đang đánh ở giải đã công bố. `GET /me` trả thêm `isAthlete`.

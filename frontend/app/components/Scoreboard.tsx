@@ -73,7 +73,8 @@ function Row({ side, i, games, serving }: { side: Side | null; i: 0 | 1; games: 
   return (
     <div className="flex h-16 items-stretch border-t border-[#1e2738]">
       <div className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 pl-4 pr-3">
-        <div className="truncate text-2xl leading-none font-extrabold italic uppercase text-white">{side?.name ?? "Chưa rõ"}</div>
+        {/* leading-tight: leading-none + truncate cắt dấu chồng của chữ hoa (Ấ, Ồ → Â, Ô) */}
+        <div className="truncate text-2xl leading-tight font-extrabold italic uppercase text-white">{side?.name ?? "Chưa rõ"}</div>
         {side?.club && <div className="truncate text-sm font-bold uppercase tracking-[0.08em] text-[#8b9bb4]">{side.club}</div>}
       </div>
       {games.slice(0, -1).map((g, k) => (
