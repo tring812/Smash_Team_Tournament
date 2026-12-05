@@ -140,7 +140,7 @@ Dành cho TV / máy chiếu tại nhà thi đấu (nền tối, chữ lớn, kh�
 ### Khung tỉ số livestream `/t/<slug>/obs/<sân>`
 Dành cho người phát trực tiếp bằng OBS: *Sources › Browser*, dán link, kích thước 1920×1080. Trang không có thanh điều hướng, **nền trong suốt**, bảng tỉ số rộng 600px ở góc trái trên:
 - Dòng trên: tên nội dung · vòng (bảng / vòng loại trực tiếp), **LIVE · SÂN N**, nhãn **GAME POINT** / **MATCH POINT** khi một bên còn 1 điểm (tính theo luật điểm của trận: điểm thắng, cách 2, điểm trần, số game cần thắng).
-- Mỗi đội một hàng: đánh đơn là tên VĐV, dòng dưới là **CLB/đơn vị** (ẩn nếu trống); đánh đôi là **mỗi VĐV một dòng** (không có dòng CLB); điểm các game đã xong (game thắng chữ sáng); ô điểm game hiện tại — **đỏ kèm quả cầu** = bên đang giao (theo biên bản của trọng tài), **trắng** = bên nhận; ô nháy khi vừa ghi điểm.
+- Mỗi đội một hàng: đánh đơn là tên VĐV, dòng dưới là **CLB/đơn vị** (ẩn nếu trống); đánh đôi chỉ lấy **đệm + tên** của mỗi VĐV, chung một dòng (vd *PHƯƠNG THẢO / THIÊN PHÚC*), dòng dưới vẫn là CLB; điểm các game đã xong (game thắng chữ sáng); ô điểm game hiện tại — **đỏ kèm quả cầu** = bên đang giao (theo biên bản của trọng tài), **trắng** = bên nhận; ô nháy khi vừa ghi điểm.
 - Gắn theo **sân**, không theo trận: hiện trận đang đánh (hoặc đã gọi) ở sân đó; BTC gọi trận mới thì khung tự chuyển. Sân trống → không hiện gì. Cập nhật trực tiếp như màn hình chiếu (SSE, polling dự phòng); chỉ tải biên bản của trận đang ở sân.
 - Lấy link: **Điều phối sân** → bấm một sân → ô *Khung tỉ số livestream (OBS)* với nút *Sao chép* / *Mở khung*.
 
