@@ -8,8 +8,8 @@ import { useLive } from "../../../../lib/useLive";
 import { useMatchPatches } from "../../../../lib/useMatchPatches";
 import { makeMatcher, shortTeamName as brief } from "../../../../lib/playerSearch";
 import { LATE_MINUTES, isOnCourt, projectSchedule, type Projection } from "../../../../lib/projection";
-import type { Match, ScheduleSlot, Side } from "../../../../lib/types";
-import { isDone } from "../../../../lib/match";
+import type { Match, ScheduleSlot, Side, Tournament } from "../../../../lib/types";
+import { courtName, isDone, matchCourt } from "../../../../lib/match";
 import { Button, Card, EmptyState, Field, Modal, Select, textInputClass } from "../../../../components/ui";
 import { useAdmin } from "../AdminContext";
 import { CourtFocusBar, focusCourts, useCourtFocus } from "../CourtFocus";
@@ -66,6 +66,18 @@ export function ScheduleGrid() {
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [bulkAsk, setBulkAsk] = useState<null | "unplace" | "uncall">(null);
   const [picker, setPicker] = useState<{ slot: ScheduleSlot; court: number } | null>(null);
+  const cn = (n: number | null | undefined) => courtName(t.court_labels, n);
+  // Đổi số hiệu sân (bấm tiêu đề cột): sân 1 của giải có thể là "Sân 5" ở nhà thi đấu.
+  const [labelEdit, setLabelEdit] = useState<{ court: number; value: string } | null>(null);
+  const saveLabel = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!labelEdit) return;
+    const courtLabels = Array.from({ length: t.courts }, (_, i) => t.court_labels?.[i] ?? "");
+    courtLabels[labelEdit.court - 1] = labelEdit.value.trim();
+    const ok = await act(() => api<Tournament>(`/tournaments/${t.id}`, { method: "PATCH", body: { courtLabels } }),
+      `Đã đổi số hiệu sân ${labelEdit.court} thành "${labelEdit.value.trim() || labelEdit.court}"`);
+    if (ok) setLabelEdit(null);
+  };
   const [edit, setEdit] = useState<{ slot: ScheduleSlot; form: SlotForm } | null>(null);
   const [adding, setAdding] = useState<null | "slots" | "day">(null);
   const [addForm, setAddForm] = useState<AddForm>({ count: "4", minutes: String(t.slot_minutes), kind: "play", label: "", startAt: "" });
@@ -105,7 +117,7 @@ export function ScheduleGrid() {
 
   const place = (m: Match, slot: ScheduleSlot | null, court?: number) => act(
     () => api<Match>(`/matches/${m.id}/placement`, { method: "PUT", body: slot ? { slotId: slot.id, court } : { slotId: null } }),
-    slot ? `Đã xếp ${short(m.a)} – ${short(m.b)} vào sân ${court} lúc ${timeOf(slot.startsAt)}` : `Đã gỡ ${short(m.a)} – ${short(m.b)} khỏi lưới`,
+    slot ? `Đã xếp ${short(m.a)} – ${short(m.b)} vào sân ${cn(court)} lúc ${timeOf(slot.startsAt)}` : `Đã gỡ ${short(m.a)} – ${short(m.b)} khỏi lưới`,
   ).then((ok) => { if (ok) { setSelected(null); setPicker(null); } return ok; });
 
   /** Trận đã gọi mà chưa đánh — rút về hàng chờ được. */
@@ -291,14 +303,22 @@ export function ScheduleGrid() {
         </div>
       </Card>
 
-      <CourtFocusBar courts={allCourts} focus={focus} onFocus={setFocus} />
+      <CourtFocusBar courts={allCourts} labels={t.court_labels} focus={focus} onFocus={setFocus} />
       <Card>
           <div className="max-h-[75dvh] overflow-auto overscroll-x-contain">
             <table className="w-full border-separate border-spacing-0 text-sm" style={{ minWidth: `${6 + courts.length * 11}rem` }}>
               <thead className="sticky top-0 z-10 bg-slate-50 text-xs font-bold uppercase tracking-wide text-slate-500">
                 <tr>
                   <th scope="col" className="sticky left-0 z-20 w-24 sm:w-32 border-b border-r border-slate-200 bg-slate-50 px-2.5 sm:px-3 py-2 text-left">Khung giờ</th>
-                  {courts.map((c) => <th key={c} scope="col" className="border-b border-r border-slate-200 px-3 py-2 text-left last:border-r-0">Sân {c}</th>)}
+                  {courts.map((c) => (
+                    <th key={c} scope="col" className="border-b border-r border-slate-200 px-1.5 py-0.5 text-left last:border-r-0">
+                      <button type="button" onClick={() => setLabelEdit({ court: c, value: t.court_labels?.[c - 1] ?? "" })}
+                        aria-label={`Sân ${cn(c)} — đổi số hiệu sân`} title="Đổi số hiệu sân"
+                        className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg px-1.5 uppercase hover:bg-slate-100 hover:text-slate-700">
+                        Sân {cn(c)}<Pencil className="h-3 w-3 opacity-60" aria-hidden />
+                      </button>
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
@@ -330,7 +350,7 @@ export function ScheduleGrid() {
                                 {here.length ? "Đổi chỗ vào đây" : "Đặt vào đây"}
                               </button>
                             ) : !here.length && (
-                              <button type="button" onClick={() => setPicker({ slot: s, court: c })} aria-label={`Xếp trận vào sân ${c} lúc ${timeOf(s.startsAt)}`}
+                              <button type="button" onClick={() => setPicker({ slot: s, court: c })} aria-label={`Xếp trận vào sân ${cn(c)} lúc ${timeOf(s.startsAt)}`}
                                 className="min-h-11 cursor-pointer rounded-lg border border-dashed border-slate-200 text-xs text-slate-400 hover:border-slate-400 hover:text-slate-600">
                                 + Xếp trận
                               </button>
@@ -379,7 +399,21 @@ export function ScheduleGrid() {
         )}
       </Modal>
 
-      <Modal open={picker !== null} onClose={() => setPicker(null)} title={picker ? `Sân ${picker.court} · ${timeOf(picker.slot.startsAt)}` : ""}>
+      <Modal open={labelEdit !== null} onClose={() => setLabelEdit(null)} title={labelEdit ? `Số hiệu sân ${labelEdit.court}` : ""}>
+        {labelEdit && (
+          <form onSubmit={saveLabel} className="space-y-3">
+            <Field label="Số hiệu sân" maxLength={10} autoFocus placeholder={String(labelEdit.court)} value={labelEdit.value}
+              hint="Tên sân ở nhà thi đấu, vd 5 hoặc VIP. Để trống = dùng số thứ tự. Hiện ở lịch, điều phối sân, màn hình chiếu, OBS, Bàn điểm."
+              onChange={(e) => setLabelEdit({ ...labelEdit, value: e.target.value })} />
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button type="button" variant="ghost" onClick={() => setLabelEdit(null)}>Huỷ</Button>
+              <Button type="submit" variant="primary" disabled={busy}>Lưu</Button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      <Modal open={picker !== null} onClose={() => setPicker(null)} title={picker ? `Sân ${cn(picker.court)} · ${timeOf(picker.slot.startsAt)}` : ""}>
         {picker && (
           <div className="space-y-3">
             <label className="relative block">
@@ -421,8 +455,8 @@ export function ScheduleGrid() {
 /** Nhãn trạng thái / giờ dự kiến của một trận trên lưới. */
 function StatusPill({ m, p }: { m: Match; p: Projection | undefined }) {
   let body: ReactNode = null;
-  if (m.status === "live") body = <span className="text-red-700">Đang đánh{p?.overrun ? ` · quá giờ +${p.overrun}′` : ""}{m.court !== cellCourt(m) ? ` · sân ${m.court}` : ""}</span>;
-  else if (isOnCourt(m)) body = <span className="text-amber-800">Đã gọi · sân {m.court}</span>;
+  if (m.status === "live") body = <span className="text-red-700">Đang đánh{p?.overrun ? ` · quá giờ +${p.overrun}′` : ""}{m.court !== cellCourt(m) ? ` · sân ${matchCourt(m)}` : ""}</span>;
+  else if (isOnCourt(m)) body = <span className="text-amber-800">Đã gọi · sân {matchCourt(m)}</span>;
   else if (isDone(m)) body = <span className="text-emerald-700">Đã xong</span>;
   else if (p && p.delay >= LATE_MINUTES) body = <span className="text-amber-800">~{hhmm(p.start)} · trễ {p.delay}′</span>;
   return body ? <span className="mt-1 block text-[11px] font-semibold">{body}</span> : null;
@@ -458,7 +492,7 @@ function UnplacedList({ matches, selected, onPick, draggable = false, compact = 
             <span className="font-mono font-bold">{short(m.a)} – {short(m.b)}</span>
             <span className="ml-2 text-xs text-slate-500">{m.category.code} · {where(m)}</span>
             {(m.a?.code || m.b?.code) && <span className="block truncate text-xs text-slate-500" title={`${m.a?.name ?? "?"} vs ${m.b?.name ?? "?"}`}>{compact ? `${brief(m.a)} vs ${brief(m.b)}` : `${m.a?.name ?? "?"} vs ${m.b?.name ?? "?"}`}</span>}
-            {m.scheduledAt && <span className="block text-xs text-amber-700">Giờ cũ ngoài lưới: {timeOf(m.scheduledAt)} {m.court ? `· sân ${m.court}` : ""}</span>}
+            {m.scheduledAt && <span className="block text-xs text-amber-700">Giờ cũ ngoài lưới: {timeOf(m.scheduledAt)} {m.court ? `· sân ${matchCourt(m)}` : ""}</span>}
           </button>
         </li>
       ))}

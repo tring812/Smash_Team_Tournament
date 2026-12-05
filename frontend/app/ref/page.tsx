@@ -9,6 +9,7 @@ import { makeMatcher } from "../lib/playerSearch";
 import type { Match, Viewer } from "../lib/types";
 import { Button, EmptyState, Notice, PageHeader, SearchBox } from "../components/ui";
 import { MatchCard } from "../components/MatchViews";
+import { matchCourt } from "../lib/match";
 
 type QueueFilter = "all" | "urgent" | `court:${number}`;
 
@@ -38,7 +39,7 @@ export default function RefereeQueuePage() {
   const visible = useMemo(() => {
     const matcher = makeMatcher(query);
     const byText = matcher
-      ? matches.filter((m) => matcher.test(`${m.category.code} ${m.a?.code ?? ""} ${m.b?.code ?? ""} ${m.a?.name ?? ""} ${m.b?.name ?? ""} ${m.groupName ? `bảng ${m.groupName}` : ""} ${m.roundLabel} ${m.court ? `sân ${m.court}` : ""}`))
+      ? matches.filter((m) => matcher.test(`${m.category.code} ${m.a?.code ?? ""} ${m.b?.code ?? ""} ${m.a?.name ?? ""} ${m.b?.name ?? ""} ${m.groupName ? `bảng ${m.groupName}` : ""} ${m.roundLabel} ${m.court ? `sân ${matchCourt(m)}` : ""}`))
       : matches;
     if (filter === "urgent") return byText.filter(isUrgent);
     if (filter.startsWith("court:")) {
@@ -75,7 +76,7 @@ export default function RefereeQueuePage() {
           <span className="flex items-center gap-1.5">
             {m.court && (
               <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-extrabold ${highlight ? "bg-black/20 text-on-primary" : "bg-black/40 text-white"}`}>
-                <MapPin className="h-3 w-3" aria-hidden />Sân {m.court}
+                <MapPin className="h-3 w-3" aria-hidden />Sân {matchCourt(m)}
               </span>
             )}
             <span>{m.status === "live" ? "Tiếp tục chấm điểm" : m.calledAt ? "Bắt đầu chấm ngay" : "Mở bàn điểm"}</span>
@@ -94,7 +95,7 @@ export default function RefereeQueuePage() {
         <p key={m.id} role="alert" className="flex items-start gap-2 rounded-xl border border-primary bg-primary px-4 py-3 text-sm font-bold text-on-primary">
           <Megaphone className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
           <span className="min-w-0">
-            {m.status === "live" ? "Trận của bạn đang đánh" : "Bạn được gọi ra thi đấu"}{m.court ? ` ở sân ${m.court}` : ""}. Bạn không chấm trận khác trong lúc thi đấu — báo BTC nếu đang cầm còi.
+            {m.status === "live" ? "Trận của bạn đang đánh" : "Bạn được gọi ra thi đấu"}{m.court ? ` ở sân ${matchCourt(m)}` : ""}. Bạn không chấm trận khác trong lúc thi đấu — báo BTC nếu đang cầm còi.
           </span>
         </p>
       ))}
@@ -139,7 +140,7 @@ export default function RefereeQueuePage() {
               return (
                 <button key={c} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}
                   className={`min-h-11 shrink-0 cursor-pointer rounded-full px-3.5 text-xs font-bold transition-colors ${filter === key ? "bg-primary text-on-primary" : "border border-line bg-surface text-slate-500"}`}>
-                  Sân {c} ({count})
+                  Sân {matchCourt(matches.find((m) => m.court === c) ?? { court: c })} ({count})
                 </button>
               );
             })}

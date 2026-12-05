@@ -6,6 +6,7 @@ import { api } from "../../../lib/api";
 import { completeScore } from "../../../lib/matchControls";
 import type { Game, Match, ResultCorrection } from "../../../lib/types";
 import { AdminContext } from "./AdminContext";
+import { matchCourt } from "../../../lib/match";
 
 export function CorrectResultModal({ match, onClose, onDone }: { match: Match; onClose: () => void; onDone?: (updated: Match) => void }) {
   const admin = useContext(AdminContext);
@@ -105,7 +106,7 @@ export function CorrectResultModal({ match, onClose, onDone }: { match: Match; o
           ) : (
             <>
               <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
-                Trận về <b>Đang đánh</b> {match.court ? `ở sân ${match.court}` : ""} với tỉ số hiện có (W.O. xử khi chưa ra sân thì về hàng chờ).
+                Trận về <b>Đang đánh</b> {match.court ? `ở sân ${matchCourt(match)}` : ""} với tỉ số hiện có (W.O. xử khi chưa ra sân thì về hàng chờ).
                 Đội thắng được rút khỏi trận vòng sau nếu trận đó chưa đấu. Nhật ký lưu lý do ở trên.
               </p>
               <div className="flex justify-end gap-2">

@@ -13,6 +13,7 @@ import { canViewerScoreMatch, matchControls } from "../../lib/matchControls";
 import { Button } from "../../components/ui";
 import { matchTitle, StatusBadge } from "../../components/MatchViews";
 import { isDoublesMatch, RallySheet } from "../../components/RallySheet";
+import { matchCourt } from "../../lib/match";
 
 type Sync = "idle" | "saving" | "saved" | "offline" | "error";
 type MatchWithRallies = Match & { rallies: Rally[] };
@@ -372,7 +373,7 @@ export default function ScoringPage() {
           </div>
         </div>
         <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs sm:text-sm">
-          <span className="atlas-band-note font-medium">{matchTitle(match)}{match.court ? ` · Sân ${match.court}` : ""}</span>
+          <span className="atlas-band-note font-medium">{matchTitle(match)}{match.court ? ` · Sân ${matchCourt(match)}` : ""}</span>
           <span className="font-semibold text-white">{rulesLine(rules)}</span>
         </div>
       </div>

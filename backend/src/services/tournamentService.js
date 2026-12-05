@@ -21,7 +21,7 @@ const { computeStandings } = require('../domain/standings');
 const { effectiveRules } = require('../domain/roundRules');
 const { selectGroupSeeds, buildBracket, bracketFromPairs } = require('../domain/bracket');
 const { notFound, forbidden, conflict, unprocessable } = require('../errors');
-const { STARTED_SQL, CALLED_SQL, runQueries, insertRoundRobin, entryPlayers, entryCode, loadCategory, clearStaffAssignments, occupyingSql } = require('./shared');
+const { STARTED_SQL, CALLED_SQL, runQueries, insertRoundRobin, entryPlayers, entryCode, loadCategory, clearStaffAssignments, occupyingSql, courtName, courtNamer } = require('./shared');
 
 /**
  * Bốc lại / đổi bảng xoá trận rồi tạo lại → chặn nếu còn trận đã gọi vào sân (không thì "Mời ra sân" biến mất
@@ -183,7 +183,8 @@ async function assertStatusChange(c, tid, from, to) {
         ORDER BY court NULLS LAST`, [tid],
     );
     if (rows.length) {
-      const courts = [...new Set(rows.map((r) => r.court).filter((x) => x !== null))];
+      const cn = await courtNamer(c, tid);
+      const courts = [...new Set(rows.map((r) => r.court).filter((x) => x !== null))].map(cn);
       throw conflict('MATCHES_IN_PROGRESS', `Còn ${rows.length} trận đang đánh hoặc đã gọi vào sân${courts.length ? ` (sân ${courts.join(', ')})` : ''}`
         + ' — xác nhận kết quả hoặc rút trận về hàng chờ trước khi kết thúc giải');
     }
@@ -247,7 +248,7 @@ async function shiftScheduleWithStart(c, tid, oldStart, newStart) {
  * Đổi giờ bắt đầu → lưới lịch sân dời theo (xem shiftScheduleWithStart). Không tự xếp lại lịch khi đổi số sân /
  * phút mỗi trận — giao diện hỏi BTC có xếp lại các trận chưa đánh không.
  * @param {Pool} pool @param {Viewer} viewer @param {string} tid
- * @param {{ name?: string, slug?: string, venue?: string, startsAt?: string, courts?: number, slotMinutes?: number, restMinutes?: number, maxCategoriesPerAthlete?: number|null, status?: string }} patch
+ * @param {{ name?: string, slug?: string, venue?: string, startsAt?: string, courts?: number, slotMinutes?: number, restMinutes?: number, courtLabels?: string[], maxCategoriesPerAthlete?: number|null, status?: string }} patch
  */
 async function updateTournament(pool, viewer, tid, patch) {
   return withTx(pool, async (c) => {
@@ -267,7 +268,7 @@ async function updateTournament(pool, viewer, tid, patch) {
         [tid, patch.courts],
       );
       if (active[0]) {
-        throw conflict('COURT_BUSY', `Đang có trận ở sân ${active[0].court} — kết thúc hoặc chuyển sân trước khi giảm số sân`);
+        throw conflict('COURT_BUSY', `Đang có trận ở sân ${(await courtNamer(c, tid))(active[0].court)} — kết thúc hoặc chuyển sân trước khi giảm số sân`);
       }
       await c.query('DELETE FROM court_referees WHERE tournament_id = $1 AND court > $2', [tid, patch.courts]);
       // Trận chờ đang xếp ở sân bị bỏ → gỡ hẳn khỏi lưới về "Chưa xếp" (không để trận có khung giờ mà không có sân).
@@ -295,13 +296,19 @@ async function updateTournament(pool, viewer, tid, patch) {
            courts = COALESCE($5, courts), slot_minutes = COALESCE($6, slot_minutes), status = COALESCE($7, status),
            slug = COALESCE($8, slug),
            max_categories_per_athlete = CASE WHEN $9::boolean THEN $10 ELSE max_categories_per_athlete END,
-           rest_minutes = COALESCE($11, rest_minutes)
+           rest_minutes = COALESCE($11, rest_minutes), court_labels = COALESCE($12::jsonb, court_labels)
          WHERE id = $1 AND deleted_at IS NULL RETURNING *`,
         [tid, patch.name ?? null, patch.venue ?? null, patch.startsAt ?? null, patch.courts ?? null,
           patch.slotMinutes ?? null, patch.status ?? null, patch.slug ?? null,
-          patch.maxCategoriesPerAthlete !== undefined, patch.maxCategoriesPerAthlete ?? null, patch.restMinutes ?? null],
+          patch.maxCategoriesPerAthlete !== undefined, patch.maxCategoriesPerAthlete ?? null, patch.restMinutes ?? null,
+          patch.courtLabels ? JSON.stringify(patch.courtLabels) : null],
       );
       if (!rows[0]) throw notFound('Không tìm thấy giải');
+      if (patch.courtLabels || patch.courts !== undefined) {
+        const names = Array.from({ length: rows[0].courts }, (_, i) => courtName(rows[0].court_labels, i + 1).toLowerCase());
+        const dup = names.find((n, i) => names.indexOf(n) !== i);
+        if (dup) throw unprocessable(`Hai sân trùng số hiệu "${dup}" — mỗi sân một số hiệu`);
+      }
       const shiftedSlots = patch.startsAt !== undefined
         ? await shiftScheduleWithStart(c, tid, existing.starts_at, rows[0].starts_at) : 0;
       const fields = Object.keys(patch).filter((k) => patch[k] !== undefined).sort();

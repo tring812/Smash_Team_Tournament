@@ -15,13 +15,14 @@ import { useAdmin } from "../AdminContext";
 import { CorrectResultModal } from "../CorrectResultModal";
 import { MoveMatchModal } from "../MoveMatchModal";
 import { MatchRefBaseOptions, NO_REFEREE, NoRefereeHint, RefereeOptions, matchListNotes, matchRefValue, saveMatchReferee, useRefLockConfirm } from "../RefereeOptions";
+import { matchCourt } from "../../../../lib/match";
 
 const FILTERS: { id: "all" | "unassigned" | "called" | MatchStatus; label: string }[] = [
   { id: "all", label: "Tất cả" }, { id: "unassigned", label: "Chưa chọn TT" }, { id: "called", label: "Mời ra sân" }, { id: "live", label: "Đang đánh" }, { id: "scheduled", label: "Sắp đánh" },
   { id: "finished", label: "Kết thúc" }, { id: "cancelled", label: "Đã huỷ" },
 ];
 
-const courtRefLabel = (m: Match) => (m.court && m.courtReferee ? `TT sân ${m.court} (${m.courtReferee.name})` : null);
+const courtRefLabel = (m: Match) => (m.court && m.courtReferee ? `TT sân ${matchCourt(m)} (${m.courtReferee.name})` : null);
 
 export default function MatchesPage() {
   const { t, version, busy, setError } = useAdmin();
@@ -72,7 +73,7 @@ export default function MatchesPage() {
     if (!matcher) return byStatus;
     return byStatus.filter((m) => matcher.test([
       matchTitle(m), m.a?.code, m.b?.code, m.a?.name, m.b?.name, m.a?.club, m.b?.club,
-      m.court ? `sân ${m.court}` : "", m.referee?.name, m.courtReferee?.name,
+      m.court ? `sân ${matchCourt(m)}` : "", m.referee?.name, m.courtReferee?.name,
     ].filter(Boolean).join(" ")));
   }, [byStatus, query]);
   /** Sân đang có trận (đang đánh / đã gọi) — làm mờ khi chuyển sân. */
@@ -117,7 +118,7 @@ export default function MatchesPage() {
                     <span className="text-xs font-medium text-slate-500">{matchTitle(m)}</span>
                     <div className="flex items-center gap-1.5 text-xs">
                       <span className="tabular font-semibold text-slate-700">{fmtTime(m.scheduledAt)}</span>
-                      {m.court && <span className="rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-700">Sân {m.court}</span>}
+                      {m.court && <span className="rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-700">Sân {matchCourt(m)}</span>}
                       <StatusBadge status={m.status} called={Boolean(m.calledAt)} />
                     </div>
                   </div>
@@ -178,7 +179,7 @@ export default function MatchesPage() {
                   <tr key={m.id} className={`border-t border-slate-100 align-top ${m.status === "cancelled" ? "opacity-60" : ""}`}>
                     <td className="tabular whitespace-nowrap px-5 py-3">
                       <span className="font-semibold text-slate-900">{fmtTime(m.scheduledAt)}</span>
-                      {m.court && <span className="block text-xs text-slate-500">Sân {m.court}</span>}
+                      {m.court && <span className="block text-xs text-slate-500">Sân {matchCourt(m)}</span>}
                     </td>
                     <td className="py-3 pr-3">
                       <span className="text-xs text-slate-500">{matchTitle(m)}</span>

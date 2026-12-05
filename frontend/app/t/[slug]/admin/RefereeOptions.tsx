@@ -5,6 +5,7 @@ import { useState } from "react";
 import { api, ApiError } from "../../../lib/api";
 import type { Match, Staff } from "../../../lib/types";
 import { Button, Modal } from "../../../components/ui";
+import { courtName, matchCourt } from "../../../lib/match";
 
 /**
  * Các lựa chọn trong ô "Trọng tài" (trận / sân): gom theo vai trò để BTC thấy ngay ai là trọng tài của giải.
@@ -94,11 +95,11 @@ export function matchListNotes(matches: Match[], except: Match) {
   const notes = new Map<string, RefNote>();
   const onCourt = matches.filter((x) => x.id !== except.id && x.court !== null && (x.status === "live" || x.calledAt));
   for (const x of matches) {
-    if (x.court !== null && x.court !== except.court && x.courtReferee) notes.set(x.courtReferee.id, { label: `phụ trách sân ${x.court}`, scoring: false });
+    if (x.court !== null && x.court !== except.court && x.courtReferee) notes.set(x.courtReferee.id, { label: `phụ trách sân ${matchCourt(x)}`, scoring: false });
   }
   for (const x of onCourt) {
     const scorer = x.noReferee ? x.referee : x.referee ?? x.courtReferee ?? null;
-    if (scorer) notes.set(scorer.id, { label: `đang chấm sân ${x.court}`, scoring: true });
+    if (scorer) notes.set(scorer.id, { label: `đang chấm sân ${matchCourt(x)}`, scoring: true });
   }
   return notes;
 }
@@ -118,18 +119,18 @@ export function MatchRefBaseOptions({ courtLabel }: { courtLabel: string | null 
  * `exceptCourt`: bỏ qua sân đang thao tác (người của chính sân đó không tính là bận).
  */
 export function refereeNotes(courts: { court: number; referee: { id: string } | null; current: { referee?: { id: string } | null; noReferee?: boolean } | null }[], exceptCourt?: number,
-  playing: { userId: string; court: number | null }[] = []) {
+  playing: { userId: string; court: number | null }[] = [], labels?: readonly string[]) {
   const notes = new Map<string, RefNote>();
   for (const c of courts) {
     if (c.court === exceptCourt) continue;
-    if (c.referee && !notes.has(c.referee.id)) notes.set(c.referee.id, { label: `phụ trách sân ${c.court}`, scoring: false });
+    if (c.referee && !notes.has(c.referee.id)) notes.set(c.referee.id, { label: `phụ trách sân ${courtName(labels, c.court)}`, scoring: false });
   }
   for (const c of courts) {
     const scorer = c.current ? (c.current.noReferee ? c.current.referee ?? null : c.current.referee ?? c.referee) : null;
-    if (scorer && c.court !== exceptCourt) notes.set(scorer.id, { label: `đang chấm sân ${c.court}`, scoring: true });
+    if (scorer && c.court !== exceptCourt) notes.set(scorer.id, { label: `đang chấm sân ${courtName(labels, c.court)}`, scoring: true });
   }
   // Người kiêm VĐV đang thi đấu: máy chủ chặn giao chấm (REFEREE_BUSY) dù ở sân nào.
-  for (const p of playing) notes.set(p.userId, { label: `đang thi đấu sân ${p.court ?? "?"}`, scoring: true });
+  for (const p of playing) notes.set(p.userId, { label: `đang thi đấu sân ${courtName(labels, p.court)}`, scoring: true });
   return notes;
 }
 

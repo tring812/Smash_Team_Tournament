@@ -4,6 +4,7 @@ import { fmtTime } from "../lib/api";
 import { LATE_MINUTES, type Projection } from "../lib/projection";
 import { DqBadge, EmptyState } from "./ui";
 import { shortTeamName } from "../lib/playerSearch";
+import { matchCourt } from "../lib/match";
 
 /* Huy hiệu trạng thái luôn có chữ, không chỉ dựa vào màu. */
 const STATUS: Record<MatchStatus, { label: string; cls: string }> = {
@@ -61,7 +62,7 @@ export function MatchCard({ m, compact = false, hideSheet = false, eta }: { m: M
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
             <span className="font-bold uppercase tracking-wide">{matchTitle(m)}</span>
           <span className="flex flex-wrap items-center gap-2">
-            {m.court && <span className="whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">Sân {m.court}</span>}
+            {m.court && <span className="whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">Sân {matchCourt(m)}</span>}
             <span className="tabular">{fmtTime(m.scheduledAt)}</span>
             <EtaNote m={m} eta={eta} />
             <StatusBadge status={m.status} called={Boolean(m.calledAt)} />

@@ -5,6 +5,7 @@ import type { Match } from "../lib/types";
 import type { Projection } from "../lib/projection";
 import { MatchCard } from "./MatchViews";
 import { EmptyState } from "./ui";
+import { courtName } from "../lib/match";
 
 /** Giờ dự kiến theo diễn biến thực tế (lib/projection), theo id trận. */
 type Eta = Map<string, Projection> | undefined;
@@ -55,7 +56,7 @@ export function CourtView({ matches, courts, eta }: { matches: Match[]; courts: 
               <th scope="col" className="atlas-muted w-20 text-left text-xs font-bold uppercase">Giờ</th>
               {cols.map((c) => (
                 <th key={c} scope="col" className="atlas-filter min-w-56 rounded-xl border px-3 py-2 text-left">
-                  <span className="inline-flex items-center gap-1.5"><MapPin className="w-4 h-4 text-red-500" aria-hidden />Sân {c}</span>
+                  <span className="inline-flex items-center gap-1.5"><MapPin className="w-4 h-4 text-red-500" aria-hidden />Sân {courtName(matches[0]?.courtLabels, c)}</span>
                 </th>
               ))}
             </tr>
